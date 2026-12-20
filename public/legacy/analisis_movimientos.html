@@ -1,0 +1,493 @@
+
+<style>
+    .filter-container {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 12px;
+        background: var(--bg-white, #fff);
+        border-bottom: 1px solid var(--border-color, #e2e8f0);
+        border-radius: 6px;
+        margin-bottom: 12px;
+        flex-wrap: wrap;
+    }
+
+    .filter-container input,
+    .filter-container select {
+        padding: 6px 10px;
+        border: 1.5px solid var(--border-color, #e2e8f0);
+        border-radius: 4px;
+        font-size: 0.87rem;
+        background: var(--bg-white, #fff);
+        color: var(--text-primary, #2c3e50);
+    }
+
+    .filter-container input:focus,
+    .filter-container select:focus {
+        border-color: var(--primary, #5fb5b5);
+        box-shadow: 0 0 0 3px rgba(95, 181, 181, 0.12);
+        outline: none;
+    }
+
+    #tablaMovimientos {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--bg-white, #fff);
+    }
+
+    #tablaMovimientos th {
+        background: var(--primary, #007bff);
+        color: #fff;
+        padding: 10px;
+        text-align: left;
+        font-weight: 600;
+        border: none;
+        font-size: 0.85rem;
+    }
+
+    #tablaMovimientos td {
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--border-light, #f0f0f0);
+        font-size: 0.85rem;
+    }
+
+    #tablaMovimientos tr:hover {
+        background: var(--primary-ultra-light, #fafafa);
+    }
+
+    .badge {
+        display: inline-block;
+        padding: 3px 8px;
+        border-radius: 3px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #000 !important;
+    }
+
+    .badge-entrada {
+        background: rgba(39, 174, 96, 0.25);
+        color: #000 !important;
+    }
+
+    .badge-ingreso {
+        background: rgba(39, 174, 96, 0.25);
+        color: #000 !important;
+    }
+
+    .badge-compra {
+        background: rgba(39, 174, 96, 0.25);
+        color: #000 !important;
+    }
+
+    .badge-salida {
+        background: rgba(231, 76, 60, 0.25);
+        color: #000 !important;
+    }
+
+    .badge-venta {
+        background: rgba(231, 76, 60, 0.25);
+        color: #000 !important;
+    }
+
+    .badge-ajuste {
+        background: rgba(52, 152, 219, 0.25);
+        color: #000 !important;
+    }
+
+    .badge-transferencia {
+        background: rgba(243, 156, 18, 0.25);
+        color: #000 !important;
+    }
+
+    .badge-descarte {
+        background: rgba(108, 117, 125, 0.25);
+        color: #000 !important;
+    }
+
+    .badge-devolucion {
+        background: rgba(6, 182, 212, 0.25);
+        color: #000 !important;
+    }
+
+    .btn {
+        padding: 6px 12px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 0.87rem;
+        font-weight: 600;
+        transition: all var(--transition-fast, 0.15s);
+    }
+
+    .btn-primary {
+        background: var(--primary, #007bff);
+        color: #fff;
+    }
+
+    .btn-success {
+        background: var(--success, #28a745);
+        color: #fff;
+    }
+
+    .btn-secondary {
+        background: var(--text-secondary, #6c757d);
+        color: #fff;
+    }
+
+    .btn:hover {
+        opacity: 0.9;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    }
+
+    .footer-pagination {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 12px;
+        background: var(--bg-white, #fff);
+        border-top: 1px solid var(--border-color, #e2e8f0);
+        margin-top: 12px;
+        border-radius: 6px;
+    }
+
+    .footer-pagination span {
+        color: var(--text-primary, #2c3e50);
+        font-size: 0.9rem;
+    }
+
+    .pagination-controls {
+        display: flex;
+        gap: 8px;
+    }
+
+    #paginaActual {
+        padding: 6px 12px;
+        background: var(--primary-light, #e8f6f6);
+        color: var(--primary, #5fb5b5);
+        border-radius: 4px;
+        min-width: 60px;
+        text-align: center;
+        font-weight: 600;
+    }
+</style>
+<style>
+@media screen and (max-width: 1023.98px) {
+    .mov-page { height: auto !important; min-height: 100%; }
+    .mov-head { flex-wrap: wrap; gap: 8px; }
+    .btn { min-height: 40px; }
+    .filter-container input, .filter-container select { min-height: 40px; }
+    .mov-table-wrap { flex: none !important; max-height: 70vh; -webkit-overflow-scrolling: touch; }
+    #tablaMovimientos { min-width: 720px; }
+    .footer-pagination { flex-wrap: wrap; gap: 8px; }
+}
+@media screen and (max-width: 767.98px) {
+    .mov-head h2 { font-size: 1.15rem; }
+    .mov-head > div { width: 100%; flex-wrap: wrap; }
+    .mov-head > div .btn { flex: 1 1 auto; }
+    .filter-container > * { flex: 1 1 100%; min-width: 0; }
+    .filter-container input, .filter-container select { font-size: 16px; width: 100%; }
+    .pagination-controls { width: 100%; justify-content: space-between; align-items: center; }
+}
+</style>
+
+<div class="mov-page" style="padding: 12px; background: var(--bg-body, #f2f5f8); height: 100%; display: flex; flex-direction: column;">
+    <div class="mov-head" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <h2 style="margin: 0; color: var(--text-primary, #2c3e50);">Análisis de Movimientos de Inventario</h2>
+        <div style="display: flex; gap: 8px;">
+            <button class="btn btn-primary" onclick="generarFiltros()">Actualizar</button>
+            <button class="btn btn-success" onclick="exportarExcel()">Exportar</button>
+        </div>
+    </div>
+
+    <div class="filter-container">
+        <input type="date" id="fechaDesde" placeholder="Desde">
+        <input type="date" id="fechaHasta" placeholder="Hasta">
+        <select id="tipoMovimiento">
+            <option value="">Todos los tipos</option>
+            <option value="COMPRA">Compra (Ingreso)</option>
+            <option value="INGRESO">Ingreso</option>
+            <option value="VENTA">Venta (Salida)</option>
+            <option value="SALIDA">Salida</option>
+            <option value="AJUSTE">Ajuste</option>
+            <option value="TRANSFERENCIA">Transferencia</option>
+            <option value="DESCARTE">Descarte</option>
+            <option value="DEVOLUCION">Devolución</option>
+        </select>
+        <input type="text" id="buscarProducto" placeholder="Buscar producto...">
+        <button class="btn btn-secondary" onclick="limpiarFiltros()">Limpiar</button>
+    </div>
+
+    <div class="mov-table-wrap" style="flex: 1; overflow: auto; border: 1px solid var(--border-color, #e2e8f0); border-radius: 6px; background: var(--bg-white, #fff);">
+        <table id="tablaMovimientos">
+            <thead>
+                <tr>
+                    <th>Fecha</th>
+                    <th>Tipo</th>
+                    <th>Producto</th>
+                    <th>Cantidad</th>
+                    <th>Stock Anterior</th>
+                    <th>Stock Nuevo</th>
+                    <th>Usuario</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td colspan="8" style="text-align: center; padding: 20px; color: var(--text-muted, #95a5a6);">Cargando...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="footer-pagination">
+        <span id="totalRegistros">Total: 0 registros</span>
+        <div class="pagination-controls">
+            <button class="btn btn-secondary" onclick="paginaAnterior()"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Anterior</button>
+            <span id="paginaActual">1</span>
+            <button class="btn btn-secondary" onclick="paginaSiguiente()">Siguiente <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let paginaActual = 1;
+
+    // Debug: mostrar que el script cargó
+    console.log('Script de analisis_movimientos-inventario cargado');
+
+    function generarFiltros() {
+        paginaActual = 1;
+        cargarMovimientos();
+    }
+
+    async function cargarMovimientos() {
+        console.log('cargarMovimientos() llamado');
+        
+        const fechaDesde = document.getElementById('fechaDesde')?.value || '';
+        const fechaHasta = document.getElementById('fechaHasta')?.value || '';
+        const tipo = document.getElementById('tipoMovimiento')?.value || '';
+        const busqueda = document.getElementById('buscarProducto')?.value || '';
+
+        try {
+            // Construir parámetros
+            const params = new URLSearchParams({
+                page: paginaActual,
+                tipo: tipo,
+                fecha_inicio: fechaDesde,
+                fecha_fin: fechaHasta,
+                busqueda: busqueda
+            });
+
+            console.log('Llamando API con:', params.toString());
+
+            const response = await fetch(`/api/movimientos-inventario/filtrar?${params}`, {
+                method: 'POST',
+                headers: { 
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({})
+            });
+
+            console.log('Respuesta HTTP status:', response.status);
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+
+            const data = await response.json();
+            console.log('API respondió con datos:', data);
+            
+            // Acceder a data.data (array de movimientos)
+            const movimientos = data.data || [];
+            const total = data.total || 0;
+            
+            console.log(`Movimientos: ${movimientos.length}, Total: ${total}`);
+            
+            renderizarTabla(movimientos);
+            document.getElementById('totalRegistros').textContent = `Total: ${total} registros`;
+            document.getElementById('paginaActual').textContent = paginaActual;
+            
+        } catch (error) {
+            console.error('Error:', error);
+            document.querySelector('#tablaMovimientos tbody').innerHTML = 
+                '<tr><td colspan="8" style="text-align: center; padding: 20px; color: var(--text-danger, #e74c3c);"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> Error: ' + 
+                error.message + '</td></tr>';
+        }
+    }
+
+    function renderizarTabla(movimientos) {
+        const tbody = document.querySelector('#tablaMovimientos tbody');
+        
+        if (!movimientos || movimientos.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 20px; color: var(--text-muted, #95a5a6);">No hay registros</td></tr>';
+            return;
+        }
+
+        // Función para obtener nombre del tipo
+        // Usa subtipo si existe, si no usa tipo
+        function obtenerNombreTipo(movimiento) {
+            // Preferir subtipo si existe
+            const tipoMostrar = movimiento.subtipo || movimiento.tipo || 'N/A';
+            
+            const mapaTipos = {
+                'COMPRA': 'COMPRA',
+                'INGRESO': 'INGRESO',
+                'VENTA': 'VENTA',
+                'SALIDA': 'SALIDA',
+                'AJUSTE': 'AJUSTE',
+                'TRANSFERENCIA': 'TRANSFERENCIA',
+                'DESCARTE': 'DESCARTE',
+                'DEVOLUCION': 'DEVOLUCIÓN',
+                'ENTRADA': 'ENTRADA'
+            };
+            return mapaTipos[tipoMostrar] || tipoMostrar;
+        }
+
+        // Función para mapear tipo a clase CSS de badge
+        function obtenerClaseBadge(movimiento) {
+            const tipoMostrar = movimiento.subtipo || movimiento.tipo;
+            
+            const mapaBadges = {
+                'COMPRA': 'badge-ingreso',
+                'INGRESO': 'badge-ingreso',
+                'VENTA': 'badge-salida',
+                'SALIDA': 'badge-salida',
+                'AJUSTE': 'badge-ajuste',
+                'TRANSFERENCIA': 'badge-transferencia',
+                'DESCARTE': 'badge-descarte',
+                'DEVOLUCION': 'badge-devolucion',
+                'ENTRADA': 'badge-entrada'
+            };
+            return mapaBadges[tipoMostrar] || 'badge-' + tipoMostrar.toLowerCase();
+        }
+
+        tbody.innerHTML = movimientos.map(m => {
+            const fecha = m.created_at ? new Date(m.created_at).toLocaleDateString('es-BO') : 'N/A';
+            const nombreTipo = obtenerNombreTipo(m);
+            const claseBadge = obtenerClaseBadge(m);
+            const producto = m.producto?.nombre_comercial || m.producto?.nombre || 'N/A';
+            const cantidad = m.cantidad || 0;
+            const stockAnterior = m.stock_anterior || 0;
+            const stockNuevo = m.stock_posterior || m.stock_nuevo || 0;
+            const usuario = (m.usuario ? ((m.usuario.nombre || '') + ' ' + (m.usuario.apellidos || '')).trim() : '') || 'N/A';
+            
+            return `
+                <tr>
+                    <td>${fecha}</td>
+                    <td><span class="badge ${claseBadge}">${nombreTipo}</span></td>
+                    <td><strong>${producto}</strong></td>
+                    <td style="text-align: center;">${cantidad}</td>
+                    <td style="text-align: center;">${stockAnterior}</td>
+                    <td style="text-align: center;">${stockNuevo}</td>
+                    <td>${usuario}</td>
+                    <td><a href="#" onclick="verDetalle(${m.id}); return false;" style="color: var(--primary, #5fb5b5); text-decoration: none; font-weight: 600;">Ver</a></td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function limpiarFiltros() {
+        document.getElementById('fechaDesde').value = '';
+        document.getElementById('fechaHasta').value = '';
+        document.getElementById('tipoMovimiento').value = '';
+        document.getElementById('buscarProducto').value = '';
+        paginaActual = 1;
+        generarFiltros();
+    }
+
+    function paginaAnterior() {
+        if (paginaActual > 1) paginaActual--;
+        cargarMovimientos();
+    }
+
+    function paginaSiguiente() {
+        paginaActual++;
+        cargarMovimientos();
+    }
+
+    async function exportarExcel() {
+        // El endpoint export/excel responde JSON; antes se navegaba a él y se mostraba el JSON.
+        // Se consume el JSON y se genera un .xlsx real con exportarXLSX (menu.blade.php).
+        // El endpoint solo admite filtros de fecha.
+        const params = new URLSearchParams();
+        const fd = document.getElementById('fechaDesde')?.value || '';
+        const fh = document.getElementById('fechaHasta')?.value || '';
+        if (fd) params.append('fecha_inicio', fd);
+        if (fh) params.append('fecha_fin', fh);
+        try {
+            const response = await fetch('/api/movimientos-inventario/export/excel?' + params, { headers: { 'Accept': 'application/json' } });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+            const movimientos = data.data || [];
+            if (!movimientos.length) { alert('No hay datos para exportar.'); return; }
+            const filas = [['Fecha','Tipo','Producto','Cantidad','Stock Anterior','Stock Nuevo','Usuario']];
+            movimientos.forEach(m => {
+                filas.push([
+                    m.created_at ? new Date(m.created_at).toLocaleDateString('es-BO') : '',
+                    m.subtipo || m.tipo || '',
+                    m.producto?.nombre_comercial || m.producto?.nombre || '',
+                    Number(m.cantidad) || 0,
+                    Number(m.stock_anterior) || 0,
+                    Number(m.stock_posterior) || 0,
+                    m.usuario ? `${m.usuario.nombre || ''} ${m.usuario.apellidos || ''}`.trim() : ''
+                ]);
+            });
+            exportarXLSX(filas, 'movimientos_inventario_' + new Date().toISOString().slice(0, 10), 'Movimientos');
+        } catch (error) {
+            console.error('Error exportando:', error);
+            alert('Error al exportar: ' + error.message);
+        }
+    }
+
+    function verDetalle(id) {
+        fetch(`/api/movimientos-inventario/${id}`)
+            .then(r => r.json())
+            .then(data => {
+                alert(`Movimiento ID: ${data.id}\nTipo: ${data.tipo}\nProducto: ${data.producto?.nombre_comercial}\nCantidad: ${data.cantidad}`);
+            });
+    }
+
+    // Cargar inicial
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('DOMContentLoaded disparado');
+        
+        // Agregar listeners a los filtros
+        const tipoMovimiento = document.getElementById('tipoMovimiento');
+        const fechaDesde = document.getElementById('fechaDesde');
+        const fechaHasta = document.getElementById('fechaHasta');
+        const buscarProducto = document.getElementById('buscarProducto');
+        
+        if (tipoMovimiento) tipoMovimiento.addEventListener('change', generarFiltros);
+        if (fechaDesde) fechaDesde.addEventListener('change', generarFiltros);
+        if (fechaHasta) fechaHasta.addEventListener('change', generarFiltros);
+        if (buscarProducto) buscarProducto.addEventListener('keyup', function() {
+            clearTimeout(this.filterTimeout);
+            this.filterTimeout = setTimeout(generarFiltros, 500);
+        });
+        
+        // Cargar datos iniciales
+        cargarMovimientos();
+    });
+    
+    // También intentar cargar si el documento ya está listo
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', cargarMovimientos);
+    } else {
+        console.log('Documento ya está listo, cargando inmediatamente');
+        // Agregar listeners a los filtros
+        const tipoMovimiento = document.getElementById('tipoMovimiento');
+        const fechaDesde = document.getElementById('fechaDesde');
+        const fechaHasta = document.getElementById('fechaHasta');
+        const buscarProducto = document.getElementById('buscarProducto');
+        
+        if (tipoMovimiento) tipoMovimiento.addEventListener('change', generarFiltros);
+        if (fechaDesde) fechaDesde.addEventListener('change', generarFiltros);
+        if (fechaHasta) fechaHasta.addEventListener('change', generarFiltros);
+        if (buscarProducto) buscarProducto.addEventListener('keyup', function() {
+            clearTimeout(this.filterTimeout);
+            this.filterTimeout = setTimeout(generarFiltros, 500);
+        });
+        
+        cargarMovimientos();
+    }
+</script>

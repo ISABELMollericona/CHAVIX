@@ -1,0 +1,101 @@
+"use client";
+import React from "react";
+import { api, btn, box, Tabla, useBorrador, RespCompras } from "../ui";
+
+type Prov = { id?: number; tipo_documento: string; numero_documento: string; nombre_fiscal: string; telefono: string; email: string; direccion: string; contacto: string; estado: string };
+const vacio: Prov = { tipo_documento: "NIT", numero_documento: "", nombre_fiscal: "", telefono: "", email: "", direccion: "", contacto: "", estado: "ACTIVO" };
+const col = ["tipo_documento", "numero_documento", "nombre_fiscal", "telefono", "estado"] as const;
+const lbl: React.CSSProperties = { fontWeight: 600, display: "block", marginBottom: 6, fontSize: 12, color: "#495057", textTransform: "uppercase" };
+const fld: React.CSSProperties = { width: "100%", padding: "8px 12px", border: "1.5px solid #dee2e6", borderRadius: 6, fontSize: 13, boxSizing: "border-box" };
+
+export default function Proveedores() {
+  const [lista, setLista] = React.useState<Prov[]>([]);
+  const [colBus, setColBus] = React.useState<(typeof col)[number]>("nombre_fiscal");
+  const [q, setQ] = React.useState("");
+  const [sel, setSel] = React.useState<number | null>(null);
+  const [modal, setModal] = React.useState(false);
+  const [f, setF] = React.useState<Prov>(vacio);
+  const [menu, setMenu] = React.useState(false);
+  const cargar = React.useCallback(async () => { const r = await api("/api/proveedores"); setLista(r.data.proveedores ?? []); setSel(null); }, []);
+  React.useEffect(() => { cargar(); }, [cargar]);
+  const b = useBorrador<Prov>("proveedorTemporal", f, (v) => !!v.id || !v.nombre_fiscal, (v) => { if (v) { setF(v); setModal(true); } else setF(vacio); });
+  const vis = lista.filter((p) => String(p[colBus] ?? "").toLowerCase().includes(q.toLowerCase()));
+  const abrir = (p?: Prov) => { setF(p ? { ...vacio, ...p } : vacio); setModal(true); };
+  const guardar = async () => {
+    const r = await api(f.id ? `/api/proveedores/${f.id}` : "/api/proveedores", f.id ? "PUT" : "POST", f);
+    if (r.data.success) { b.limpiar(); setModal(false); setF(vacio); cargar(); } else alert(r.data.message || "Error al guardar");
+  };
+  const toggle = async () => {
+    const p = vis[sel ?? -1]; if (!p) return alert("Selecciona un proveedor primero");
+    if (!confirm(`¿${p.estado === "ACTIVO" ? "Desactivar" : "Activar"} el proveedor "${p.nombre_fiscal}"?`)) return;
+    const r = await api(`/api/proveedores/${p.id}`, "DELETE"); if (r.data.success) cargar(); else alert(r.data.message || "Error");
+  };
+  const exportar = () => {
+    const csv = ["tipo_documento,numero_documento,nombre_fiscal,telefono,email,direccion,contacto,estado", ...lista.map((p) => [p.tipo_documento, p.numero_documento, p.nombre_fiscal, p.telefono, p.email, p.direccion, p.contacto, p.estado].map((x) => `"${String(x ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })); a.download = "proveedores.csv"; a.click();
+  };
+  const importar = () => {
+    const i = document.createElement("input"); i.type = "file"; i.accept = ".csv";
+    i.onchange = async () => {
+      if (!i.files?.length) return; const fd = new FormData(); fd.append("archivo", i.files[0]);
+      const r = await fetch("/api/proveedores/importar", { method: "POST", body: fd }).then((x) => x.json());
+      alert(r.message || "Error al importar"); if (r.success) cargar();
+    };
+    i.click();
+  };
+  const set = (k: keyof Prov) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
+  return (
+    <div className="cz-wrap" style={{ padding: 15, fontFamily: "'Segoe UI', Arial, sans-serif", display: "flex", flexDirection: "column", height: "100%" }}>
+      <RespCompras />
+      {b.aviso}
+      <label style={{ color: "#555", fontSize: "0.9rem", marginBottom: 4 }}>Selecciona la columna que deseas buscar</label>
+      <div className="cz-bar" style={{ display: "flex", gap: 8, marginBottom: 10, position: "relative" }}>
+        <select value={colBus} onChange={(e) => setColBus(e.target.value as never)} style={{ ...box, minWidth: 140 }}>
+          <option value="tipo_documento">Tipo Documento</option><option value="numero_documento">Número Documento</option><option value="nombre_fiscal">Nombre Fiscal</option><option value="telefono">Teléfono</option><option value="estado">Estado</option>
+        </select>
+        <input placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} style={{ ...box, flex: 1 }} />
+        <button onClick={() => setMenu(!menu)} style={{ ...btn(P_), padding: "6px 12px" }}>&#9776;</button>
+        {menu && (
+          <div className="cz-menu" style={{ position: "absolute", right: 0, top: 36, background: "#fff", border: "1px solid #ddd", borderRadius: 6, boxShadow: "0 4px 16px rgba(0,0,0,.13)", zIndex: 100, minWidth: 190 }} onClick={() => setMenu(false)}>
+            {[["Importar CSV", importar], ["Exportar CSV", exportar], ["Actualizar", cargar]].map(([t, fn]) => <div key={t as string} onClick={fn as () => void} style={{ padding: "9px 18px", cursor: "pointer" }}>{t as string}</div>)}
+          </div>
+        )}
+      </div>
+      <Tabla cols={["TIPO DOCUMENTO", "NÚMERO DOCUMENTO", "NOMBRE FISCAL", "TELÉFONO", "ESTADO"]} rows={vis.map((p) => col.map((c) => p[c] || (c === "estado" ? "ACTIVO" : "")))} sel={sel} onRow={setSel} onDbl={(i) => abrir(vis[i])} />
+      <div className="cz-bar" style={{ marginTop: 14, display: "flex", gap: 10 }}>
+        <button onClick={() => abrir()} style={btn("#28a745")}>+ Agregar nuevo</button>
+        <button onClick={() => { const p = vis[sel ?? -1]; p ? abrir(p) : alert("Selecciona un proveedor primero"); }} style={btn("#6c757d")}>✎ Editar</button>
+        <button onClick={toggle} style={btn("#e67700")}>Activar/Desactivar</button>
+      </div>
+      {modal && (
+        <div className="cz-modal-bg" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.55)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div className="cz-modal" style={{ background: "#fff", borderRadius: 14, width: "92vw", maxWidth: 600, maxHeight: "90vh", overflow: "hidden", display: "flex", flexDirection: "column" }}>
+            <div style={{ background: "linear-gradient(135deg,#17a2b8,#138496)", padding: "18px 24px", display: "flex", justifyContent: "space-between", color: "#fff" }}>
+              <h3 style={{ margin: 0, fontSize: 16 }}>{f.id ? "Editar Proveedor" : "Nuevo Proveedor"}</h3><span style={{ cursor: "pointer" }} onClick={() => setModal(false)}>✕</span>
+            </div>
+            <div style={{ padding: "20px 24px", overflowY: "auto" }}>
+              <div className="cz-grid2" style={{ display: "flex", gap: 14, marginBottom: 18 }}>
+                <div style={{ flex: 1 }}><label style={lbl}>Tipo Documento *</label><select style={fld} value={f.tipo_documento} onChange={set("tipo_documento")}>{["NIT", "CI", "CEX", "PASAPORTE"].map((t) => <option key={t}>{t}</option>)}</select></div>
+                <div style={{ flex: 2 }}><label style={lbl}>Número Documento *</label><input style={fld} value={f.numero_documento} onChange={set("numero_documento")} /></div>
+              </div>
+              <div style={{ marginBottom: 18 }}><label style={lbl}>Nombre Fiscal / Razón Social *</label><input style={fld} value={f.nombre_fiscal} onChange={set("nombre_fiscal")} /></div>
+              <div className="cz-grid2" style={{ display: "flex", gap: 14, marginBottom: 18 }}>
+                <div style={{ flex: 1 }}><label style={lbl}>Teléfono</label><input style={fld} value={f.telefono ?? ""} onChange={set("telefono")} /></div>
+                <div style={{ flex: 1 }}><label style={lbl}>Email</label><input type="email" style={fld} value={f.email ?? ""} onChange={set("email")} /></div>
+              </div>
+              <div style={{ marginBottom: 18 }}><label style={lbl}>Dirección</label><input style={fld} value={f.direccion ?? ""} onChange={set("direccion")} /></div>
+              <div className="cz-grid2" style={{ display: "flex", gap: 14 }}>
+                <div style={{ flex: 1 }}><label style={lbl}>Persona de Contacto</label><input style={fld} value={f.contacto ?? ""} onChange={set("contacto")} /></div>
+                <div style={{ flex: 1 }}><label style={lbl}>Estado</label><select style={fld} value={f.estado} onChange={set("estado")}><option>ACTIVO</option><option>INACTIVO</option></select></div>
+              </div>
+            </div>
+            <div style={{ padding: "16px 24px", borderTop: "1px solid #e9ecef", background: "#f8f9fa", display: "flex", justifyContent: "flex-end", gap: 10 }}>
+              <button onClick={() => setModal(false)} style={btn("#6c757d")}>Cancelar</button><button onClick={guardar} style={btn("#27ae60")}>Guardar</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+const P_ = "var(--primary, #1a7f8e)";

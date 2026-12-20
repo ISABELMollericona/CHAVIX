@@ -1,0 +1,1545 @@
+
+<div class="ii-root" style="padding:0; font-family:'Segoe UI',Arial,sans-serif; display:flex; flex-direction:column; height:100%; background:#f0f0f0; overflow:hidden; position: relative;">
+
+    
+    <div style="background:var(--primary); color:#fff; padding:6px 15px; font-size:1rem; font-weight:600; display:flex; align-items:center; gap:8px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
+        Reportes de Inventario
+    </div>
+
+    
+    <div style="background:#f5f5f5; border-bottom:1px solid #ccc; padding:4px 10px 0; display:flex; align-items:flex-end; gap:0;">
+        
+        <div style="position:relative; display:inline-block; margin-right:6px;">
+            <button onclick="toggleMenuReportes()" style="padding:5px 14px 4px; border:1px solid #ccc; border-bottom:none; background:#fff; border-radius:4px 4px 0 0; cursor:pointer; font-size:0.88rem; color:#333;">
+                Inventario <i class="fa-solid fa-caret-down" aria-hidden="true"></i>
+            </button>
+            <div id="menuReportesDropdown" style="display:none; position:absolute; top:100%; left:0; background:#fff; border:1px solid #ccc; border-radius:0 6px 6px 6px; box-shadow:0 4px 12px rgba(0,0,0,0.15); min-width:220px; z-index:9999; margin-top:-1px;">
+                <a href="#" onclick="abrirTab('general'); return false;" style="display:block; padding:8px 16px; color:#007bff; text-decoration:none; font-size:0.9rem; border-bottom:1px solid #eee; cursor:pointer;" onmouseover="this.style.background='#f0f0f0'" onmouseout="this.style.background='#fff'">Inventario General</a>
+                <a href="#" onclick="abrirTab('es'); return false;" style="display:block; padding:8px 16px; color:#007bff; text-decoration:none; font-size:0.9rem; border-bottom:1px solid #eee; cursor:pointer;" onmouseover="this.style.background='#f0f0f0'" onmouseout="this.style.background='#fff'">Ingresos y Salidas</a>
+                <a href="#" onclick="abrirTab('caducidades'); return false;" style="display:block; padding:8px 16px; color:#007bff; text-decoration:none; font-size:0.9rem; border-bottom:1px solid #eee; cursor:pointer;" onmouseover="this.style.background='#f0f0f0'" onmouseout="this.style.background='#fff'">Caducidades</a>
+                <a href="#" onclick="abrirTab('kardex'); return false;" style="display:block; padding:8px 16px; color:#007bff; text-decoration:none; font-size:0.9rem; cursor:pointer;" onmouseover="this.style.background='#f0f0f0'" onmouseout="this.style.background='#fff'">Kardex</a>
+            </div>
+        </div>
+
+        
+        <div id="tabsBar" style="display:flex; align-items:flex-end; gap:2px; flex:1; overflow-x:auto;"></div>
+
+        
+        <button aria-label="Abrir todas las pestañas" onclick="toggleTabsMenu()" style="padding:4px 8px; border:1px solid #ccc; border-bottom:none; background:#fff; border-radius:4px 4px 0 0; cursor:pointer; font-size:0.85rem; color:#666; margin-left:4px;"><i class="fa-solid fa-caret-down" aria-hidden="true"></i></button>
+    </div>
+
+    
+    <div style="flex:1; display:flex; flex-direction:column; overflow-y: auto; overflow-x: hidden; background:#fff;">
+
+        
+        <div id="emptyState" style="flex:1; display:flex; align-items:center; justify-content:center; flex-direction:column; background:#e8e8e8;">
+            <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#bbb" stroke-width="1.5" style="margin-bottom:15px;">
+                <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 7h6M9 11h6M9 15h4"/>
+            </svg>
+            <p style="color:#999; font-size:1.1rem; margin:0;">Selecciona un reporte del menú <strong>"Inventario"</strong></p>
+            <p style="color:#bbb; font-size:0.9rem; margin:5px 0 0;">General • Ingresos y Salidas • Por Sucursal • Caducidades • Kardex</p>
+        </div>
+
+        
+        <div id="panelGeneral" class="panelTab" style="display:none; flex:1; flex-direction:column; overflow:hidden;">
+            
+            <div style="padding:6px 10px; background:#fff; border-bottom:1px solid #ddd;">
+                
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; margin-bottom:5px;">
+                    <div style="display:flex; flex-direction:column; gap:1px; flex:1; min-width:130px;">
+                        <span style="font-size:0.75rem; color:#555;">Marca:</span>
+                        <select id="genMarca" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem; width:100%;">
+                            <option value="">Todos</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:1px; flex:2; min-width:180px;">
+                        <span style="font-size:0.75rem; color:#555;">Laboratorio:</span>
+                        <select id="genLaboratorio" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem; width:100%;">
+                            <option value="">Todos</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:1px; flex:1; min-width:130px;">
+                        <span style="font-size:0.75rem; color:#555;">Categoría:</span>
+                        <select id="genCategoria" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem; width:100%;" onchange="filtrarSubcategoriasGen()">
+                            <option value="">Todos</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:1px; flex:1; min-width:130px;">
+                        <span style="font-size:0.75rem; color:#555;">Sub Categoría:</span>
+                        <select id="genSubcategoria" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem; width:100%;">
+                            <option value="">Todos</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:5px;">
+                    <label style="font-size:0.82rem; display:flex; align-items:center; gap:4px; cursor:pointer;">
+                        <input type="checkbox" id="genMedControlado"> Medicamento controlado
+                    </label>
+                    <label style="font-size:0.82rem; display:flex; align-items:center; gap:4px; cursor:pointer;">
+                        <input type="checkbox" id="genRecetaMedica"> Receta médica
+                    </label>
+                    <label style="font-size:0.82rem; display:flex; align-items:center; gap:4px; cursor:pointer;">
+                        <input type="checkbox" id="genSoloStockCheck"> Solo con stock
+                    </label>
+                    <div style="margin-left:auto; display:flex; align-items:center; gap:4px;">
+                        <input type="checkbox" id="genPrecioTabla" checked style="accent-color:var(--primary);">
+                        <label for="genPrecioTabla" style="font-size:0.82rem; cursor:pointer; color:var(--primary);">Precio de compra y venta desde tabla productos</label>
+                    </div>
+                </div>
+                
+                <div style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; margin-bottom:5px;">
+                    <div style="display:flex; flex-direction:column; gap:1px;">
+                        <span style="font-size:0.75rem; color:#555;">Período:</span>
+                        <select id="genPeriodo" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem;">
+                            <option value="">Personalizado</option>
+                            <option value="hoy">Hoy</option>
+                            <option value="semana">Esta semana</option>
+                            <option value="mes">Este mes</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:1px;">
+                        <span style="font-size:0.75rem; color:#555;">Fecha:</span>
+                        <input type="date" id="genFecha" value="__HOY__" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem;">
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:1px; flex:1; min-width:130px;">
+                        <span style="font-size:0.75rem; color:#555;">Más opciones:</span>
+                        <select id="genMasOpciones" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem; width:100%;">
+                            <option value="">Todos</option>
+                            <option value="sin_stock">Sin Stock</option>
+                            <option value="stock_bajo">Stock Bajo</option>
+                            <option value="stock_alto">Stock Alto</option>
+                        </select>
+                    </div>
+                    <button onclick="buscarGeneral()" style="padding:5px 18px; background:var(--primary); color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Buscar</button>
+                </div>
+                
+                <div style="font-size:0.75rem; color:#666; margin-bottom:3px;">Selecciona la columna que deseas buscar</div>
+                <div style="display:flex; gap:6px; align-items:center;">
+                    <select id="genColBusqueda" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem; min-width:140px;">
+                        <option value="codigo">Código</option>
+                        <option value="nombre">Nombre Comercial</option>
+                        <option value="marca">Marca</option>
+                        <option value="codigo_barras">Código Barras</option>
+                    </select>
+                    <input type="text" id="genBusquedaInput" placeholder="Buscar..." oninput="filtrarTablaGeneral()" style="flex:1; padding:3px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.85rem;">
+                    <input type="text" id="genBusquedaOtro" placeholder="Buscar otro..." oninput="filtrarTablaGeneral()" style="flex:1; padding:3px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.85rem;">
+                    <button aria-label="Opciones" style="padding:3px 10px; background:#555; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.85rem;" title="Opciones"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+                </div>
+            </div>
+            
+            <div style="flex:1; overflow-y:auto; overflow-x:hidden;">
+                <div id="jspread-general"></div>
+            </div>
+            
+            <div style="border-top:2px solid #333; padding:5px 12px; background:#fff; display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-size:0.88rem; font-weight:600;">Productos: <strong id="genTotalProductos">0</strong></span>
+                <span style="font-size:0.88rem; font-weight:600;">TOTAL &nbsp; Precio Compra: <strong id="genValorInventario" style="color:var(--primary);">0.00</strong></span>
+            </div>
+            
+            <div style="padding:6px 10px; background:#fff; border-top:1px solid #eee; display:flex; gap:8px;">
+                <button onclick="window.open('/productos/create','_blank')" style="background:var(--primary); color:#fff; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;">+ Agregar nuevo</button>
+                <button onclick="editarProductoGeneral()" style="background:#6c757d; color:#fff; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-pencil" aria-hidden="true"></i> Editar</button>
+                <button onclick="imprimirGeneral()" style="background:#6c757d; color:#fff; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-print" aria-hidden="true"></i> Imprimir</button>
+                <button onclick="exportarGeneral()" style="background:#17a2b8; color:#fff; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Exportar</button>
+            </div>
+        </div>
+
+        
+        <div id="panelES" class="panelTab" style="display:none; flex:1; flex-direction:column; overflow:hidden;">
+            
+            <div style="padding:6px 10px; background:#fff; border-bottom:1px solid #ddd;">
+                
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; margin-bottom:5px;">
+                    <div style="display:flex; flex-direction:column; gap:1px; flex:1; min-width:130px;">
+                        <span style="font-size:0.75rem; color:#555;">Marca:</span>
+                        <select id="esMarca" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem; width:100%;">
+                            <option value="">Todos</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:1px; flex:2; min-width:180px;">
+                        <span style="font-size:0.75rem; color:#555;">Laboratorio:</span>
+                        <select id="esLaboratorio" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem; width:100%;">
+                            <option value="">Todos</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:1px; flex:1; min-width:130px;">
+                        <span style="font-size:0.75rem; color:#555;">Categoría:</span>
+                        <select id="esCategoria" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem; width:100%;" onchange="filtrarSubcategoriasES()">
+                            <option value="">Todos</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:1px; flex:1; min-width:130px;">
+                        <span style="font-size:0.75rem; color:#555;">Sub Categoría:</span>
+                        <select id="esSubcategoria" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem; width:100%;">
+                            <option value="">Todos</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:5px;">
+                    <label style="font-size:0.82rem; display:flex; align-items:center; gap:4px; cursor:pointer;">
+                        <input type="checkbox" id="esMedControlado"> Medicamento controlado
+                    </label>
+                    <label style="font-size:0.82rem; display:flex; align-items:center; gap:4px; cursor:pointer;">
+                        <input type="checkbox" id="esRecetaMedica"> Receta médica
+                    </label>
+                    <label style="font-size:0.82rem; display:flex; align-items:center; gap:4px; cursor:pointer;">
+                        <input type="checkbox" id="esSoloStockCheck"> Solo con stock
+                    </label>
+                    <div style="margin-left:auto; display:flex; align-items:center; gap:4px;">
+                        <input type="checkbox" id="esPrecioTabla" checked style="accent-color:var(--primary);">
+                        <label for="esPrecioTabla" style="font-size:0.82rem; cursor:pointer; color:var(--primary);">Precio de compra y venta desde tabla productos</label>
+                    </div>
+                </div>
+                
+                <div style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; margin-bottom:5px;">
+                    <div style="display:flex; flex-direction:column; gap:1px;">
+                        <span style="font-size:0.75rem; color:#555;">Período:</span>
+                        <select id="esPeriodo" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem;" onchange="aplicarPeriodoES()">
+                            <option value="">Personalizado</option>
+                            <option value="hoy">Hoy</option>
+                            <option value="semana">Esta semana</option>
+                            <option value="mes">Este mes</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:1px;">
+                        <span style="font-size:0.75rem; color:#555;">Fecha inicial:</span>
+                        <input type="date" id="esFechaInicio" value="__HOY__" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem;">
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:1px;">
+                        <span style="font-size:0.75rem; color:#555;">Fecha Final:</span>
+                        <input type="date" id="esFechaFin" value="__HOY__" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem;">
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:1px; flex:1; min-width:130px;">
+                        <span style="font-size:0.75rem; color:#555;">Más opciones:</span>
+                        <select id="esMasOpciones" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem; width:100%;">
+                            <option value="">Todos</option>
+                            <option value="sin_stock">Sin Stock</option>
+                            <option value="stock_bajo">Stock Bajo</option>
+                            <option value="stock_alto">Stock Alto</option>
+                        </select>
+                    </div>
+                    <button onclick="buscarES()" style="padding:5px 18px; background:var(--primary); color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Buscar</button>
+                </div>
+                
+                <div style="font-size:0.75rem; color:#666; margin-bottom:3px;">Selecciona la columna que deseas buscar</div>
+                <div style="display:flex; gap:6px; align-items:center;">
+                    <select id="esColBusqueda" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem; min-width:150px;">
+                        <option value="codigo">Código</option>
+                        <option value="nombre">Nombre Comercial</option>
+                        <option value="laboratorio">Laboratorio</option>
+                        <option value="forma_farmaceutica">Forma Farmacéut.</option>
+                    </select>
+                    <input type="text" id="esBusquedaInput" placeholder="Buscar..." oninput="filtrarTablaES()" style="flex:1; padding:3px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.85rem;">
+                    <input type="text" id="esBusquedaOtro" placeholder="Buscar otro..." oninput="filtrarTablaES()" style="flex:1; padding:3px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.85rem;">
+                    <button aria-label="Opciones" style="padding:3px 10px; background:#555; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.85rem;" title="Opciones"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+                </div>
+            </div>
+            
+            <div style="flex:1; overflow-y:auto; overflow-x:hidden;">
+                <div id="jspread-es"></div>
+            </div>
+            
+            <div style="border-top:2px solid #333; padding:5px 12px; background:#fff; display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-size:0.88rem; font-weight:600;">Productos: <strong id="esTotalProductos">0</strong></span>
+                <span style="font-size:0.88rem; font-weight:600;">TOTAL &nbsp; Cantidad: <strong id="esTotalCantidad" style="color:var(--primary);">0.00</strong> &nbsp;&nbsp; Costo: <strong id="esTotalCosto" style="color:var(--primary);">0.00</strong></span>
+            </div>
+            
+            <div style="padding:6px 10px; background:#fff; border-top:1px solid #eee; display:flex; gap:8px;">
+                <button onclick="window.open('/productos/create','_blank')" style="background:var(--primary); color:#fff; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;">+ Agregar nuevo</button>
+                <button onclick="editarProductoES()" style="background:#6c757d; color:#fff; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-pencil" aria-hidden="true"></i> Editar</button>
+                <button onclick="imprimirES()" style="background:#6c757d; color:#fff; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-print" aria-hidden="true"></i> Imprimir</button>
+                <button onclick="exportarES()" style="background:#17a2b8; color:#fff; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Exportar</button>
+            </div>
+        </div>
+
+        
+        <div id="panelSucursal" class="panelTab" style="display:none; flex:1; flex-direction:column; overflow-y: auto; overflow-x: hidden;">
+            
+            <div style="padding:8px 12px; background:#fff; border-bottom:1px solid #ddd;">
+                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:6px;">
+                    <div style="display:flex; flex-direction:column; gap:2px;">
+                        <span style="font-size:0.8rem; color:#666;">Sucursal:</span>
+                        <select id="sucSucursal" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="buscarSucursal()">
+                            <option value="">Todas</option>
+                            <option value="1">Sucursal 1</option>
+                            <option value="2">Sucursal 2</option>
+                            <option value="3">Sucursal 3</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:2px;">
+                        <span style="font-size:0.8rem; color:#666;">Búsqueda:</span>
+                        <input type="text" id="sucBusquedaInput" placeholder="Producto..." oninput="filtrarTablaSucursal()" style="flex:1; padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.85rem; min-width:200px;">
+                    </div>
+                </div>
+            </div>
+            
+            <div style="flex:1; overflow-y: auto; overflow-x: hidden;">
+                <div id="jspread-sucursal"></div>
+            </div>
+            
+            <div style="border-top:2px solid #333; padding:4px 12px; background:#fff;">
+                <div style="display:flex; justify-content:space-between; font-size:0.85rem;">
+                    <span>Total productos: <strong id="sucTotalProductos">0</strong></span>
+                    <span>Valor total: <strong id="sucValorTotal">0.00</strong></span>
+                </div>
+            </div>
+        </div>
+
+        
+        <div id="panelCaducidades" class="panelTab" style="display:none; flex:1; flex-direction:column; overflow-y: auto; overflow-x: hidden;">
+            
+            <div style="padding:8px 12px; background:#fff; border-bottom:1px solid #ddd;">
+                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:6px;">
+                    <div style="display:flex; flex-direction:column; gap:2px;">
+                        <span style="font-size:0.8rem; color:#666;">Rango:</span>
+                        <select id="cadRango" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="buscarCaducidades()">
+                            <option value="vencido">Vencidos</option>
+                            <option value="mes">Próximo mes</option>
+                            <option value="trimestre">Próximo trimestre</option>
+                            <option value="semestre">Próximo semestre</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:2px;">
+                        <span style="font-size:0.8rem; color:#666;">Búsqueda:</span>
+                        <input type="text" id="cadBusquedaInput" placeholder="Producto, lote..." oninput="filtrarTablaCaducidades()" style="flex:1; padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.85rem; min-width:200px;">
+                    </div>
+                </div>
+            </div>
+            
+            <div style="flex:1; overflow-y: auto; overflow-x: hidden;">
+                <div id="jspread-caducidades"></div>
+            </div>
+            
+            <div style="border-top:2px solid #333; padding:4px 12px; background:#fff;">
+                <div style="display:flex; justify-content:space-between; font-size:0.85rem;">
+                    <span>Total productos cercanos a vencer: <strong id="cadTotal">0</strong></span>
+                    <span style="color:#dc3545;">Vencidos: <strong id="cadVencidos">0</strong></span>
+                </div>
+            </div>
+            
+            <div style="padding:8px 12px; background:#fff; border-top:1px solid #eee; display:flex; gap:10px;">
+                <button onclick="exportarCaducidades()" style="background:#17a2b8; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Exportar</button>
+                <button onclick="imprimirCaducidades()" style="background:#6c757d; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-print" aria-hidden="true"></i> Imprimir</button>
+            </div>
+        </div>
+
+        
+        
+        <div id="panelKardex" class="panelTab" style="display:none; flex:1; flex-direction:row; overflow:hidden;">
+
+            
+            <div style="flex:1; display:flex; flex-direction:column; overflow:hidden; min-width:0;">
+                
+                <div style="padding:6px 10px; background:#fff; border-bottom:1px solid #ddd; flex-shrink:0;">
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
+                        <div style="display:flex; flex-direction:column; gap:1px;">
+                            <span style="font-size:0.75rem; color:#555;">Periodo:</span>
+                            <select id="karPeriodo" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem;" onchange="aplicarPeriodoKardex()">
+                                <option value="">Personalizado</option>
+                                <option value="hoy">Hoy</option>
+                                <option value="semana">Esta semana</option>
+                                <option value="mes">Este mes</option>
+                            </select>
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:1px;">
+                            <span style="font-size:0.75rem; color:#555;">Fecha Inicial:</span>
+                            <div style="position:relative; display:flex; align-items:center;">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#aaa" stroke-width="2" style="position:absolute; left:6px; pointer-events:none; z-index:1;"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                                <input type="date" id="karFechaInicio" value="__ANIO__-01-01" style="padding:3px 6px 3px 24px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem;">
+                            </div>
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:1px;">
+                            <span style="font-size:0.75rem; color:#555;">Fecha Final:</span>
+                            <div style="position:relative; display:flex; align-items:center;">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#aaa" stroke-width="2" style="position:absolute; left:6px; pointer-events:none; z-index:1;"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                                <input type="date" id="karFechaFin" value="__HOY__" style="padding:3px 6px 3px 24px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem;">
+                            </div>
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:1px;">
+                            <span style="font-size:0.75rem; color:#555;">Buscar por:</span>
+                            <select id="karCampo" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem;">
+                                <option value="todo">Todo</option>
+                                <option value="producto">Producto</option>
+                                <option value="codigo">Código</option>
+                                <option value="documento">Documento</option>
+                                <option value="lote">Lote</option>
+                                <option value="usuario">Usuario</option>
+                            </select>
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:1px;">
+                            <span style="font-size:0.75rem; color:#555;">Búsqueda:</span>
+                            <div style="display:flex; gap:3px;">
+                                <input type="text" id="karCodigo" placeholder="Buscar..." onkeydown="if(event.key==='Enter')buscarKardex()" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem; width:140px;">
+                                <button onclick="buscarKardex()" style="padding:3px 8px; background:#666; color:#fff; border:none; border-radius:3px; cursor:pointer;" title="Buscar">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div style="margin-left:auto; display:flex; gap:6px; align-items:flex-end; flex-wrap:wrap;">
+                            <div style="background:#ebf8ff; border:1px solid #bee3f8; border-radius:5px; padding:3px 10px; text-align:center; min-width:72px;">
+                                <div style="font-size:0.65rem; color:#666; text-transform:uppercase; letter-spacing:.3px; white-space:nowrap;">Cantidad</div>
+                                <div id="karTotalCantidad" style="font-size:0.95rem; font-weight:700; color:#2b6cb0;">0</div>
+                            </div>
+                            <div style="background:#f0fff4; border:1px solid #9ae6b4; border-radius:5px; padding:3px 10px; text-align:center; min-width:80px;">
+                                <div style="font-size:0.65rem; color:#666; text-transform:uppercase; letter-spacing:.3px; white-space:nowrap;">Costo Total</div>
+                                <div id="karCostoTotal" style="font-size:0.95rem; font-weight:700; color:#276749;">0.00</div>
+                            </div>
+                            <div style="background:#fffff0; border:1px solid #ecc94b; border-radius:5px; padding:3px 10px; text-align:center; min-width:72px;">
+                                <div style="font-size:0.65rem; color:#666; text-transform:uppercase; letter-spacing:.3px; white-space:nowrap;">Saldo</div>
+                                <div id="karSaldo" style="font-size:0.95rem; font-weight:700; color:#7b6f0a;">0</div>
+                            </div>
+                            <button onclick="buscarKardex()" style="padding:5px 14px; background:var(--primary); color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.88rem; font-weight:600; align-self:stretch;">Consultar</button>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-top:5px; display:flex; align-items:center; justify-content:flex-end; gap:12px;">
+                        <label style="font-size:0.82rem; display:flex; align-items:center; gap:6px; cursor:pointer; user-select:none; white-space:nowrap;">
+                            <span id="labelKarPanel">Mostrar panel</span>
+                            <div onclick="togglePanelKardex()" style="position:relative; width:40px; height:22px; cursor:pointer;">
+                                <div id="karSwitchTrack" style="position:absolute; top:0; left:0; width:40px; height:22px; background:rgba(108,117,125,0.4); border-radius:11px; transition:background 0.3s;"></div>
+                                <div id="karSwitchThumb" style="position:absolute; top:2px; left:2px; width:18px; height:18px; background:#fff; border-radius:50%; transition:left 0.3s; box-shadow:0 1px 3px rgba(0,0,0,0.3);"></div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+                
+                <div style="flex:1; overflow:hidden; min-height:0;">
+                    <div id="jspread-kardex"></div>
+                </div>
+                
+                <div style="border-top:2px solid #333; padding:5px 12px; background:#fff; display:flex; justify-content:space-between; align-items:center; flex-shrink:0;">
+                    <div style="display:flex; gap:8px;">
+                        <button onclick="imprimirKardex()" style="background:#28a745; color:#fff; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-print" aria-hidden="true"></i> Imprimir</button>
+                        <button onclick="exportarKardex()" style="background:#17a2b8; color:#fff; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Exportar</button>
+                        <button onclick="cerrarTab('kardex')" style="background:#ffc107; color:#333; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Regresar</button>
+                    </div>
+                    <span style="font-size:0.83rem; color:#555;">Movimientos: <strong id="karTotal">0</strong> &nbsp;|&nbsp; Entradas: <strong id="karEntradas">0</strong> &nbsp;|&nbsp; Salidas: <strong id="karSalidas">0</strong></span>
+                </div>
+            </div>
+
+            
+            <div id="kardexPanelContenedor" style="width:290px; min-width:250px; border-left:2px solid #ddd; background:#fafafa; display:flex; flex-direction:column; overflow:hidden; flex-shrink:0; transition:all 0.3s ease;">
+                <div style="background:var(--primary); color:#fff; padding:7px 12px; font-size:0.85rem; font-weight:600; display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    Búsqueda de Productos
+                </div>
+                <div style="padding:6px 10px 4px; flex-shrink:0; border-bottom:1px solid #e0e0e0; background:#fff;">
+                    <div style="font-size:0.75rem; color:#888; margin-bottom:4px;">Selecciona la columna que deseas buscar</div>
+                    <input type="text" id="karPanelBuscar" placeholder="Buscar producto..." oninput="buscarProductosKardexPanel()" style="width:100%; padding:4px 8px; border:1px solid #ccc; border-radius:4px; font-size:0.83rem; box-sizing:border-box;">
+                </div>
+                <div id="kardexPanelLista" style="flex:1; overflow-y:auto; overflow-x:hidden; min-height:0; background:#fff;">
+                    <div style="padding:20px; text-align:center; color:#bbb; font-size:0.83rem;">Cargando productos...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ===================== GESTIÓN DE TABS =====================
+    const tabsAbiertos = {};
+    let tabActivo = null;
+
+    const TAB_CONFIG = {
+        general:     { label: 'Inv. General', icon: '<i class="fa-solid fa-chart-column" aria-hidden="true"></i>', panel: 'panelGeneral', color: 'var(--primary)' },
+        es:          { label: 'Ing/Sal', icon: '<i class="fa-solid fa-arrows-up-down" aria-hidden="true"></i>', panel: 'panelES', color: 'var(--primary)' },
+        sucursal:    { label: 'Por Sucursal', icon: '<i class="fa-solid fa-building" aria-hidden="true"></i>', panel: 'panelSucursal', color: 'var(--primary)' },
+        caducidades: { label: 'Caducidades', icon: '<i class="fa-solid fa-clock" aria-hidden="true"></i>', panel: 'panelCaducidades', color: 'var(--primary)' },
+        kardex:      { label: 'Kardex', icon: '<i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>', panel: 'panelKardex', color: 'var(--primary)' }
+    };
+
+    function abrirTab(tipo) {
+        console.log('Abriendo pestaña:', tipo);
+        cerrarMenuReportes();
+        if (!tabsAbiertos[tipo]) {
+            tabsAbiertos[tipo] = true;
+        }
+        tabActivo = tipo;
+        renderTabs();
+        mostrarPanel(tipo);
+        // Cargar datos automáticamente
+        if (tipo === 'general') { cargarOpcionesGeneral(); buscarGeneral(); }
+        else if (tipo === 'es') { cargarOpcionesES(); buscarES(); }
+        else if (tipo === 'sucursal') buscarSucursal();
+        else if (tipo === 'caducidades') buscarCaducidades();
+        else if (tipo === 'kardex') { initKardexPanel(); buscarKardex(); cargarProductosKardexPanel(); }
+    }
+
+    function cerrarTab(tipo, e) {
+        if (e) { e.stopPropagation(); e.preventDefault(); }
+        delete tabsAbiertos[tipo];
+        document.getElementById(TAB_CONFIG[tipo].panel).style.display = 'none';
+        if (tabActivo === tipo) {
+            const remaining = Object.keys(tabsAbiertos);
+            if (remaining.length > 0) {
+                tabActivo = remaining[remaining.length - 1];
+                mostrarPanel(tabActivo);
+            } else {
+                tabActivo = null;
+                document.getElementById('emptyState').style.display = 'flex';
+            }
+        }
+        renderTabs();
+    }
+
+    function renderTabs() {
+        const bar = document.getElementById('tabsBar');
+        bar.innerHTML = '';
+        Object.keys(tabsAbiertos).forEach(tipo => {
+            const cfg = TAB_CONFIG[tipo];
+            const isActive = tabActivo === tipo;
+            const tab = document.createElement('div');
+            tab.style.cssText = `display:flex; align-items:center; gap:4px; padding:5px 10px 4px; border:1px solid ${isActive ? '#ccc' : '#ddd'}; border-bottom:${isActive ? 'none' : '1px solid #ccc'}; background:${isActive ? '#fff' : '#e8e8e8'}; border-radius:4px 4px 0 0; cursor:pointer; font-size:0.82rem; color:${isActive ? '#333' : '#888'}; white-space:nowrap; user-select:none;`;
+            tab.innerHTML = `<span style="color:${cfg.color};">${cfg.icon}</span> ${cfg.label} <span aria-label="Cerrar" role="button" onclick="cerrarTab('${tipo}', event)" style="margin-left:4px; color:#c00; cursor:pointer; font-weight:bold; font-size:0.9rem;" title="Cerrar"><i class="fa-solid fa-xmark" aria-hidden="true"></i></span>`;
+            tab.onclick = () => { tabActivo = tipo; renderTabs(); mostrarPanel(tipo); };
+            bar.appendChild(tab);
+        });
+    }
+
+    function mostrarPanel(tipo) {
+        document.getElementById('emptyState').style.display = 'none';
+        document.querySelectorAll('.panelTab').forEach(p => p.style.display = 'none');
+        const panel = document.getElementById(TAB_CONFIG[tipo].panel);
+        if (panel) panel.style.display = 'flex';
+    }
+
+    // ===================== MENÚ INVENTARIO =====================
+    function toggleMenuReportes() {
+        console.log('toggleMenuReportes() llamado');
+        const m = document.getElementById('menuReportesDropdown');
+        if (!m) {
+            console.error('menuReportesDropdown no encontrado en el DOM');
+            return;
+        }
+        const currentDisplay = m.style.display;
+        console.log('Display actual:', currentDisplay);
+        m.style.display = currentDisplay === 'none' ? 'block' : 'none';
+        console.log('Display nuevo:', m.style.display);
+    }
+    function cerrarMenuReportes() {
+        console.log('Cerrando menú');
+        const m = document.getElementById('menuReportesDropdown');
+        if (m) m.style.display = 'none';
+    }
+    function toggleTabsMenu() {
+        const keys = ['general', 'es', 'sucursal', 'caducidades', 'kardex'];
+        keys.forEach(k => { if (!tabsAbiertos[k]) abrirTab(k); });
+    }
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('[onclick="toggleMenuReportes()"]') && !e.target.closest('#menuReportesDropdown')) {
+            cerrarMenuReportes();
+        }
+    });
+    console.log('Eventos de menú inicializados');
+
+    // ===================== UTILIDADES =====================
+    function num(v) { return (parseFloat(v) || 0).toLocaleString('es-BO', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+    function formatFecha(f) { return f ? window.formatearFechaBolivia(f) : ''; }
+    function trunc(t, len) { return t && t.length > len ? t.substring(0, len) + '...' : (t || ''); }
+
+    // ===================== INVENTARIO GENERAL =====================
+    let datosGeneral = [];
+    let genOpcionesLoaded = false;
+    let genSubcategoriasAll = [];
+    let genProductoSelId = null;
+
+    function cargarOpcionesGeneral() {
+        if (genOpcionesLoaded) return;
+        fetch('/api/reportes/inventario/opciones-filtro', { credentials: 'include' })
+            .then(r => r.json())
+            .then(data => {
+                genOpcionesLoaded = true;
+                genSubcategoriasAll = data.subcategorias || [];
+                const fill = (id, items) => {
+                    const sel = document.getElementById(id);
+                    if (!sel) return;
+                    items.forEach(i => {
+                        const o = document.createElement('option');
+                        o.value = i.id; o.textContent = i.nombre;
+                        sel.appendChild(o);
+                    });
+                };
+                fill('genMarca', data.marcas || []);
+                fill('genLaboratorio', data.laboratorios || []);
+                fill('genCategoria', data.categorias || []);
+                fill('genSubcategoria', genSubcategoriasAll);
+            }).catch(() => {});
+    }
+
+    function filtrarSubcategoriasGen() {
+        const idCat = document.getElementById('genCategoria').value;
+        const sel = document.getElementById('genSubcategoria');
+        sel.innerHTML = '<option value="">Todos</option>';
+        const lista = idCat ? genSubcategoriasAll.filter(s => String(s.id_categoria) === String(idCat)) : genSubcategoriasAll;
+        lista.forEach(s => {
+            const o = document.createElement('option');
+            o.value = s.id; o.textContent = s.nombre;
+            sel.appendChild(o);
+        });
+    }
+
+    function buscarGeneral() {
+        const params = new URLSearchParams({
+            filtro:               document.getElementById('genMasOpciones').value,
+            id_marca:             document.getElementById('genMarca').value,
+            id_laboratorio:       document.getElementById('genLaboratorio').value,
+            id_categoria:         document.getElementById('genCategoria').value,
+            id_subcategoria:      document.getElementById('genSubcategoria').value,
+            medicamento_controlado: document.getElementById('genMedControlado').checked ? '1' : '',
+            receta_medica:        document.getElementById('genRecetaMedica').checked ? '1' : '',
+            solo_stock:           document.getElementById('genSoloStockCheck').checked ? '1' : '',
+        });
+        fetch(`/api/reportes/inventario/listado?${params}`, { credentials: 'include' })
+            .then(r => r.json())
+            .then(data => {
+                datosGeneral = data.productos || [];
+                renderTablaGeneral(datosGeneral);
+                document.getElementById('genTotalProductos').textContent = data.total_productos || 0;
+                document.getElementById('genValorInventario').textContent = num(data.valor_inventario || 0);
+            }).catch(e => alert('Error cargando inventario: ' + e.message));
+    }
+
+    function estirarColumnas(columns, tableId) {
+        var el = document.getElementById(tableId);
+        var disponible = (el && el.parentElement) ? el.parentElement.offsetWidth - 2 : 900;
+        var sumaBase = columns.reduce(function(s, c) { return s + (c.width || 100); }, 0);
+        var extra = disponible - sumaBase;
+        if (extra <= 0) return columns;
+        var maxIdx = 0;
+        columns.forEach(function(c, i) { if ((c.width || 0) > (columns[maxIdx].width || 0)) maxIdx = i; });
+        return columns.map(function(c, i) {
+            return i === maxIdx ? Object.assign({}, c, { width: c.width + extra }) : c;
+        });
+    }
+
+    function renderTablaGeneral(lista) {
+        if (typeof CHAVIXTable === 'undefined') return;
+        CHAVIXTable.destroy('#jspread-general');
+        const rows = lista.map(p => [
+            p.codigo || '',
+            p.nombre || '',
+            p.marca || '',
+            p.codigo_barras || '',
+            parseFloat(p.precio_compra || 0).toFixed(2),
+            parseFloat(p.total_compra || 0).toFixed(2),
+            parseFloat(p.precio_venta || 0).toFixed(2)
+        ]);
+        CHAVIXTable.create('#jspread-general', {
+            columns: estirarColumnas([
+                {title:'Código', width:90},
+                {title:'Nombre Comercial', width:280},
+                {title:'Marca', width:130},
+                {title:'Código Barras', width:110},
+                {title:'Precio Compra', width:100},
+                {title:'Total P.Compra', width:110},
+                {title:'Precio Venta', width:100}
+            ], 'jspread-general'),
+            data: rows.length ? rows : [['','','','','','','']],
+            allowInsertRow:false, allowManualInsertRow:false, allowDeleteRow:false,
+            allowInsertColumn:false, allowManualInsertColumn:false, allowDeleteColumn:false,
+            columnSorting:false, editable:false
+        });
+    }
+
+    function filtrarTablaGeneral() {
+        const q  = document.getElementById('genBusquedaInput').value.toLowerCase();
+        const q2 = document.getElementById('genBusquedaOtro').value.toLowerCase();
+        const col = document.getElementById('genColBusqueda').value;
+        let filtrado = datosGeneral;
+        if (q) {
+            filtrado = filtrado.filter(p => (p[col] || '').toString().toLowerCase().includes(q));
+        }
+        if (q2) {
+            filtrado = filtrado.filter(p =>
+                (p.codigo||'').toLowerCase().includes(q2) ||
+                (p.nombre||'').toLowerCase().includes(q2) ||
+                (p.marca||'').toLowerCase().includes(q2)
+            );
+        }
+        renderTablaGeneral(filtrado);
+        document.getElementById('genTotalProductos').textContent = filtrado.length;
+        const totalCompra = filtrado.reduce((s, p) => s + (parseFloat(p.total_compra) || 0), 0);
+        document.getElementById('genValorInventario').textContent = num(totalCompra);
+    }
+
+    function editarProductoGeneral() {
+        if (!genProductoSelId) { alert('Selecciona un producto primero.'); return; }
+        window.open('/productos/update/' + genProductoSelId, '_blank');
+    }
+
+    function exportarGeneral() {
+        if (!datosGeneral.length) { alert('No hay datos para exportar.'); return; }
+        const cab = ['Código','Nombre Comercial','Marca','Código Barras','Precio Compra','Total P.Compra','Precio Venta'];
+        const filas = datosGeneral.map(p => [
+            p.codigo||'', p.nombre||'', p.marca||'', p.codigo_barras||'',
+            p.precio_compra||'0', p.total_compra||'0', p.precio_venta||'0'
+        ]);
+        _exportarCSV('inventario_general_' + new Date().toISOString().slice(0,10), cab, filas);
+    }
+
+    // ===================== INGRESOS Y SALIDAS =====================
+    let datosES = [];
+    let esOpcionesLoaded = false;
+    let esSubcategoriasAll = [];
+    let esProductoSelId = null;
+
+    function cargarOpcionesES() {
+        if (esOpcionesLoaded) return;
+        fetch('/api/reportes/inventario/opciones-filtro', { credentials: 'include' })
+            .then(r => r.json())
+            .then(data => {
+                esOpcionesLoaded = true;
+                esSubcategoriasAll = data.subcategorias || [];
+                const fill = (id, items) => {
+                    const sel = document.getElementById(id);
+                    if (!sel) return;
+                    items.forEach(i => {
+                        const o = document.createElement('option');
+                        o.value = i.id; o.textContent = i.nombre;
+                        sel.appendChild(o);
+                    });
+                };
+                fill('esMarca', data.marcas || []);
+                fill('esLaboratorio', data.laboratorios || []);
+                fill('esCategoria', data.categorias || []);
+                fill('esSubcategoria', esSubcategoriasAll);
+            }).catch(() => {});
+    }
+
+    function filtrarSubcategoriasES() {
+        const idCat = document.getElementById('esCategoria').value;
+        const sel = document.getElementById('esSubcategoria');
+        sel.innerHTML = '<option value="">Todos</option>';
+        const lista = idCat ? esSubcategoriasAll.filter(s => String(s.id_categoria) === String(idCat)) : esSubcategoriasAll;
+        lista.forEach(s => {
+            const o = document.createElement('option');
+            o.value = s.id; o.textContent = s.nombre;
+            sel.appendChild(o);
+        });
+    }
+
+    function aplicarPeriodoES() {
+        const p = document.getElementById('esPeriodo').value;
+        const hoy = new Date().toISOString().slice(0,10);
+        let inicio = hoy, fin = hoy;
+        if (p === 'semana') {
+            const d = new Date(); d.setDate(d.getDate() - d.getDay());
+            inicio = d.toISOString().slice(0,10);
+        } else if (p === 'mes') {
+            inicio = hoy.slice(0,7) + '-01';
+        }
+        document.getElementById('esFechaInicio').value = inicio;
+        document.getElementById('esFechaFin').value = fin;
+    }
+
+    function buscarES() {
+        const params = new URLSearchParams({
+            inicio:               document.getElementById('esFechaInicio').value,
+            fin:                  document.getElementById('esFechaFin').value,
+            id_marca:             document.getElementById('esMarca').value,
+            id_laboratorio:       document.getElementById('esLaboratorio').value,
+            id_categoria:         document.getElementById('esCategoria').value,
+            id_subcategoria:      document.getElementById('esSubcategoria').value,
+            medicamento_controlado: document.getElementById('esMedControlado').checked ? '1' : '',
+            receta_medica:        document.getElementById('esRecetaMedica').checked ? '1' : '',
+            solo_stock:           document.getElementById('esSoloStockCheck').checked ? '1' : '',
+        });
+        fetch(`/api/reportes/inventario/es?${params}`, { credentials: 'include' })
+            .then(r => r.json())
+            .then(data => {
+                datosES = data.movimientos || [];
+                renderTablaES(datosES);
+                document.getElementById('esTotalProductos').textContent = datosES.length;
+                document.getElementById('esTotalCantidad').textContent = num(data.total_cantidad || 0);
+                document.getElementById('esTotalCosto').textContent = num(data.total_costo || 0);
+            }).catch(e => alert('Error cargando ingresos/salidas: ' + e.message));
+    }
+
+    function renderTablaES(lista) {
+        if (typeof CHAVIXTable === 'undefined') return;
+        CHAVIXTable.destroy('#jspread-es');
+        const rows = lista.map(m => [
+            m.codigo || '',
+            m.nombre || '',
+            m.forma_farmaceutica || '',
+            m.concentracion || '',
+            m.laboratorio || '',
+            m.cantidad_anterior || '0',
+            m.compras || '0',
+            m.ingresos || '0',
+            m.ventas || '0',
+            m.salidas || '0',
+            m.cantidad_actual || '0',
+            parseFloat(m.costo || 0).toFixed(2),
+            parseFloat(m.total_costo || 0).toFixed(2),
+            m.vencimiento || ''
+        ]);
+        CHAVIXTable.create('#jspread-es', {
+            columns: estirarColumnas([
+                {title:'Código', width:80},
+                {title:'Nombre Comercial', width:220},
+                {title:'Forma Farmacéut.', width:110},
+                {title:'Concentración', width:100},
+                {title:'Laboratorio', width:130},
+                {title:'Cant. Anterior', width:90},
+                {title:'Compras', width:70},
+                {title:'Ingresos', width:70},
+                {title:'Ventas', width:70},
+                {title:'Salidas', width:70},
+                {title:'Cant. Actual', width:85},
+                {title:'Costo', width:70},
+                {title:'Total Costo', width:90},
+                {title:'Vencimiento', width:90}
+            ], 'jspread-es'),
+            data: rows.length ? rows : [['','','','','','','','','','','','','','']],
+            allowInsertRow:false, allowManualInsertRow:false, allowDeleteRow:false,
+            allowInsertColumn:false, allowManualInsertColumn:false, allowDeleteColumn:false,
+            columnSorting:false, editable:false
+        });
+    }
+
+    function filtrarTablaES() {
+        const q   = document.getElementById('esBusquedaInput').value.toLowerCase();
+        const q2  = document.getElementById('esBusquedaOtro').value.toLowerCase();
+        const col = document.getElementById('esColBusqueda').value;
+        let filtrado = datosES;
+        if (q)  filtrado = filtrado.filter(m => (m[col] || '').toString().toLowerCase().includes(q));
+        if (q2) filtrado = filtrado.filter(m =>
+            (m.codigo||'').toLowerCase().includes(q2) ||
+            (m.nombre||'').toLowerCase().includes(q2) ||
+            (m.laboratorio||'').toLowerCase().includes(q2)
+        );
+        renderTablaES(filtrado);
+        document.getElementById('esTotalProductos').textContent = filtrado.length;
+        document.getElementById('esTotalCantidad').textContent = num(filtrado.reduce((s,m) => s + (parseFloat(m.cantidad_actual)||0), 0));
+        document.getElementById('esTotalCosto').textContent = num(filtrado.reduce((s,m) => s + (parseFloat(m.total_costo)||0), 0));
+    }
+
+    function editarProductoES() {
+        if (!esProductoSelId) { alert('Selecciona un producto primero.'); return; }
+        window.open('/productos/update/' + esProductoSelId, '_blank');
+    }
+
+    function exportarES() {
+        if (!datosES.length) { alert('No hay datos para exportar.'); return; }
+        const cab = ['Código','Nombre Comercial','Forma Farmacéut.','Concentración','Laboratorio','Cant. Anterior','Compras','Ingresos','Ventas','Salidas','Cant. Actual','Costo','Total Costo','Vencimiento'];
+        const filas = datosES.map(m => [
+            m.codigo||'', m.nombre||'', m.forma_farmaceutica||'', m.concentracion||'', m.laboratorio||'',
+            m.cantidad_anterior||0, m.compras||0, m.ingresos||0, m.ventas||0, m.salidas||0,
+            m.cantidad_actual||0, m.costo||0, m.total_costo||0, m.vencimiento||''
+        ]);
+        _exportarCSV('ingresos_salidas_' + new Date().toISOString().slice(0,10), cab, filas);
+    }
+
+    // ===================== POR SUCURSAL =====================
+    let datosSucursal = [];
+    function buscarSucursal() {
+        const sucursal = document.getElementById('sucSucursal').value;
+        const params = sucursal ? `?sucursal=${sucursal}` : '';
+        fetch(`/api/reportes/inventario/listado${params}`, { credentials: 'include' })
+            .then(r => r.json())
+            .then(data => {
+                datosSucursal = data.productos || [];
+                renderTablaSucursal(datosSucursal);
+                document.getElementById('sucTotalProductos').textContent = datosSucursal.length;
+                document.getElementById('sucValorTotal').textContent = num(data.valor_total || 0);
+            }).catch(e => console.error('Error:', e));
+    }
+
+    function renderTablaSucursal(lista) {
+        if (typeof CHAVIXTable === 'undefined') return;
+        CHAVIXTable.destroy('#jspread-sucursal');
+        const rows = lista.map(p => [p.nombre || '', p.stock || '0', p.valor || '0']);
+        CHAVIXTable.create('#jspread-sucursal', {
+            columns: estirarColumnas([{title:'Producto', width:200}, {title:'Stock', width:80}, {title:'Valor', width:100}], 'jspread-sucursal'),
+            data: rows.length ? rows : [['','','']]
+        });
+    }
+
+    function filtrarTablaSucursal() {
+        const q = document.getElementById('sucBusquedaInput').value.toLowerCase();
+        if (!q) { renderTablaSucursal(datosSucursal); return; }
+        const filtrado = datosSucursal.filter(p => (p.nombre || '').toLowerCase().includes(q));
+        renderTablaSucursal(filtrado);
+    }
+
+    // ===================== CADUCIDADES =====================
+    let datosCaducidades = [];
+    function buscarCaducidades() {
+        const rango = document.getElementById('cadRango').value;
+        console.log('Buscando caducidades con rango:', rango);
+        fetch(`/api/reportes/inventario/caducidades?rango=${rango}`, { credentials: 'include' })
+            .then(r => {
+                console.log('Respuesta recibida, status:', r.status);
+                if (!r.ok) console.error('HTTP', r.status, r.statusText);
+                return r.text().then(text => {
+                    console.log('Respuesta cruda (primeros 200 caracteres):', text.substring(0, 200));
+                    try { 
+                        return JSON.parse(text); 
+                    } catch (e) { 
+                        throw new Error('Respuesta no es JSON válido'); 
+                    }
+                });
+            })
+            .then(data => {
+                console.log('Datos de caducidades recibidos:', data);
+                datosCaducidades = data.productos || [];
+                console.log('Lotes cargados:', datosCaducidades.length);
+                renderTablaCaducidades(datosCaducidades);
+                document.getElementById('cadTotal').textContent = datosCaducidades.length;
+                document.getElementById('cadVencidos').textContent = data.vencidos || 0;
+            }).catch(e => {
+                console.error('Error en buscarCaducidades:', e);
+                alert('Error cargando caducidades: ' + e.message);
+            });
+    }
+
+    function renderTablaCaducidades(lista) {
+        console.log('Renderizando tabla caducidades con', lista.length, 'lotes');
+        if (typeof CHAVIXTable === 'undefined') {
+            console.error('CHAVIXTable no disponible en renderTablaCaducidades');
+            return;
+        }
+        CHAVIXTable.destroy('#jspread-caducidades');
+        const rows = lista.map(p => [p.nombre || '', p.lote || '', formatFecha(p.fecha_vencimiento), p.stock || '0']);
+        console.log('Filas caducidades preparadas:', rows.length);
+        CHAVIXTable.create('#jspread-caducidades', {
+            columns: estirarColumnas([{title:'Producto', width:150}, {title:'Lote', width:100}, {title:'Fecha Vencimiento', width:120}, {title:'Stock', width:80}], 'jspread-caducidades'),
+            data: rows.length ? rows : [['','','','']]
+        });
+        console.log('Tabla caducidades renderizada exitosamente');
+    }
+
+    function filtrarTablaCaducidades() {
+        const q = document.getElementById('cadBusquedaInput').value.toLowerCase();
+        if (!q) { renderTablaCaducidades(datosCaducidades); return; }
+        const filtrado = datosCaducidades.filter(p => 
+            (p.nombre || '').toLowerCase().includes(q) || (p.lote || '').toLowerCase().includes(q)
+        );
+        renderTablaCaducidades(filtrado);
+    }
+
+    function exportarCaducidades() {
+        if (!datosCaducidades.length) { alert('No hay datos para exportar.'); return; }
+        const cabeceras = ['Producto','Lote','Fecha Vencimiento','Stock'];
+        const filas = datosCaducidades.map(p => [p.nombre||'', p.lote||'', p.fecha_vencimiento||'', p.stock||'0']);
+        _exportarCSV('caducidades_' + new Date().toISOString().slice(0,10), cabeceras, filas);
+    }
+
+    // ===================== KARDEX =====================
+    let datosKardex = [];
+    let karPanelProductosAll = [];
+
+    function aplicarPeriodoKardex() {
+        const p = document.getElementById('karPeriodo').value;
+        const hoy = new Date().toISOString().slice(0,10);
+        let inicio = hoy.slice(0,7) + '-01', fin = hoy;
+        if (p === 'hoy')    { inicio = hoy; }
+        else if (p === 'semana') { const d = new Date(); d.setDate(d.getDate() - d.getDay()); inicio = d.toISOString().slice(0,10); }
+        document.getElementById('karFechaInicio').value = inicio;
+        document.getElementById('karFechaFin').value = fin;
+    }
+
+    // Estado del panel de kardex
+    let kardexPanelAbierto = true;
+
+    // Toggle para mostrar/ocultar panel de productos del Kardex
+    function togglePanelKardex() {
+        kardexPanelAbierto = !kardexPanelAbierto;
+        const panel = document.getElementById('kardexPanelContenedor');
+        const track = document.getElementById('karSwitchTrack');
+        const thumb = document.getElementById('karSwitchThumb');
+        const label = document.getElementById('labelKarPanel');
+
+        if (kardexPanelAbierto) {
+            panel.style.display = 'flex';
+            track.style.background = 'var(--primary, #2196F3)';
+            thumb.style.left = '20px';  // ANIMACIÓN: 2px → 20px
+            label.textContent = 'Ocultar panel';
+            localStorage.setItem('kardexPanelVisible', 'true');
+        } else {
+            panel.style.display = 'none';
+            track.style.background = 'rgba(108,117,125,0.4)';
+            thumb.style.left = '2px';   // ANIMACIÓN: 20px → 2px
+            label.textContent = 'Mostrar panel';
+            localStorage.setItem('kardexPanelVisible', 'false');
+        }
+    }
+
+    // Restaurar estado del panel al cargar la pestaña
+    function initKardexPanel() {
+        const panel = document.getElementById('kardexPanelContenedor');
+        const track = document.getElementById('karSwitchTrack');
+        const thumb = document.getElementById('karSwitchThumb');
+        const label = document.getElementById('labelKarPanel');
+        const wasVisible = localStorage.getItem('kardexPanelVisible') !== 'false';
+        
+        kardexPanelAbierto = wasVisible;
+        
+        if (wasVisible) {
+            panel.style.display = 'flex';
+            track.style.background = 'var(--primary, #2196F3)';
+            thumb.style.left = '20px';
+            label.textContent = 'Ocultar panel';
+        } else {
+            panel.style.display = 'none';
+            track.style.background = 'rgba(108,117,125,0.4)';
+            thumb.style.left = '2px';
+            label.textContent = 'Mostrar panel';
+        }
+    }
+
+    function buscarKardex() {
+        const inicio = document.getElementById('karFechaInicio').value;
+        const fin    = document.getElementById('karFechaFin').value;
+        const codigo = document.getElementById('karCodigo').value;
+        const campo  = document.getElementById('karCampo').value || 'todo';
+        const params = new URLSearchParams({inicio, fin, codigo, campo});
+        fetch(`/api/reportes/inventario/kardex?${params}`, { credentials: 'include' })
+            .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+            .then(data => {
+                datosKardex = data.movimientos || [];
+                renderTablaKardex(datosKardex);
+                document.getElementById('karTotal').textContent    = datosKardex.length;
+                document.getElementById('karEntradas').textContent = data.entradas || 0;
+                document.getElementById('karSalidas').textContent  = data.salidas  || 0;
+                document.getElementById('karSaldo').textContent    = num(data.saldo || 0);
+                document.getElementById('karTotalCantidad').textContent = data.entradas || 0;
+                const costoTotal = datosKardex.reduce((s, m) => s + (parseFloat(m.precio_compra || 0) * (parseFloat(m.entrada) || 0)), 0);
+                document.getElementById('karCostoTotal').textContent = num(costoTotal);
+                if (data.warnings && data.warnings.length) console.warn('[Kardex] Advertencias:', data.warnings);
+                if (data.error) console.error('[Kardex] Error PHP:', data.error);
+            }).catch(e => {
+                console.error('Error kardex:', e);
+                alert('Error cargando kardex: ' + e.message);
+            });
+    }
+
+    function renderTablaKardex(lista) {
+        if (typeof CHAVIXTable === 'undefined') return;
+        CHAVIXTable.destroy('#jspread-kardex');
+
+        // Columnas estilo extracto bancario:
+        // Fecha | Descripción | Producto | Ingreso | Salida | Saldo | P.Compra | P.Venta | Vencimiento | Usuario
+        const rows = lista.map(m => [
+            formatFecha(m.fecha),
+            m.descripcion || m.tipo || '',
+            m.producto || '',
+            num(m.entrada),
+            num(m.salida),
+            num(m.saldo),
+            m.precio_compra > 0 ? num(m.precio_compra) : '',
+            m.precio_venta  > 0 ? num(m.precio_venta)  : '',
+            m.vencimiento || '',
+            m.usuario || ''
+        ]);
+
+        CHAVIXTable.create('#jspread-kardex', {
+            columns: estirarColumnas([
+                {title:'Fecha',        width:130},
+                {title:'Descripción',  width:230},
+                {title:'Producto',     width:180},
+                {title:'Ingreso (+)',  width:85,  align:'right'},
+                {title:'Salida (-)',   width:85,  align:'right'},
+                {title:'Saldo',        width:90,  align:'right'},
+                {title:'P.Compra',     width:80,  align:'right'},
+                {title:'P.Venta',      width:80,  align:'right'},
+                {title:'Vencimiento',  width:95},
+                {title:'Usuario',      width:120},
+            ], 'jspread-kardex'),
+            data: rows.length ? rows : [['','','','','','','','','','']],
+            allowInsertRow:false, allowManualInsertRow:false, allowDeleteRow:false,
+            allowInsertColumn:false, allowManualInsertColumn:false, allowDeleteColumn:false,
+            columnSorting:false, editable:false, search:false
+        });
+
+        // Colorear filas y columnas estilo extracto bancario
+        const el = document.querySelector('#jspread-kardex');
+        const inst = el && el._jspreadsheet;
+        if (inst && typeof inst.setStyle === 'function' && lista.length) {
+            const styleMap = {};
+            lista.forEach((m, i) => {
+                const row       = i + 1;
+                const isIngreso = m.entrada > 0;
+                const rowBg     = isIngreso ? 'background-color:#f0fff4;' : 'background-color:#fff5f5;';
+                // Celdas de contexto: Fecha(A) Descripción(B) Producto(C) P.Compra(G) P.Venta(H) Vencimiento(I) Usuario(J)
+                ['A','B','C','G','H','I','J'].forEach(col => { styleMap[`${col}${row}`] = rowBg; });
+                // Columna Ingreso (D): siempre verde
+                styleMap[`D${row}`] = 'background-color:#e8f5e9;' + (isIngreso ? 'color:#276749;font-weight:700;' : 'color:#aaa;');
+                // Columna Salida (E): siempre naranja/salmon
+                styleMap[`E${row}`] = 'background-color:#fce4d6;' + (!isIngreso && m.salida > 0 ? 'color:#9b1c1c;font-weight:700;' : 'color:#aaa;');
+                // Saldo (F): amarillo, negrita
+                styleMap[`F${row}`] = 'background-color:#fff9c4;font-weight:700;color:#7b6000;';
+            });
+            inst.setStyle(styleMap);
+        }
+
+        // Colorear cabeceras Ingreso y Salida
+        setTimeout(() => {
+            const thead = el && el.querySelector('thead');
+            if (!thead) return;
+            thead.querySelectorAll('td[data-x],th[data-x]').forEach(h => {
+                const x = parseInt(h.getAttribute('data-x'));
+                if (x === 3) { // Ingreso (+)
+                    h.style.setProperty('background-color', '#c6efce', 'important');
+                    h.style.setProperty('color', '#276749', 'important');
+                } else if (x === 4) { // Salida (-)
+                    h.style.setProperty('background-color', '#fce4d6', 'important');
+                    h.style.setProperty('color', '#9b1c1c', 'important');
+                } else if (x === 5) { // Saldo
+                    h.style.setProperty('background-color', '#fff9c4', 'important');
+                    h.style.setProperty('color', '#7b6000', 'important');
+                }
+            });
+        }, 0);
+    }
+
+    function filtrarTablaKardex() {
+        const q = document.getElementById('karBusquedaInput').value.toLowerCase();
+        if (!q) { renderTablaKardex(datosKardex); return; }
+        const filtrado = datosKardex.filter(m =>
+            (m.descripcion || '').toLowerCase().includes(q) ||
+            (m.tipo        || '').toLowerCase().includes(q) ||
+            (m.usuario     || '').toLowerCase().includes(q)
+        );
+        renderTablaKardex(filtrado);
+    }
+
+    function exportarKardex() {
+        if (!datosKardex.length) { alert('No hay datos para exportar.'); return; }
+        const cabeceras = ['Fecha','Producto','Tipo','Descripción','Ingreso Cant.','Salida Cant.','Saldo Cant.','Precio Compra','Precio Venta','Vencimiento','Usuario'];
+        const filas = datosKardex.map(m => [
+            m.fecha||'', m.producto||'', m.tipo||'', m.descripcion||'',
+            m.entrada||'0', m.salida||'0', m.saldo||'0',
+            m.precio_compra||'0', m.precio_venta||'0',
+            m.vencimiento||'', m.usuario||''
+        ]);
+        _exportarCSV('kardex_' + new Date().toISOString().slice(0,10), cabeceras, filas);
+    }
+
+    function _exportarCSV(nombre, cabeceras, filas) {
+        exportarXLSX([cabeceras].concat(filas), nombre, 'Datos');
+    }
+
+    function imprimirKardex() {
+        if (!datosKardex.length) { alert('No hay datos para imprimir.'); return; }
+        chavixInforme(function(formato) {
+            var inicio = document.getElementById('karFechaInicio').value;
+            var fin    = document.getElementById('karFechaFin').value;
+            var cabeceras = ['Fecha','Producto','Tipo','Descripción','Ingreso Cant.','Salida Cant.','Saldo Cant.','P.Compra','P.Venta','Vencimiento','Usuario'];
+            generarVentanaImpresion(formato, 'KARDEX DE INVENTARIO',
+                cabeceras,
+                datosKardex.map(function(m) {
+                    return [
+                        m.fecha||'', m.producto||'', m.tipo||'', m.descripcion||'',
+                        m.entrada||'0', m.salida||'0', m.saldo||'0',
+                        m.precio_compra||'0', m.precio_venta||'0',
+                        m.vencimiento||'', m.usuario||''
+                    ];
+                }),
+                {
+                    'Período':        inicio + ' al ' + fin,
+                    'Total entradas': document.getElementById('karEntradas').textContent,
+                    'Total salidas':  document.getElementById('karSalidas').textContent,
+                    'Saldo final':    document.getElementById('karSaldo').textContent
+                }
+            );
+        });
+    }
+
+    // ── Panel lateral de productos (Kardex) ──
+    function cargarProductosKardexPanel() {
+        if (karPanelProductosAll.length > 0) {
+            renderPanelKardexProductos(karPanelProductosAll);
+            return;
+        }
+        document.getElementById('kardexPanelLista').innerHTML =
+            '<div style="padding:20px; text-align:center; color:#aaa; font-size:0.83rem;">Cargando...</div>';
+        fetch('/api/reportes/inventario/listado', { credentials: 'include' })
+            .then(r => r.json())
+            .then(data => {
+                karPanelProductosAll = data.productos || [];
+                renderPanelKardexProductos(karPanelProductosAll);
+            })
+            .catch(function() {
+                document.getElementById('kardexPanelLista').innerHTML =
+                    '<div style="padding:20px; text-align:center; color:#e53e3e; font-size:0.83rem;">Error cargando productos</div>';
+            });
+    }
+
+    function buscarProductosKardexPanel() {
+        var q = (document.getElementById('karPanelBuscar').value || '').toLowerCase().trim();
+        var lista = q
+            ? karPanelProductosAll.filter(function(p) {
+                return (p.nombre || '').toLowerCase().includes(q)
+                    || (p.codigo || '').toLowerCase().includes(q)
+                    || (p.marca  || '').toLowerCase().includes(q);
+            })
+            : karPanelProductosAll;
+        renderPanelKardexProductos(lista);
+    }
+
+    function renderPanelKardexProductos(lista) {
+        var el = document.getElementById('kardexPanelLista');
+        if (!lista || !lista.length) {
+            el.innerHTML = '<div style="padding:20px; text-align:center; color:#bbb; font-size:0.83rem;">Sin resultados</div>';
+            return;
+        }
+        var html = '<table style="width:100%; border-collapse:collapse; font-size:0.8rem;">';
+        html += '<thead><tr style="background:var(--primary); color:#fff;">';
+        html += '<th style="padding:5px 7px; font-weight:600; text-align:left; position:sticky; top:0;">Nombre Comercial</th>';
+        html += '<th style="padding:5px 5px; font-weight:600; text-align:left; position:sticky; top:0; white-space:nowrap;">Marca</th>';
+        html += '<th style="padding:5px 6px; font-weight:600; text-align:right; position:sticky; top:0; white-space:nowrap;">P.Venta</th>';
+        html += '</tr></thead><tbody>';
+        lista.forEach(function(p) {
+            var nombre = (p.nombre || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+            var marca  = (p.marca  || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+            var precio = parseFloat(p.precio_venta || 0).toFixed(2);
+            html += '<tr data-nombre="' + (p.nombre || '').replace(/"/g,'&quot;') + '" class="kar-panel-row"'
+                + ' style="cursor:pointer; border-bottom:1px solid #eee;">'
+                + '<td style="padding:4px 7px;">' + nombre + '</td>'
+                + '<td style="padding:4px 5px; color:#777; font-size:0.75rem;">' + marca + '</td>'
+                + '<td style="padding:4px 6px; text-align:right; color:#2b6cb0; font-weight:600;">' + precio + '</td>'
+                + '</tr>';
+        });
+        html += '</tbody></table>';
+        el.innerHTML = html;
+        el.querySelectorAll('.kar-panel-row').forEach(function(row) {
+            row.addEventListener('click', function() {
+                el.querySelectorAll('.kar-panel-row').forEach(function(r) { r.style.background = ''; });
+                this.style.background = '#e8f6f6';
+                seleccionarProductoKardex(this.getAttribute('data-nombre'));
+            });
+            row.addEventListener('mouseover', function() { if (this.style.background !== '#e8f6f6') this.style.background = '#f5f5f5'; });
+            row.addEventListener('mouseout',  function() { if (this.style.background !== '#e8f6f6') this.style.background = ''; });
+        });
+    }
+
+    function seleccionarProductoKardex(nombre) {
+        document.getElementById('karCodigo').value = nombre;
+        document.getElementById('karCampo').value  = 'producto';
+        buscarKardex();
+    }
+
+    // ===================== IMPRIMIR GENERAL =====================
+    function imprimirGeneral() {
+        if (!datosGeneral.length) { alert('No hay datos para imprimir.'); return; }
+        chavixInforme(function(formato) {
+            generarVentanaImpresion(formato, 'INVENTARIO GENERAL',
+                ['Código','Nombre','Categoría','P. Compra','P. Venta','Stock'],
+                datosGeneral.map(function(p) {
+                    return [p.codigo||'', p.nombre||'', p.categoria||'', p.precio_compra||'0', p.precio_venta||'0', p.stock||'0'];
+                }),
+                {
+                    // Solo los totales que existen en el pie de la pantalla (genTotalItems,
+                    // genValorVenta, genSinStock y genStockBajo no existen en el DOM).
+                    'Total productos': document.getElementById('genTotalProductos').textContent,
+                    'Valor inventario': 'Bs ' + document.getElementById('genValorInventario').textContent
+                }
+            );
+        });
+    }
+
+    // ===================== IMPRIMIR INGRESOS Y SALIDAS =====================
+    function imprimirES() {
+        if (!datosES.length) { alert('No hay datos para imprimir.'); return; }
+        chavixInforme(function(formato) {
+            var inicio = document.getElementById('esFechaInicio').value;
+            var fin = document.getElementById('esFechaFin').value;
+            // Columnas y totales iguales a la grilla/exportación de /api/reportes/inventario/es
+            // (no existe filtro esTipo ni los totales esTotalMovimientos/Ingresos/Salidas).
+            generarVentanaImpresion(formato, 'INGRESOS Y SALIDAS DE INVENTARIO',
+                ['Código','Nombre Comercial','Forma Farmacéut.','Concentración','Laboratorio','Cant. Anterior','Compras','Ingresos','Ventas','Salidas','Cant. Actual','Costo','Total Costo','Vencimiento'],
+                datosES.map(function(m) {
+                    return [m.codigo||'', m.nombre||'', m.forma_farmaceutica||'', m.concentracion||'', m.laboratorio||'',
+                        m.cantidad_anterior||'0', m.compras||'0', m.ingresos||'0', m.ventas||'0', m.salidas||'0',
+                        m.cantidad_actual||'0', parseFloat(m.costo||0).toFixed(2), parseFloat(m.total_costo||0).toFixed(2), m.vencimiento||''];
+                }),
+                {
+                    'Período': inicio + ' al ' + fin,
+                    'Productos': document.getElementById('esTotalProductos').textContent,
+                    'Total cantidad': document.getElementById('esTotalCantidad').textContent,
+                    'Total costo': document.getElementById('esTotalCosto').textContent
+                }
+            );
+        });
+    }
+
+    // ===================== IMPRIMIR CADUCIDADES =====================
+    function imprimirCaducidades() {
+        if (!datosCaducidades.length) { alert('No hay datos para imprimir.'); return; }
+        chavixInforme(function(formato) {
+            var rango = document.getElementById('cadRango').value;
+            var rangosLabel = { vencido:'Vencidos', mes:'Próximo mes', trimestre:'Próximo trimestre', semestre:'Próximo semestre' };
+            var hoyMs = new Date(new Date().toDateString()).getTime();
+            var diasDe = function (f) { var t = Date.parse(f); return isNaN(t) ? null : Math.round((t - hoyMs) / 86400000); };
+            var nVenc = datosCaducidades.filter(function (p) { var d = diasDe(p.fecha_vencimiento); return d !== null && d < 0; }).length;
+            generarVentanaImpresion(formato, 'REPORTE DE CADUCIDADES',
+                ['Producto','Lote','Fecha Vencimiento','Días','Estado','Stock'],
+                datosCaducidades.map(function(p) {
+                    var d = diasDe(p.fecha_vencimiento);
+                    return [p.nombre||'', p.lote||'-', p.fecha_vencimiento||'', d === null ? '' : d,
+                            d === null ? '' : (d < 0 ? 'VENCIDO' : (d <= 30 ? 'Vence pronto' : 'Vigente')), p.stock||'0'];
+                }),
+                {
+                    'Rango': rangosLabel[rango] || rango,
+                    'Total productos': datosCaducidades.length,
+                    'Vencidos': nVenc
+                }
+            );
+        });
+    }
+
+    // ===================== GENERADOR DE VENTANA DE IMPRESIÓN =====================
+    function generarVentanaImpresion(formato, titulo, cabeceras, filas, resumen) {
+        var esTermico = (formato === 'thermal');
+        var empresa = '__EMPRESA__';
+        var fecha = new Date().toLocaleDateString('es-BO', { year:'numeric', month:'long', day:'numeric' });
+        var hora = new Date().toLocaleTimeString('es-BO', { hour:'2-digit', minute:'2-digit' });
+
+        var css = esTermico ? `
+            * { margin:0; padding:0; box-sizing:border-box; }
+            ${cabeceras.length>3?'thead{display:none}tr{display:block;border-bottom:1px dotted #000;padding:3px 0;margin-bottom:2px}td{display:flex;justify-content:space-between;gap:6px;border:0!important;text-align:right!important;font-size:9px;padding:1px 0!important}td::before{content:attr(data-l);font-weight:bold;text-align:left;flex:0 0 38%}td:first-child{display:block;font-weight:bold;font-size:10px;text-align:left!important}td:first-child::before{content:none}':''} body { font-family:'Courier New',monospace; font-size:10px; width:80mm; padding:5mm; color:#000; }
+            .titulo { font-size:12px; font-weight:bold; text-align:center; margin-bottom:2px; }
+            .subtitulo { font-size:10px; text-align:center; margin-bottom:3px; }
+            .separador { border-top:1px dashed #000; margin:4px 0; }
+            .resumen-item { display:flex; justify-content:space-between; font-size:9px; padding:1px 0; }
+            .resumen-label { color:#333; }
+            table { width:100%; border-collapse:collapse; margin-top:4px; font-size:8px; }
+            th { border-bottom:1px solid #000; padding:2px 1px; text-align:left; font-weight:bold; }
+            td { padding:2px 1px; border-bottom:1px dotted #ccc; word-break:break-word; }
+            .pie { margin-top:5px; text-align:center; font-size:8px; color:#555; }
+            @page{margin:0}@media print { body { margin:0; } }
+        ` : `
+            * { margin:0; padding:0; box-sizing:border-box; }
+            th,td{overflow-wrap:break-word} th{white-space:nowrap} thead{display:table-header-group} tr{page-break-inside:avoid} body { font-family:'Segoe UI',Arial,sans-serif; font-size:11px; width:100%;max-width:${cabeceras.length>=8?'277mm':'210mm'};margin:0 auto;padding:8mm 6mm; color:#000; }
+            .header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px; padding-bottom:8px; border-bottom:2px solid #003366; }
+            .header-empresa { font-size:18px; font-weight:bold; color:#003366; }
+            .header-sub { font-size:11px; color:#666; margin-top:2px; }
+            .header-fecha { text-align:right; font-size:10px; color:#666; }
+            .titulo { font-size:15px; font-weight:bold; text-align:center; color:#003366; margin:10px 0 8px; text-transform:uppercase; letter-spacing:1px; }
+            .resumen { background:#f5f7fa; border:1px solid #dce3ea; border-radius:4px; padding:8px 12px; margin-bottom:10px; display:grid; grid-template-columns:repeat(3,1fr); gap:4px 16px; }
+            .resumen-item { display:flex; justify-content:space-between; font-size:10px; padding:2px 0; }
+            .resumen-label { color:#555; }
+            .resumen-value { font-weight:600; color:#003366; }
+            table { width:100%; border-collapse:collapse; margin-top:4px; }
+            thead { background:#003366; color:#fff; }
+            th { padding:6px 8px; text-align:left; font-size:10px; font-weight:600; }
+            td { padding:5px 8px; font-size:10px; border-bottom:1px solid #eee; }
+            tr:nth-child(even) td { background:#f9fbfc; }
+            .pie { margin-top:20px; text-align:center; font-size:9px; color:#999; border-top:1px solid #ddd; padding-top:8px; }
+            @page{size:letter ${cabeceras.length>=8?'landscape':'portrait'};margin:10mm}@media print { body { margin:0; padding:0; } .no-print { display:none; } }
+        `;
+
+        var resumenHTML = '';
+        if (resumen) {
+            Object.keys(resumen).forEach(function(k) {
+                if (esTermico) {
+                    resumenHTML += '<div class="resumen-item"><span class="resumen-label">' + k + ':</span><span>' + (resumen[k]===0?'0':(resumen[k]||'-')) + '</span></div>';
+                } else {
+                    resumenHTML += '<div class="resumen-item"><span class="resumen-label">' + k + '</span><span class="resumen-value">' + (resumen[k]===0?'0':(resumen[k]||'-')) + '</span></div>';
+                }
+            });
+        }
+
+        var theadHTML = '<tr>' + cabeceras.map(function(h) { return '<th>' + h + '</th>'; }).join('') + '</tr>';
+        var tbodyHTML = filas.map(function(fila) {
+            return '<tr>' + fila.map(function(c,ci) { return '<td data-l="'+String(cabeceras[ci]||'').replace(/"/g,'')+'"'+((typeof c==='number'||/^\s*(Bs\.?\s*)?-?\d[\d.,]*\s*$/.test(String(c)))?' style="text-align:right"':'')+'>'+(typeof c==='number'?(Number.isInteger(c)&&!/total|pagar|pagado|saldo|importe|precio|costo|monto|descuento|valor/i.test(String(cabeceras[ci]||''))?c:c.toFixed(2)):(c==null?'':c))+'</td>'; }).join('') + '</tr>';
+        }).join('');
+
+        var html = '';
+        if (esTermico) {
+            html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${titulo}</title><style>${css}</style></head><body>${window.chavixBarra||''}
+                <div class="titulo">${empresa}</div>
+                <div class="subtitulo">${titulo}</div>
+                <div class="separador"></div>
+                <div class="resumen-item"><span class="resumen-label">Fecha:</span><span>${fecha} ${hora}</span></div>
+                ${resumenHTML}
+                <div class="separador"></div>
+                <table><thead>${theadHTML}</thead><tbody>${tbodyHTML}</tbody></table>
+                <div class="separador"></div>
+                <div class="pie">Total: ${filas.length} registro(s)<br>Sistema CHAVIX</div>
+            </body></html>`;
+        } else {
+            html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${titulo}</title><style>${css}</style></head><body>${window.chavixBarra||''}
+                <div class="header">
+                    <div><div class="header-empresa">${empresa}</div><div class="header-sub">Sistema de Gestión Farmacéutica</div></div>
+                    <div class="header-fecha"><div>${fecha}</div><div>${hora}</div></div>
+                </div>
+                <div class="titulo">${titulo}</div>
+                <div class="resumen">${resumenHTML}</div>
+                <table><thead>${theadHTML}</thead><tbody>${tbodyHTML}</tbody></table>
+                <div class="pie">Total: ${filas.length} registro(s) &nbsp;|&nbsp; Generado por Sistema CHAVIX &nbsp;|&nbsp; ${fecha} ${hora}</div>
+            </body></html>`;
+        }
+
+        var ventana = chavixVentana(typeof titulo!=='undefined'?titulo:'Vista previa de impresión');
+        if (!ventana) { alert('Permite ventanas emergentes para imprimir.'); return; }
+        ventana.document.write(html);
+        ventana.document.close();
+        ventana.focus();
+        setTimeout(function() { ventana.print(); }, 600);
+    }
+</script>
+</div>
+
+<!-- Modal: Selector de Formato de Impresión -->
+<div id="modalPrintFormatSelector" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center;">
+    <div style="background:#fff; border-radius:8px; box-shadow:0 4px 20px rgba(0,0,0,0.3); max-width:450px; width:90%; padding:30px; animation:slideDown 0.3s ease-out;">
+        <!-- Encabezado -->
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:25px; border-bottom:2px solid #f0f0f0; padding-bottom:15px;">
+            <h2 style="margin:0; color:#2c3e50; font-size:1.3rem;"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Seleccionar Formato de Impresión</h2>
+            <button aria-label="Cerrar" onclick="cerrarModalFormatoPrint()" style="background:none; border:none; font-size:1.5rem; cursor:pointer; color:#999;"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        </div>
+
+        <!-- Contenido -->
+        <div style="margin-bottom:25px;">
+            <p style="color:#666; font-size:0.95rem; margin-bottom:20px;">Elige el formato en el que deseas imprimir el documento:</p>
+
+            <!-- Opción 1: Hoja Carta -->
+            <div onclick="seleccionarFormatoPrint('letter')" style="cursor:pointer; border:2px solid #e0e0e0; border-radius:6px; padding:18px; margin-bottom:15px; transition:all 0.3s ease; background:#f9f9f9;" onmouseover="this.style.borderColor='#007bff'; this.style.background='#e7f3ff';" onmouseout="this.style.borderColor='#e0e0e0'; this.style.background='#f9f9f9';">
+                <div style="display:flex; align-items:center; gap:15px;">
+                    <div style="font-size:2.5rem; color:#007bff;"><i class="fa-solid fa-file-lines" aria-hidden="true"></i></div>
+                    <div>
+                        <h3 style="margin:0 0 5px 0; color:#2c3e50; font-size:1.05rem; font-weight:600;">Hoja Carta</h3>
+                        <p style="margin:0; color:#888; font-size:0.9rem;">Formato estándar 8.5" × 11"<br>Ideal para archivo y referencia</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Opción 2: Ticket -->
+            <div onclick="seleccionarFormatoPrint('thermal')" style="cursor:pointer; border:2px solid #e0e0e0; border-radius:6px; padding:18px; margin-bottom:15px; transition:all 0.3s ease; background:#f9f9f9;" onmouseover="this.style.borderColor='#28a745'; this.style.background='#e8f5e9';" onmouseout="this.style.borderColor='#e0e0e0'; this.style.background='#f9f9f9';">
+                <div style="display:flex; align-items:center; gap:15px;">
+                    <div style="font-size:2.5rem; color:#28a745;"><i class="fa-solid fa-receipt" aria-hidden="true"></i></div>
+                    <div>
+                        <h3 style="margin:0 0 5px 0; color:#2c3e50; font-size:1.05rem; font-weight:600;">Ticket</h3>
+                        <p style="margin:0; color:#888; font-size:0.9rem;">Papel térmico de 80 mm<br>Para impresoras de tickets</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pie de página -->
+        <div style="display:flex; gap:10px; justify-content:flex-end; border-top:1px solid #f0f0f0; padding-top:15px;">
+            <button onclick="cerrarModalFormatoPrint()" style="background:#6c757d; color:#fff; border:none; padding:10px 20px; border-radius:4px; cursor:pointer; font-size:0.95rem; font-weight:600;">Cancelar</button>
+        </div>
+    </div>
+</div>
+
+<style>
+    @keyframes slideDown {
+        from {
+            opacity: 0;
+            transform: translateY(-20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+</style>
+
+<script>
+    // Variables globales para control del modal
+    let formatoSeleccionadoPrint = null;
+    let callbackFormatoPrint = null;
+
+    // Abrir modal de selección de formato
+    function abrirModalFormatoPrint(callback) {
+        formatoSeleccionadoPrint = null;
+        callbackFormatoPrint = callback;
+        const modal = document.getElementById('modalPrintFormatSelector');
+        if (modal) {
+            modal.style.display = 'flex';
+        }
+    }
+
+    // Cerrar modal de formato
+    function cerrarModalFormatoPrint() {
+        const modal = document.getElementById('modalPrintFormatSelector');
+        if (modal) {
+            modal.style.display = 'none';
+        }
+        formatoSeleccionadoPrint = null;
+        callbackFormatoPrint = null;
+    }
+
+    // Seleccionar formato y proceder
+    function seleccionarFormatoPrint(formato) {
+        formatoSeleccionadoPrint = formato;
+        if (typeof callbackFormatoPrint === 'function') {
+            callbackFormatoPrint(formato);
+        }
+        cerrarModalFormatoPrint();
+    }
+
+    // Cerrar modal al hacer clic fuera
+    document.addEventListener('click', function(event) {
+        const modal = document.getElementById('modalPrintFormatSelector');
+        if (modal && event.target === modal) {
+            cerrarModalFormatoPrint();
+        }
+    });
+
+    // Cerrar modal con tecla ESC
+    document.addEventListener('keydown', function(event) {
+        if (event.key === 'Escape') {
+            cerrarModalFormatoPrint();
+        }
+    });
+</script>
+
+
+<style>
+    /* ===== Responsive tablet + celular (solo < 1024px) ===== */
+    @media screen and (max-width: 1023.98px) {
+        .ii-root .panelTab { overflow-y: auto !important; }
+        .ii-root #tabsBar { -webkit-overflow-scrolling: touch; }
+        .ii-root #tabsBar > div { flex-shrink: 0; white-space: nowrap; min-height: 36px; }
+        .ii-root .panelTab div[style*="justify-content:space-between"] { flex-wrap: wrap; gap: 6px; }
+        .ii-root .panelTab div:has(> [id^="jspread-"]) { min-height: 360px !important; }
+        .ii-root .panelTab button { min-height: 36px; }
+        .ii-root .panelTab canvas, .ii-root .panelTab img { max-width: 100%; height: auto; }
+        .ii-root .panelTab input[type="text"], .ii-root .panelTab input[type="date"], .ii-root .panelTab input[type="number"], .ii-root .panelTab select { min-height: 36px; }
+        #modalPrintFormatSelector > div { max-height: 92vh; overflow-y: auto; }
+    }
+    @media screen and (max-width: 767.98px) {
+        .ii-root .panelTab input[type="text"], .ii-root .panelTab input[type="date"], .ii-root .panelTab input[type="number"], .ii-root .panelTab select { font-size: 16px !important; min-height: 40px; min-width: 0 !important; }
+        .ii-root .panelTab input[type="text"], .ii-root .panelTab select { max-width: 100%; }
+        .ii-root .panelTab button { min-height: 40px; }
+        #modalPrintFormatSelector > div { width: 94% !important; padding: 16px !important; }
+        #modalPrintFormatSelector h2 { font-size: 1.05rem !important; }
+    }
+
+    @media screen and (max-width: 1023.98px) {
+        .ii-root #panelGeneral, .ii-root #panelES { overflow-y: auto !important; }
+        .ii-root #panelKardex { flex-direction: column !important; overflow-y: auto !important; }
+        .ii-root #panelKardex > div:first-child { flex: none !important; min-height: 560px; width: 100%; }
+        .ii-root #kardexPanelContenedor { width: 100% !important; min-width: 0 !important; max-height: 260px; border-left: none !important; border-top: 2px solid #ddd; }
+        .ii-root #kardexPanelContenedor ~ * { min-width: 0; }
+        .ii-root [id$="Contenido"] table { min-width: 640px; }
+    }
+    @media screen and (max-width: 767.98px) {
+        .ii-root .panelTab div[style*="margin-left:auto"] { margin-left: 0 !important; }
+        .ii-root .panelTab [style*="min-width:130px"], .ii-root .panelTab [style*="min-width:180px"] { min-width: 100% !important; }
+        .ii-root #karCodigo { width: 100% !important; }
+        .ii-root #emptyState p { text-align: center; padding: 0 12px; }
+    }
+</style>
+
+<style>
+    /* ===== Responsive 2ª pasada (solo < 1024px) ===== */
+    @media screen and (max-width: 1023.98px) {
+        .ii-root #tabsBar > div > span[onclick] { padding: 8px 6px; margin: -8px -2px -8px 0 !important; }
+        .ii-root #menuVentasDropdown, .ii-root #menuInventarioDropdown, .ii-root [id$="Dropdown"] { max-width: calc(100vw - 24px); min-width: 0 !important; width: max-content; }
+        .ii-root [id$="Dropdown"] a { padding-top: 12px !important; padding-bottom: 12px !important; }
+        .ii-root .panelTab > div > div[style*="display:flex; gap:8px"] { flex-wrap: wrap; }
+        .ii-root .panelTab div[style*="justify-content:flex-end"] { flex-wrap: wrap; }
+        .ii-root .jexcel_container { max-width: 100% !important; }
+        .ii-root .panelTab div[style*="border-top:2px solid"] { flex-wrap: wrap; gap: 6px; }
+    }
+</style>

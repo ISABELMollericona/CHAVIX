@@ -1,0 +1,8 @@
+import { ejecutarCron } from "@/lib/cron/auth";
+import { actualizarLotesVencimientos } from "@/lib/cron/tareas";
+
+export const maxDuration = 60;
+
+export async function GET(req: Request) {
+  return ejecutarCron(req, "lotes-vencimientos", () => actualizarLotesVencimientos());
+}

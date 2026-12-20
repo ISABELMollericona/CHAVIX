@@ -1,0 +1,937 @@
+
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h3 mb-0 text-gray-800">
+                        <i class="fas fa-chart-line"></i> Reportes Personalizados Avanzados
+                    </h1>
+                    <p class="text-muted mt-2">Análisis detallado de ventas, inventario y finanzas</p>
+                </div>
+                <div>
+                    <button class="btn btn-primary" onclick="exportarReportes()">
+                        <i class="fas fa-download"></i> Exportar Todo
+                    </button>
+                </div>
+            </div>
+            <hr class="my-4 bg-dark">
+        </div>
+    </div>
+
+    <!-- KPI Summary Cards -->
+    <div class="row mb-4">
+        <!-- Reportes Ventas -->
+        <div class="col-lg-4 col-md-6 mb-3">
+            <div class="card border-left-primary shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="text-primary small font-weight-bold text-uppercase mb-1"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> Reportes de Ventas</div>
+                    <div class="h6 mb-0 font-weight-bold text-gray-800">4 Análisis Disponibles</div>
+                    <hr>
+                    <ul class="list-unstyled text-sm">
+                        <li><a href="#" onclick="cargarReporte('ventas-vendedor')" class="text-primary">Vendedores</a></li>
+                        <li><a href="#" onclick="cargarReporte('top-10')" class="text-primary">Top 10 Productos</a></li>
+                        <li><a href="#" onclick="cargarReporte('margenes')" class="text-primary">Márgenes de Ganancia</a></li>
+                        <li><a href="#" onclick="cargarReporte('clientes')" class="text-primary">Por Cliente</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Reportes Inventario -->
+        <div class="col-lg-4 col-md-6 mb-3">
+            <div class="card border-left-info shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="text-info small font-weight-bold text-uppercase mb-1"><i class="fa-solid fa-box" aria-hidden="true"></i> Reportes de Inventario</div>
+                    <div class="h6 mb-0 font-weight-bold text-gray-800">4 Análisis Disponibles</div>
+                    <hr>
+                    <ul class="list-unstyled text-sm">
+                        <li><a href="#" onclick="cargarReporte('sin-movimiento')" class="text-info">Sin Movimiento</a></li>
+                        <li><a href="#" onclick="cargarReporte('vencible')" class="text-info">Stock Vencible</a></li>
+                        <li><a href="#" onclick="cargarReporte('categorias')" class="text-info">Por Categoría</a></li>
+                        <li><a href="#" onclick="cargarReporte('rotacion')" class="text-info">Rotación</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Reportes Finanzas -->
+        <div class="col-lg-4 col-md-6 mb-3">
+            <div class="card border-left-success shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="text-success small font-weight-bold text-uppercase mb-1"><i class="fa-solid fa-sack-dollar" aria-hidden="true"></i> Reportes Financieros</div>
+                    <div class="h6 mb-0 font-weight-bold text-gray-800">3 Análisis Disponibles</div>
+                    <hr>
+                    <ul class="list-unstyled text-sm">
+                        <li><a href="#" onclick="cargarReporte('p-l')" class="text-success">Estado Resultados</a></li>
+                        <li><a href="#" onclick="cargarReporte('flujo-caja')" class="text-success">Flujo de Caja</a></li>
+                        <li><a href="#" onclick="cargarReporte('rentabilidad')" class="text-success">Rentabilidad</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filtros Generales -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">
+                        <i class="fas fa-filter"></i> Filtros
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <label class="small font-weight-bold text-uppercase">Fecha Inicial</label>
+                            <input type="date" class="form-control form-control-sm" id="fechaInicial" value="__PRIMER_DIA__">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="small font-weight-bold text-uppercase">Fecha Final</label>
+                            <input type="date" class="form-control form-control-sm" id="fechaFinal" value="__HOY__">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="small font-weight-bold text-uppercase">Formato Exportación</label>
+                            <select class="form-control form-control-sm" id="formatoExportacion">
+                                <option value="csv">CSV</option>
+                                <option value="excel">Excel</option>
+                                <option value="pdf">PDF</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="small font-weight-bold text-uppercase">&nbsp;</label>
+                            <button class="btn btn-sm btn-info btn-block" onclick="aplicarFiltros()">
+                                <i class="fas fa-search"></i> Aplicar Filtros
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Area de Contenido del Reporte -->
+    <div class="row">
+        <div class="col-12" id="contenedorReporte">
+            <div class="card shadow">
+                <div class="card-body text-center py-5">
+                    <i class="fas fa-chart-bar fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">Selecciona un reporte del panel superior para ver los detalles</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para Exportar -->
+<div class="modal fade" id="modalExportar" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Exportar Reporte</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>¿Deseas exportar este reporte?</p>
+                <p class="text-muted small">Se descargará en formato <strong id="formatoExportacionModal">CSV</strong></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="ejecutarExportacion()">Exportar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .card {
+        border-radius: 0.35rem;
+        transition: all 0.3s ease-in-out;
+    }
+
+    .card:hover {
+        box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.15) !important;
+        transform: translateY(-1px);
+    }
+
+    .border-left-primary {
+        border-left: 0.25rem solid #4e73df !important;
+    }
+
+    .border-left-info {
+        border-left: 0.25rem solid #17a2b8 !important;
+    }
+
+    .border-left-success {
+        border-left: 0.25rem solid #1cc88a !important;
+    }
+
+    .list-unstyled li {
+        padding: 0.25rem 0;
+        border-bottom: 1px solid #f0f0f0;
+    }
+
+    .list-unstyled li:last-child {
+        border-bottom: none;
+    }
+
+    .card-header {
+        border-bottom: 2px solid #007bff;
+    }
+
+    .text-primary { color: #4e73df; }
+    .text-info { color: #17a2b8; }
+    .text-success { color: #1cc88a; }
+</style>
+<style>
+@media screen and (max-width: 1023.98px) {
+    #contenedorReporte { overflow-x: auto; }
+    #contenedorReporte canvas, #contenedorReporte img { max-width: 100% !important; height: auto; }
+    .container-fluid .card:hover { transform: none; }
+    .container-fluid .d-flex.justify-content-between { flex-wrap: wrap; gap: 8px; }
+}
+@media screen and (max-width: 767.98px) {
+    .container-fluid.py-4 { padding-top: 12px !important; padding-bottom: 12px !important; }
+    .container-fluid .h3 { font-size: 1.2rem; }
+    .container-fluid .btn { min-height: 40px; }
+    .container-fluid .form-control, .container-fluid .form-control-sm { font-size: 16px; min-height: 40px; }
+    .container-fluid .row > [class*="col-md-3"] { margin-bottom: 8px; }
+}
+</style>
+
+<script>
+    let reporteActual = null;
+
+    function cargarReporte(tipo) {
+        reporteActual = tipo;
+        const contenedor = document.getElementById('contenedorReporte');
+        
+        // Mostrar cargando
+        contenedor.innerHTML = `
+            <div class="card shadow">
+                <div class="card-body text-center py-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Cargando...</span>
+                    </div>
+                    <p class="text-muted mt-2">Cargando reporte...</p>
+                </div>
+            </div>
+        `;
+
+        // Mapeo de tipos a endpoints
+        const endpoints = {
+            'ventas-vendedor': 'api/reportes/ventas-vendedor',
+            'top-10': 'api/reportes/top-10-productos',
+            'margenes': 'api/reportes/margenes-ganancia',
+            'clientes': 'api/reportes/ventas-cliente',
+            'sin-movimiento': 'api/reportes/productos-sin-movimiento',
+            'vencible': 'api/reportes/stock-vencible',
+            'categorias': 'api/reportes/inventario-por-categoria',
+            'rotacion': 'api/reportes/rotacion-inventario',
+            'p-l': 'api/reportes/estado-resultados',
+            'flujo-caja': 'api/reportes/flujo-caja',
+            'rentabilidad': 'api/reportes/rentabilidad-producto'
+        };
+
+        const url = endpoints[tipo];
+        const fechaInicial = document.getElementById('fechaInicial').value;
+        const fechaFinal = document.getElementById('fechaFinal').value;
+
+        // ReportesAvanzadosController valida fecha_inicio / fecha_fin (antes se enviaba fecha_inicial/fecha_final → 422).
+        fetch(`/${url}?fecha_inicio=${fechaInicial}&fecha_fin=${fechaFinal}`, {
+            headers: {
+                'Authorization': `Bearer ${document.querySelector('meta[name="csrf-token"]').content}`,
+                'Accept': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => mostrarReporte(tipo, data))
+        .catch(error => {
+            console.error('Error:', error);
+            contenedor.innerHTML = `
+                <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-triangle"></i> Error al cargar reporte
+                </div>
+            `;
+        });
+    }
+
+    function mostrarReporte(tipo, datos) {
+        const contenedor = document.getElementById('contenedorReporte');
+        let html = '';
+
+        switch(tipo) {
+            case 'ventas-vendedor':
+                html = generarTablaVendedores(datos);
+                break;
+            case 'top-10':
+                html = generarTablaTop10(datos);
+                break;
+            case 'margenes':
+                html = generarTablermargenes(datos);
+                break;
+            case 'clientes':
+                html = generarTablaClientes(datos);
+                break;
+            case 'sin-movimiento':
+                html = generarTablaSinMovimiento(datos);
+                break;
+            case 'vencible':
+                html = generarTablaVencible(datos);
+                break;
+            case 'categorias':
+                html = generarTablaCategorias(datos);
+                break;
+            case 'rotacion':
+                html = generarTablaRotacion(datos);
+                break;
+            case 'p-l':
+                html = generarEstadoResultados(datos);
+                break;
+            case 'flujo-caja':
+                html = generarFlujoCaja(datos);
+                break;
+            case 'rentabilidad':
+                html = generarRentabilidad(datos);
+                break;
+        }
+
+        contenedor.innerHTML = html;
+    }
+
+    // Funciones para generar HTML de cada tipo de reporte
+    function generarTablaVendedores(datos) {
+        let html = `
+            <div class="card shadow">
+                <div class="card-header bg-light d-flex justify-content-between">
+                    <h5 class="mb-0">Reporte de Vendedores</h5>
+                    <button class="btn btn-sm btn-outline-primary" onclick="exportarReporte('vendedores')">
+                        <i class="fas fa-download"></i>
+                    </button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Vendedor</th>
+                                <th class="text-end">Total Facturas</th>
+                                <th class="text-end">Monto Total</th>
+                                <th class="text-end">Promedio</th>
+                                <th class="text-end">Comisión (5%)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+        `;
+
+        if (datos.data && Array.isArray(datos.data)) {
+            datos.data.forEach(item => {
+                html += `
+                    <tr>
+                        <td>${item.nombre_vendedor}</td>
+                        <td class="text-end">${item.total_facturas}</td>
+                        <td class="text-end">Bs. ${parseFloat(item.monto_total).toFixed(2)}</td>
+                        <td class="text-end">Bs. ${parseFloat(item.promedio).toFixed(2)}</td>
+                        <td class="text-end fw-bold text-success">Bs. ${parseFloat(item.comision).toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        html += `
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+
+        return html;
+    }
+
+    function generarTablaTop10(datos) {
+        let html = `
+            <div class="card shadow">
+                <div class="card-header bg-light d-flex justify-content-between">
+                    <h5 class="mb-0">Top 10 Productos Más Vendidos</h5>
+                    <button class="btn btn-sm btn-outline-primary" onclick="exportarReporte('top10')">
+                        <i class="fas fa-download"></i>
+                    </button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>#</th>
+                                <th>Producto</th>
+                                <th class="text-end">Cantidad Vendida</th>
+                                <th class="text-end">Ingresos</th>
+                                <th class="text-end">Precio Unitario</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+        `;
+
+        if (datos.data && Array.isArray(datos.data)) {
+            datos.data.forEach((item, index) => {
+                html += `
+                    <tr>
+                        <td><badge class="badge bg-primary">${index + 1}</badge></td>
+                        <td>${item.nombre_producto}</td>
+                        <td class="text-end">${item.cantidad_vendida}</td>
+                        <td class="text-end fw-bold">Bs. ${parseFloat(item.ingresos).toFixed(2)}</td>
+                        <td class="text-end">Bs. ${parseFloat(item.precio_unitario).toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        html += `
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+
+        return html;
+    }
+
+    function generarTablermargenes(datos) {
+        let html = `
+            <div class="card shadow">
+                <div class="card-header bg-light d-flex justify-content-between">
+                    <h5 class="mb-0">Análisis de Márgenes de Ganancia</h5>
+                    <button class="btn btn-sm btn-outline-primary" onclick="exportarReporte('margenes')">
+                        <i class="fas fa-download"></i>
+                    </button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Producto</th>
+                                <th class="text-end">Costo Unitario</th>
+                                <th class="text-end">Precio Venta</th>
+                                <th class="text-end">Ganancia Unit.</th>
+                                <th class="text-end">Margen %</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+        `;
+
+        if (datos.data && Array.isArray(datos.data)) {
+            datos.data.forEach(item => {
+                const margen = parseFloat(item.porcentaje_margen);
+                const color = margen > 30 ? 'success' : margen > 15 ? 'warning' : 'danger';
+                html += `
+                    <tr>
+                        <td>${item.nombre_producto}</td>
+                        <td class="text-end">Bs. ${parseFloat(item.costo_unitario).toFixed(2)}</td>
+                        <td class="text-end">Bs. ${parseFloat(item.precio_venta).toFixed(2)}</td>
+                        <td class="text-end">Bs. ${parseFloat(item.ganancia_unitaria).toFixed(2)}</td>
+                        <td class="text-end"><span class="badge bg-${color}">${margen.toFixed(2)}%</span></td>
+                    </tr>
+                `;
+            });
+        }
+
+        html += `
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+
+        return html;
+    }
+
+    function generarTablaClientes(datos) {
+        let html = `
+            <div class="card shadow">
+                <div class="card-header bg-light d-flex justify-content-between">
+                    <h5 class="mb-0">Ventas por Cliente</h5>
+                    <button class="btn btn-sm btn-outline-primary" onclick="exportarReporte('clientes')">
+                        <i class="fas fa-download"></i>
+                    </button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Cliente</th>
+                                <th class="text-end">Total Facturas</th>
+                                <th class="text-end">Monto Total</th>
+                                <th class="text-end">Pagado</th>
+                                <th class="text-end">Saldo Deudor</th>
+                                <th class="text-center">Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+        `;
+
+        if (datos.data && Array.isArray(datos.data)) {
+            datos.data.forEach(item => {
+                const estado = parseFloat(item.saldo_deudor) === 0 ? 'success' : 'warning';
+                const estadoText = parseFloat(item.saldo_deudor) === 0 ? 'PAGADO' : 'PENDIENTE';
+                html += `
+                    <tr>
+                        <td>${item.nombre_cliente}</td>
+                        <td class="text-end">${item.total_facturas}</td>
+                        <td class="text-end fw-bold">Bs. ${parseFloat(item.monto_total).toFixed(2)}</td>
+                        <td class="text-end text-success">Bs. ${parseFloat(item.monto_pagado).toFixed(2)}</td>
+                        <td class="text-end text-danger fw-bold">Bs. ${parseFloat(item.saldo_deudor).toFixed(2)}</td>
+                        <td class="text-center"><badge class="badge bg-${estado}">${estadoText}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        html += `
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+
+        return html;
+    }
+
+    function generarTablaSinMovimiento(datos) {
+        let html = `
+            <div class="card shadow">
+                <div class="card-header bg-light d-flex justify-content-between">
+                    <h5 class="mb-0">Productos sin Movimiento (últimos 6 meses)</h5>
+                    <button class="btn btn-sm btn-outline-primary" onclick="exportarReporte('sin-movimiento')">
+                        <i class="fas fa-download"></i>
+                    </button>
+                </div>
+                <div class="alert alert-info">
+                    <strong>${datos.total_productos}</strong> productos identificados | <strong>Bs. ${parseFloat(datos.valor_total).toFixed(2)}</strong> en stock inmovilizado
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Producto</th>
+                                <th class="text-end">Stock Actual</th>
+                                <th class="text-end">Costo Unitario</th>
+                                <th class="text-end">Valor Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+        `;
+
+        if (datos.data && Array.isArray(datos.data)) {
+            datos.data.forEach(item => {
+                html += `
+                    <tr>
+                        <td>${item.nombre_producto}</td>
+                        <td class="text-end">${item.stock_actual}</td>
+                        <td class="text-end">Bs. ${parseFloat(item.costo_unitario).toFixed(2)}</td>
+                        <td class="text-end fw-bold text-danger">Bs. ${parseFloat(item.valor_total).toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        html += `
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+
+        return html;
+    }
+
+    function generarTablaVencible(datos) {
+        let html = `
+            <div class="card shadow">
+                <div class="card-header bg-light d-flex justify-content-between">
+                    <h5 class="mb-0">Stock Vencible (próximos 60 días)</h5>
+                    <button class="btn btn-sm btn-outline-primary" onclick="exportarReporte('vencible')">
+                        <i class="fas fa-download"></i>
+                    </button>
+                </div>
+                <div class="alert alert-warning">
+                    <strong>${datos.total_lotes}</strong> lotes identificados | <strong>Bs. ${parseFloat(datos.valor_riesgo).toFixed(2)}</strong> en riesgo
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Lote</th>
+                                <th>Producto</th>
+                                <th class="text-end">Cantidad</th>
+                                <th class="text-end">Días p/ Vencer</th>
+                                <th class="text-end">Valor Lote</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+        `;
+
+        if (datos.data && Array.isArray(datos.data)) {
+            datos.data.forEach(item => {
+                const dias = item.dias_vencimiento;
+                const color = dias <= 7 ? 'danger' : dias <= 30 ? 'warning' : 'info';
+                html += `
+                    <tr>
+                        <td>${item.numero_lote}</td>
+                        <td>${item.nombre_producto}</td>
+                        <td class="text-end">${item.cantidad_actual}</td>
+                        <td class="text-end"><badge class="badge bg-${color}">${dias} días</badge></td>
+                        <td class="text-end">Bs. ${parseFloat(item.valor_lote).toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        html += `
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+
+        return html;
+    }
+
+    function generarTablaCategorias(datos) {
+        let html = `
+            <div class="card shadow">
+                <div class="card-header bg-light d-flex justify-content-between">
+                    <h5 class="mb-0">Inventario por Categoría</h5>
+                    <button class="btn btn-sm btn-outline-primary" onclick="exportarReporte('categorias')">
+                        <i class="fas fa-download"></i>
+                    </button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Categoría</th>
+                                <th class="text-end">Productos</th>
+                                <th class="text-end">Cantidad Total</th>
+                                <th class="text-end">Valor Costo</th>
+                                <th class="text-end">% del Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+        `;
+
+        if (datos.data && Array.isArray(datos.data)) {
+            datos.data.forEach(item => {
+                html += `
+                    <tr>
+                        <td>${item.nombre_categoria}</td>
+                        <td class="text-end">${item.cantidad_productos}</td>
+                        <td class="text-end">${item.cantidad_total}</td>
+                        <td class="text-end fw-bold">Bs. ${parseFloat(item.valor_costo).toFixed(2)}</td>
+                        <td class="text-end"><badge class="badge bg-primary">${parseFloat(item.porcentaje).toFixed(1)}%</badge></td>
+                    </tr>
+                `;
+            });
+        }
+
+        html += `
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+
+        return html;
+    }
+
+    function generarTablaRotacion(datos) {
+        let html = `
+            <div class="card shadow">
+                <div class="card-header bg-light d-flex justify-content-between">
+                    <h5 class="mb-0">Rotación de Inventario (Anual)</h5>
+                    <button class="btn btn-sm btn-outline-primary" onclick="exportarReporte('rotacion')">
+                        <i class="fas fa-download"></i>
+                    </button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Producto</th>
+                                <th class="text-end">Unidades Vendidas</th>
+                                <th class="text-end">Stock Actual</th>
+                                <th class="text-end">Rotación (veces/año)</th>
+                                <th class="text-center">Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+        `;
+
+        if (datos.data && Array.isArray(datos.data)) {
+            datos.data.forEach(item => {
+                const rotacion = parseFloat(item.tasa_rotacion);
+                const estado = rotacion >= 12 ? 'success' : rotacion >= 6 ? 'warning' : 'danger';
+                const estadoText = rotacion >= 12 ? 'Alto movimiento' : rotacion >= 6 ? 'Normal' : 'Bajo movimiento';
+                html += `
+                    <tr>
+                        <td>${item.nombre_producto}</td>
+                        <td class="text-end">${item.unidades_vendidas}</td>
+                        <td class="text-end">${item.stock_actual}</td>
+                        <td class="text-end fw-bold"><badge class="badge bg-${estado}">${rotacion.toFixed(2)}</badge></td>
+                        <td class="text-center"><span class="small text-${estado}">${estadoText}</span></td>
+                    </tr>
+                `;
+            });
+        }
+
+        html += `
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+
+        return html;
+    }
+
+    function generarEstadoResultados(datos) {
+        const data = datos.data || {};
+        return `
+            <div class="card shadow">
+                <div class="card-header bg-light d-flex justify-content-between">
+                    <h5 class="mb-0">Estado de Resultados (P&L)</h5>
+                    <button class="btn btn-sm btn-outline-primary" onclick="exportarReporte('p-l')">
+                        <i class="fas fa-download"></i>
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <table class="table table-sm">
+                                <tbody>
+                                    <tr>
+                                        <td><strong>Ingresos Totales</strong></td>
+                                        <td class="text-end fw-bold text-success">Bs. ${parseFloat(data.ingresos_total || 0).toFixed(2)}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>(-) Costo de Bienes Vendidos</strong></td>
+                                        <td class="text-end text-danger">Bs. ${parseFloat(data.cogs || 0).toFixed(2)}</td>
+                                    </tr>
+                                    <tr class="table-light">
+                                        <td><strong>Ganancia Bruta</strong></td>
+                                        <td class="text-end fw-bold">Bs. ${parseFloat(data.ganancia_bruta || 0).toFixed(2)}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Margen Bruto %</strong></td>
+                                        <td class="text-end">${parseFloat(data.margen_bruto_pct || 0).toFixed(2)}%</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="col-md-6">
+                            <table class="table table-sm">
+                                <tbody>
+                                    <tr>
+                                        <td><strong>(-) Gastos Operacionales</strong></td>
+                                        <td class="text-end text-danger">Bs. ${parseFloat(data.gastos_op || 0).toFixed(2)}</td>
+                                    </tr>
+                                    <tr class="table-light">
+                                        <td><strong>Ganancia Operacional</strong></td>
+                                        <td class="text-end fw-bold">Bs. ${parseFloat(data.ganancia_operacional || 0).toFixed(2)}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Margen Operacional %</strong></td>
+                                        <td class="text-end">${parseFloat(data.margen_op_pct || 0).toFixed(2)}%</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>(-) Impuestos estimados (IT 3% + IUE 25%)</strong></td>
+                                        <td class="text-end text-danger">Bs. ${parseFloat(data.impuestos || 0).toFixed(2)}</td>
+                                    </tr>
+                                    <tr class="table-success">
+                                        <td><strong>GANANCIA NETA</strong></td>
+                                        <td class="text-end fw-bold text-success fs-5">Bs. ${parseFloat(data.ganancia_neta || 0).toFixed(2)}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function generarFlujoCaja(datos) {
+        const data = datos.data || {};
+        return `
+            <div class="card shadow">
+                <div class="card-header bg-light d-flex justify-content-between">
+                    <h5 class="mb-0">Flujo de Caja</h5>
+                    <button class="btn btn-sm btn-outline-primary" onclick="exportarReporte('flujo-caja')">
+                        <i class="fas fa-download"></i>
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="card border-success">
+                                <div class="card-body">
+                                    <h6 class="text-success"><i class="fa-solid fa-sack-dollar" aria-hidden="true"></i> ENTRADAS DE CAJA</h6>
+                                    <h4 class="text-success fw-bold">Bs. ${parseFloat(data.entradas || 0).toFixed(2)}</h4>
+                                    <small class="text-muted">Total de depósitos registrados</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card border-danger">
+                                <div class="card-body">
+                                    <h6 class="text-danger"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> SALIDAS DE CAJA</h6>
+                                    <h4 class="text-danger fw-bold">Bs. ${parseFloat(data.salidas || 0).toFixed(2)}</h4>
+                                    <small class="text-muted">Compras + salidas manuales del período</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <hr>
+                    <div class="row mt-3">
+                        <div class="col-12">
+                            <div class="card border-primary">
+                                <div class="card-body">
+                                    <h6>FLUJO NETO</h6>
+                                    <h3 class="fw-bold text-primary">Bs. ${parseFloat(data.flujo_neto || 0).toFixed(2)}</h3>
+                                    <div class="progress mt-2">
+                                        <div class="progress-bar bg-primary" role="progressbar" style="width: ${Math.min(100, Math.max(0, (data.flujo_neto / data.entradas) * 100))}%"></div>
+                                    </div>
+                                    <small class="text-muted">Variación: ${parseFloat(data.variacion_pct || 0).toFixed(2)}%</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function generarRentabilidad(datos) {
+        let html = `
+            <div class="card shadow">
+                <div class="card-header bg-light d-flex justify-content-between">
+                    <h5 class="mb-0">Rentabilidad por Producto</h5>
+                    <button class="btn btn-sm btn-outline-primary" onclick="exportarReporte('rentabilidad')">
+                        <i class="fas fa-download"></i>
+                    </button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Producto</th>
+                                <th class="text-end">Unidades Vendidas</th>
+                                <th class="text-end">Ingresos Totales</th>
+                                <th class="text-end">Costo Total</th>
+                                <th class="text-end">Ganancia Total</th>
+                                <th class="text-end">Margen %</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+        `;
+
+        if (datos.data && Array.isArray(datos.data)) {
+            datos.data.forEach(item => {
+                const margen = parseFloat(item.margen_pct);
+                const color = margen > 25 ? 'success' : margen > 10 ? 'warning' : 'danger';
+                html += `
+                    <tr>
+                        <td>${item.nombre_producto}</td>
+                        <td class="text-end">${item.unidades_vendidas}</td>
+                        <td class="text-end fw-bold text-success">Bs. ${parseFloat(item.ingresos_totales).toFixed(2)}</td>
+                        <td class="text-end">Bs. ${parseFloat(item.costo_total).toFixed(2)}</td>
+                        <td class="text-end fw-bold">Bs. ${parseFloat(item.ganancia_total).toFixed(2)}</td>
+                        <td class="text-end"><badge class="badge bg-${color} ">${margen.toFixed(2)}%</badge></td>
+                    </tr>
+                `;
+            });
+        }
+
+        html += `
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+
+        return html;
+    }
+
+    // Función genérica para exportar
+    function exportarReporte(tipo) {
+        const formato = document.getElementById('formatoExportacion').value;
+        const fechaInicial = document.getElementById('fechaInicial').value;
+        const fechaFinal = document.getElementById('fechaFinal').value;
+
+        document.getElementById('formatoExportacionModal').textContent = formato.toUpperCase();
+        new bootstrap.Modal(document.getElementById('modalExportar')).show();
+    }
+
+    // Exporta lo que se ve en pantalla (antes el servidor devolvía un archivo vacío "datos,exportados")
+    function _tablasReporte() {
+        const cont = document.getElementById('contenedorReporte');
+        const tablas = cont ? Array.from(cont.querySelectorAll('table')) : [];
+        const limpia = t => (t || '').replace(/\s+/g, ' ').trim();
+        return tablas.map(t => {
+            const cab = Array.from(t.querySelectorAll('thead th')).map(th => limpia(th.textContent));
+            const filas = Array.from(t.querySelectorAll('tbody tr')).map(tr => Array.from(tr.children).map(td => limpia(td.textContent)));
+            return { cab, filas };
+        }).filter(x => x.cab.length);
+    }
+
+    function ejecutarExportacion() {
+        const formato = document.getElementById('formatoExportacion').value;
+        const modalEl = document.getElementById('modalExportar');
+        const cerrar = () => { const m = bootstrap.Modal.getInstance(modalEl); if (m) m.hide(); };
+        const tablas = _tablasReporte();
+        const hoy = new Date().toISOString().split('T')[0];
+        const titulo = (document.querySelector('#contenedorReporte .card-header')?.textContent || ('Reporte ' + reporteActual)).replace(/\s+/g, ' ').trim();
+        cerrar();
+
+        if (!tablas.length || tablas.every(t => !t.filas.length)) { alert('El reporte no tiene datos para exportar en el período seleccionado.'); return; }
+
+        if (formato === 'pdf') {
+            const t = tablas[0];
+            chavixVista.lista({
+                formato: 'letter',
+                titulo: titulo,
+                cabeceras: t.cab,
+                filas: t.filas,
+                resumen: { 'Período': (document.getElementById('fechaInicial').value || '') + ' al ' + (document.getElementById('fechaFinal').value || '') }
+            });
+            return;
+        }
+
+        const filas = [];
+        tablas.forEach((t, i) => { if (i) filas.push([]); filas.push(t.cab); t.filas.forEach(f => filas.push(f)); });
+        const nombre = 'reporte-' + reporteActual + '-' + hoy;
+        if (formato === 'excel' && typeof exportarXLSX === 'function') { exportarXLSX(filas, nombre, 'Reporte'); return; }
+
+        const csv = filas.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+        const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = nombre + '.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+    }
+
+    function aplicarFiltros() {
+        if (reporteActual) {
+            cargarReporte(reporteActual);  
+        } else {
+            alert('Selecciona un reporte primero');
+        }
+    }
+
+    function exportarReportes() {
+        if (!reporteActual) { alert('Selecciona un tipo de reporte primero.'); return; }
+        var modal = new bootstrap.Modal(document.getElementById('modalExportar'));
+        modal.show();
+    }
+</script>

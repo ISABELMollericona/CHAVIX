@@ -1,0 +1,96 @@
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+    .rv-card{background:#fff;border-radius:10px;padding:18px;box-shadow:0 2px 8px rgba(0,0,0,.06);text-align:center}
+    .rv-card h3{font-size:24px;font-weight:700;margin:4px 0;color:#1a2836}
+    .rv-card small{color:#6c757d;font-size:12px}
+    .rv-filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 0}
+    .rv-table{font-size:13px}
+    .rv-table th{background:var(--primary,#5fb5b5);color:#fff;position:sticky;top:0;z-index:2}
+    .badge-emitida{background:#28a745}.badge-anulada{background:#dc3545}
+</style>
+<style>
+@media screen and (max-width: 1023.98px) {
+    .rv-page { height: auto !important; min-height: 100%; overflow: visible !important; }
+    .rv-kpis > [class*="col-md-"] { flex: 0 0 auto; width: 50%; }
+    .rv-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
+    .rv-tabs .nav-link { white-space: nowrap; min-height: 40px; }
+    .rv-content { flex: none !important; overflow: visible !important; }
+    .rv-page .form-control { min-height: 40px; }
+}
+@media screen and (max-width: 767.98px) {
+    .rv-card h3 { font-size: 18px; word-break: break-word; }
+    .rv-page .form-control { font-size: 16px; max-width: 100% !important; flex: 1 1 100%; }
+}
+</style>
+
+<div class="w-100 p-3 rv-page" style="display:flex;flex-direction:column;height:100%;overflow:hidden">
+    <div class="rv-filters">
+        <input type="date" id="rvFechaDesde" class="form-control form-control-sm" style="max-width:160px" value="__PRIMER_DIA__" onchange="rvCargar()">
+        <input type="date" id="rvFechaHasta" class="form-control form-control-sm" style="max-width:160px" value="__HOY__" onchange="rvCargar()">
+        <input type="text" id="rvBuscar" class="form-control form-control-sm" placeholder="Buscar factura/cliente..." style="max-width:220px" oninput="rvCargar()">
+    </div>
+    <div class="row g-2 mb-3 rv-kpis">
+        <div class="col-md-3"><div class="rv-card"><small>Total Ventas</small><h3 id="rvTotalVentas">Bs 0.00</h3></div></div>
+        <div class="col-md-3"><div class="rv-card"><small>Facturas Emitidas</small><h3 id="rvCantFacturas">0</h3></div></div>
+        <div class="col-md-3"><div class="rv-card"><small>Promedio por Venta</small><h3 id="rvPromedio">Bs 0.00</h3></div></div>
+        <div class="col-md-3"><div class="rv-card"><small>Ventas del Día</small><h3 id="rvVentasDia">Bs 0.00</h3></div></div>
+    </div>
+    <ul class="nav nav-tabs rv-tabs" style="flex-shrink:0">
+        <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tabVentasDia">Ventas por Día</a></li>
+        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabTopProductos">Top Productos</a></li>
+        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabTopClientes">Top Clientes</a></li>
+        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabListado">Listado</a></li>
+    </ul>
+    <div class="tab-content rv-content" style="flex:1;overflow:hidden;min-height:0;border:1px solid #dee2e6;border-top:none;border-radius:0 0 8px 8px;background:#fff;padding:10px">
+        <div class="tab-pane fade show active" id="tabVentasDia"><div id="jspread-ventasDia"></div></div>
+        <div class="tab-pane fade" id="tabTopProductos"><div id="jspread-topProd"></div></div>
+        <div class="tab-pane fade" id="tabTopClientes"><div id="jspread-topCli"></div></div>
+        <div class="tab-pane fade" id="tabListado"><div id="jspread-listado"></div></div>
+    </div>
+</div>
+<script>
+const fmt=n=>'Bs '+Number(n||0).toLocaleString('es-BO',{minimumFractionDigits:2,maximumFractionDigits:2});
+function Q(s){return document.querySelector(s)}
+async function rvCargar(){
+    const p=new URLSearchParams({fecha_desde:Q('#rvFechaDesde').value,fecha_hasta:Q('#rvFechaHasta').value,buscar:Q('#rvBuscar').value});
+    try{
+        const[res,list]=await Promise.all([fetch('/api/reportes/ventas/resumen?'+p).then(r=>r.json()),fetch('/api/reportes/ventas/listado?'+p).then(r=>r.json())]);
+        Q('#rvTotalVentas').textContent=fmt(res.total_ventas);Q('#rvCantFacturas').textContent=res.cant_facturas;Q('#rvPromedio').textContent=fmt(res.promedio_venta);
+        const hoy=new Date().toISOString().slice(0,10),vh=(res.ventas_por_dia||[]).find(v=>v.fecha===hoy);
+        Q('#rvVentasDia').textContent=fmt(vh?vh.total:0);
+
+        // jspreadsheet Ventas por Día
+        CHAVIXTable.destroy('#jspread-ventasDia');
+        // Ventas por día
+        let ventasColsBase = [{title:'FECHA',width:120,type:'text'},{title:'CANTIDAD',width:90,type:'text',align:'center'},{title:'TOTAL (BS)',width:120,type:'text',align:'right'}];
+        const ventasColsAdj = CHAVIXTable.calculateResponsiveWidths('#jspread-ventasDia', ventasColsBase);
+        CHAVIXTable.create('#jspread-ventasDia',{columns:ventasColsAdj,data:(res.ventas_por_dia||[]).map(v=>[v.fecha,v.cantidad,fmt(v.total)]),editable:false,search:false,tableHeight:'350px'});
+
+        // Top Productos
+        CHAVIXTable.destroy('#jspread-topProd');
+        let topProdColsBase = [{title:'#',width:40,type:'text'},{title:'PRODUCTO',width:200,type:'text'},{title:'CANTIDAD',width:90,type:'text',align:'center'},{title:'MONTO (BS)',width:120,type:'text',align:'right'}];
+        const topProdColsAdj = CHAVIXTable.calculateResponsiveWidths('#jspread-topProd', topProdColsBase);
+        CHAVIXTable.create('#jspread-topProd',{columns:topProdColsAdj,data:(res.top_productos||[]).map((p,i)=>[i+1,p.nombre,p.cantidad,fmt(p.monto)]),editable:false,search:false,tableHeight:'350px'});
+
+        // Top Clientes
+        CHAVIXTable.destroy('#jspread-topCli');
+        let topCliColsBase = [{title:'#',width:40,type:'text'},{title:'CLIENTE',width:200,type:'text'},{title:'FACTURAS',width:90,type:'text',align:'center'},{title:'TOTAL (BS)',width:120,type:'text',align:'right'}];
+        const topCliColsAdj = CHAVIXTable.calculateResponsiveWidths('#jspread-topCli', topCliColsBase);
+        CHAVIXTable.create('#jspread-topCli',{columns:topCliColsAdj,data:(res.top_clientes||[]).map((c,i)=>[i+1,c.nombre,c.cantidad,fmt(c.total)]),editable:false,search:false,tableHeight:'350px'});
+
+        // Listado general
+        CHAVIXTable.destroy('#jspread-listado');
+        let listadoColsBase = [{title:'#',width:40,type:'text'},{title:'Nº FACTURA',width:90,type:'text'},{title:'FECHA',width:100,type:'text'},{title:'CLIENTE',width:160,type:'text'},{title:'TOTAL',width:100,type:'text',align:'right'},{title:'ESTADO',width:85,type:'text',align:'center'}];
+        const listadoColsAdj = CHAVIXTable.calculateResponsiveWidths('#jspread-listado', listadoColsBase);
+        CHAVIXTable.create('#jspread-listado',{columns:listadoColsAdj,data:(list||[]).map((f,i)=>[i+1,f.numero_factura||'-',(f.fecha_emision||'').slice(0,10),f.cliente?.nombre||'S/N',fmt(f.total),f.estado]),editable:false,search:false,tableHeight:'350px'});
+    }catch(e){console.error(e)}
+}
+document.addEventListener('DOMContentLoaded',()=>{ rvCargar(); });
+</script>
+<style>
+@media screen and (max-width: 1023.98px) {
+    .rv-content .jexcel_container, .rv-content .jexcel_content { max-width: 100% !important; }
+    .rv-tabs .nav-link { padding-left: 14px; padding-right: 14px; }
+}
+</style>

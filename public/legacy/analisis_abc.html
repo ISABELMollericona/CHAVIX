@@ -1,0 +1,370 @@
+
+<style>
+    .container { 
+        padding: 12px; 
+        background: var(--bg-body, #f2f5f8); 
+        height: 100%; 
+        display: flex; 
+        flex-direction: column; 
+    }
+    .header { 
+        display: flex; 
+        justify-content: space-between; 
+        align-items: center; 
+        margin-bottom: 12px; 
+    }
+    .header h2 { 
+        margin: 0; 
+        color: var(--text-primary, #2c3e50); 
+    }
+
+    .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 12px;
+        margin-bottom: 12px;
+    }
+
+    .kpi-card {
+        color: #fff;
+        padding: 15px;
+        border-radius: 8px;
+        text-align: center;
+        box-shadow: var(--shadow-md, 0 4px 12px rgba(0,0,0,0.1));
+        transition: all var(--transition-normal, 0.25s);
+    }
+
+    .kpi-card:hover {
+        transform: translateY(-3px);
+        box-shadow: var(--shadow-lg, 0 8px 32px rgba(0,0,0,0.15));
+    }
+
+    .kpi-a { 
+        background: linear-gradient(135deg, var(--danger, #e74c3c) 0%, var(--danger-hover, #c0392b) 100%);
+    }
+    .kpi-b { 
+        background: linear-gradient(135deg, var(--warning, #f39c12) 0%, var(--warning-hover, #d68910) 100%);
+    }
+    .kpi-c { 
+        background: linear-gradient(135deg, var(--success, #27ae60) 0%, var(--success-hover, #219653) 100%);
+    }
+
+    .kpi-value { 
+        font-size: 22px; 
+        font-weight: bold; 
+    }
+    .kpi-label { 
+        font-size: 11px; 
+        opacity: 0.9; 
+        margin-top: 4px; 
+        font-weight: 600;
+    }
+
+    .toolbar {
+        display: flex;
+        gap: 8px;
+        padding: 12px;
+        background: var(--bg-white, #fff);
+        border: 1px solid var(--border-color, #e2e8f0);
+        border-radius: 6px;
+        margin-bottom: 12px;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+
+    .btn {
+        padding: 8px 12px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 0.87rem;
+        transition: all var(--transition-fast, 0.15s);
+    }
+
+    .btn-primary { 
+        background: var(--primary, #007bff); 
+        color: #fff; 
+    }
+    .btn-secondary { 
+        background: var(--text-secondary, #6c757d); 
+        color: #fff; 
+    }
+    .btn:hover { 
+        opacity: 0.9;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    }
+
+    #tablaClasificacion {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--bg-white, #fff);
+    }
+
+    #tablaClasificacion th {
+        background: var(--primary, #007bff);
+        color: #fff;
+        padding: 10px;
+        text-align: left;
+        font-weight: 600;
+        border: none;
+        font-size: 0.85rem;
+    }
+
+    #tablaClasificacion td {
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--border-light, #f0f0f0);
+        font-size: 0.85rem;
+    }
+
+    #tablaClasificacion tr:hover { 
+        background: var(--primary-ultra-light, #fafafa); 
+    }
+
+    .badge-a { 
+        background: rgba(231, 76, 60, 0.15); 
+        color: var(--danger, #e74c3c); 
+        padding: 4px 10px; 
+        border-radius: 4px; 
+        font-weight: 700; 
+    }
+    .badge-b { 
+        background: rgba(243, 156, 18, 0.15); 
+        color: var(--warning, #f39c12); 
+        padding: 4px 10px; 
+        border-radius: 4px; 
+        font-weight: 700; 
+    }
+    .badge-c { 
+        background: rgba(39, 174, 96, 0.15); 
+        color: var(--success, #27ae60); 
+        padding: 4px 10px; 
+        border-radius: 4px; 
+        font-weight: 700; 
+    }
+
+    .precio { 
+        text-align: right; 
+        font-weight: 600; 
+    }
+
+    .table-container { 
+        flex: 1; 
+        overflow: auto; 
+        border: 1px solid var(--border-color, #e2e8f0); 
+        border-radius: 6px;
+        background: var(--bg-white, #fff);
+    }
+
+    .footer { 
+        padding: 12px; 
+        background: var(--bg-white, #fff); 
+        border-top: 1px solid var(--border-color, #e2e8f0); 
+        display: flex; 
+        justify-content: space-between;
+        margin-top: 12px;
+        border-radius: 6px;
+    }
+
+    .footer span {
+        color: var(--text-primary, #2c3e50);
+    }
+
+    .footer span:last-child {
+        color: var(--primary, #5fb5b5);
+    }
+</style>
+<style>
+@media screen and (max-width: 1023.98px) {
+    .container { height: auto !important; min-height: 100%; max-width: 100% !important; margin: 0 !important; }
+    .header { flex-wrap: wrap; gap: 8px; }
+    .btn { min-height: 40px; }
+    .table-container { flex: none; max-height: 70vh; -webkit-overflow-scrolling: touch; }
+    #tablaClasificacion { min-width: 640px; }
+    .footer { flex-wrap: wrap; gap: 8px; }
+}
+@media screen and (max-width: 767.98px) {
+    .header h2 { font-size: 1.15rem; }
+    .header > div { width: 100%; flex-wrap: wrap; }
+    .header > div .btn { flex: 1 1 auto; }
+    .kpi-grid { grid-template-columns: 1fr; }
+    .toolbar .btn { flex: 1 1 auto; }
+}
+</style>
+
+<div class="container">
+    <div class="header">
+        <h2>Análisis ABC de Inventario</h2>
+        <div style="display: flex; gap: 8px;">
+            <button class="btn btn-primary" onclick="cargarClasificacion()">Actualizar</button>
+            <button class="btn btn-secondary" onclick="generarAnalisis()">Generar Análisis</button>
+            <button class="btn btn-secondary" onclick="exportarAnalisis()">Exportar</button>
+        </div>
+    </div>
+
+    <!-- KPIs por Clase -->
+    <div class="kpi-grid">
+        <div class="kpi-card kpi-a">
+            <div class="kpi-value" id="kpi-a-cant">0</div>
+            <div class="kpi-label">Clase A (Productos)</div>
+            <small id="kpi-a-venta" style="opacity: 0.8;">Ventas: $0</small>
+        </div>
+        <div class="kpi-card kpi-b">
+            <div class="kpi-value" id="kpi-b-cant">0</div>
+            <div class="kpi-label">Clase B (Productos)</div>
+            <small id="kpi-b-venta" style="opacity: 0.8;">Ventas: $0</small>
+        </div>
+        <div class="kpi-card kpi-c">
+            <div class="kpi-value" id="kpi-c-cant">0</div>
+            <div class="kpi-label">Clase C (Productos)</div>
+            <small id="kpi-c-venta" style="opacity: 0.8;">Ventas: $0</small>
+        </div>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+        <button class="btn btn-secondary" onclick="filtrarClase('A')">Clase A (80%)</button>
+        <button class="btn btn-secondary" onclick="filtrarClase('B')">Clase B (15%)</button>
+        <button class="btn btn-secondary" onclick="filtrarClase('C')">Clase C (5%)</button>
+        <button class="btn btn-secondary" onclick="filtrarClase('')">Todas</button>
+        <button class="btn btn-secondary" onclick="mostrarAtenci0n()">Críticos</button>
+    </div>
+
+    <!-- Tabla -->
+    <div class="table-container">
+        <table id="tablaClasificacion">
+            <thead>
+                <tr>
+                    <th>Producto</th>
+                    <th>Clasificación</th>
+                    <th>Cantidad Vendida</th>
+                    <th>Monto Vendido</th>
+                    <th>% Ventas</th>
+                    <th>Valor Inventario</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td colspan="6" style="text-align: center; padding: 20px; color: var(--text-muted, #95a5a6);">Cargando...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Footer -->
+    <div class="footer">
+        <span id="totalProductos">Total: 0 productos</span>
+        <span id="totalVentas">Ventas Totales: $0</span>
+    </div>
+</div>
+
+<script>
+    let filtroClaseActual = '';
+
+    async function cargarClasificacion() {
+        try {
+            const params = new URLSearchParams({
+                clasificacion: filtroClaseActual || ''
+            });
+
+            // Accept JSON: sin esta cabecera el controlador devuelve la vista HTML y JSON.parse falla.
+            const response = await fetch(`/api/clasificacion-abc?${params}`, {
+                headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content, 'Accept': 'application/json' }
+            });
+            const data = await response.json();
+
+            renderizarTabla(data.data || []);
+            cargarEstadisticas();
+        } catch (error) {
+            console.error('Error:', error);
+        }
+    }
+
+    function renderizarTabla(clasificaciones) {
+        const tbody = document.querySelector('#tablaClasificacion tbody');
+
+        if (clasificaciones.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 20px; color: var(--text-muted, #95a5a6);">No hay datos</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = clasificaciones.map(c => {
+            const badgeClass = `badge-${c.clasificacion.toLowerCase()}`;
+            return `
+                <tr>
+                    <td><strong>${c.producto?.nombre_comercial || 'N/A'}</strong></td>
+                    <td><span class="${badgeClass}">${c.clasificacion}</span></td>
+                    <td style="text-align: center;">${c.cantidad_vendida}</td>
+                    <td class="precio">$${parseFloat(c.monto_total_vendido).toFixed(2)}</td>
+                    <td style="text-align: center;">${parseFloat(c.porcentaje_ventas).toFixed(2)}%</td>
+                    <td class="precio">$${parseFloat(c.valor_inventario).toFixed(2)}</td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    async function cargarEstadisticas() {
+        try {
+            const response = await fetch('/api/clasificacion-abc/estadisticas', { headers: { 'Accept': 'application/json' } });
+            const stats = await response.json();
+            // Las sumas pueden llegar como string desde MySQL: parseFloat antes de toFixed.
+            const n = v => parseFloat(v || 0);
+
+            document.getElementById('kpi-a-cant').textContent = stats.clase_a.cantidad;
+            document.getElementById('kpi-a-venta').textContent = `Ventas: $${n(stats.clase_a.ventas).toFixed(2)}`;
+
+            document.getElementById('kpi-b-cant').textContent = stats.clase_b.cantidad;
+            document.getElementById('kpi-b-venta').textContent = `Ventas: $${n(stats.clase_b.ventas).toFixed(2)}`;
+
+            document.getElementById('kpi-c-cant').textContent = stats.clase_c.cantidad;
+            document.getElementById('kpi-c-venta').textContent = `Ventas: $${n(stats.clase_c.ventas).toFixed(2)}`;
+
+            document.getElementById('totalProductos').textContent = `Total: ${stats.total_productos} productos`;
+            document.getElementById('totalVentas').textContent = `Ventas Totales: $${n(stats.total_ventas).toFixed(2)}`;
+        } catch (error) {
+            console.error('Error:', error);
+        }
+    }
+
+    async function generarAnalisis() {
+        if (!confirm('¿Generar análisis ABC? (Basado en últimos 90 días)')) return;
+
+        try {
+            const response = await fetch('/api/clasificacion-abc/generar', {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content }
+            });
+            const data = await response.json();
+
+            alert(`${data.productos_clasificados} productos clasificados`);
+            filtroClaseActual = '';
+            cargarClasificacion();
+        } catch (error) {
+            console.error('Error:', error);
+        }
+    }
+
+    function filtrarClase(clase) {
+        filtroClaseActual = clase;
+        cargarClasificacion();
+    }
+
+    async function mostrarAtenci0n() {
+        try {
+            const response = await fetch('/api/clasificacion-abc/atencion/criticos');
+            const data = await response.json();
+
+            if (data.productos_criticos > 0) {
+                alert(`${data.productos_criticos} productos Clase A con stock bajo\n\nRequieren reorden inmediato`);
+            } else {
+                alert('Todos los productos Clase A tienen stock adecuado');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+        }
+    }
+
+    function exportarAnalisis() {
+        window.location.href = '/api/clasificacion-abc/export/excel';
+    }
+
+    document.addEventListener('DOMContentLoaded', cargarClasificacion);
+</script>

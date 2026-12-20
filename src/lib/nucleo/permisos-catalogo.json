@@ -1,0 +1,829 @@
+{
+    "categorias": {
+        "principal": {
+            "nombre": "Principal",
+            "icono": "fa-home",
+            "descripcion": "Pantalla de inicio.",
+            "modulos": [
+                "inicio"
+            ]
+        },
+        "seguridad": {
+            "nombre": "Usuarios, roles y seguridad",
+            "icono": "fa-user-shield",
+            "descripcion": "Quién entra al sistema y qué puede hacer.",
+            "modulos": [
+                "usuariosyroles",
+                "administracion_auditoria"
+            ]
+        },
+        "catalogos": {
+            "nombre": "Catálogos y productos",
+            "icono": "fa-capsules",
+            "descripcion": "Productos y tablas de apoyo.",
+            "modulos": [
+                "catalogo_productos",
+                "catalogo_marcas",
+                "catalogo_categorias",
+                "catalogo_subcategorias",
+                "catalogo_laboratorios",
+                "catalogo_formas_farmaceuticas",
+                "sistema_unidades_medida"
+            ]
+        },
+        "terceros": {
+            "nombre": "Clientes y proveedores",
+            "icono": "fa-address-book",
+            "descripcion": "Personas y empresas con las que opera la farmacia.",
+            "modulos": [
+                "ventas_clientes",
+                "compras_proveedores"
+            ]
+        },
+        "ventas": {
+            "nombre": "Ventas, cotizaciones y facturación",
+            "icono": "fa-file-invoice-dollar",
+            "descripcion": "Venta, documentos fiscales, notas y devoluciones.",
+            "modulos": [
+                "ventas_cotizacion",
+                "ventas_facturacion",
+                "ventas_notacredito_debito",
+                "ventas_devoluciones"
+            ]
+        },
+        "compras": {
+            "nombre": "Compras",
+            "icono": "fa-cart-plus",
+            "descripcion": "Pedidos, registro de compras e informes.",
+            "modulos": [
+                "compras_pedidos",
+                "compras_registrodecompra",
+                "compras_informes_reportes"
+            ]
+        },
+        "inventario": {
+            "nombre": "Inventario, lotes y vencimientos",
+            "icono": "fa-boxes",
+            "descripcion": "Existencias, kardex, lotes y vencimientos.",
+            "modulos": [
+                "inventario_ingresos",
+                "inventario_salidas",
+                "inventario_movimientos",
+                "inventario_lotes",
+                "inventario_traspasos"
+            ]
+        },
+        "caja_finanzas": {
+            "nombre": "Caja y finanzas",
+            "icono": "fa-cash-register",
+            "descripcion": "Caja diaria, cobros, pagos y caja chica.",
+            "modulos": [
+                "ventas_cajayarqueo",
+                "finanzas",
+                "finanzas_conciliacion_bancaria",
+                "reportes_cuentasporcobrar"
+            ]
+        },
+        "contabilidad": {
+            "nombre": "Contabilidad",
+            "icono": "fa-book",
+            "descripcion": "Plan de cuentas, libros y balances.",
+            "modulos": [
+                "contabilidad_plancuentas",
+                "contabilidad_librodiario",
+                "contabilidad_libromayor"
+            ]
+        },
+        "reportes": {
+            "nombre": "Reportes y exportaciones",
+            "icono": "fa-chart-line",
+            "descripcion": "Informes de ventas e inventario.",
+            "modulos": [
+                "reportes_ventas",
+                "reportes_inventario",
+                "reportes_avanzados"
+            ]
+        },
+        "configuracion": {
+            "nombre": "Configuración e integraciones SIAT",
+            "icono": "fa-cogs",
+            "descripcion": "Parámetros del sistema y comunicación con Impuestos Nacionales.",
+            "modulos": [
+                "configuraciones",
+                "impuestos"
+            ]
+        },
+        "sucursales": {
+            "nombre": "Sucursales",
+            "icono": "fa-store",
+            "descripcion": "Sucursales y almacenes, vista de todas las sucursales y stock de otras sucursales.",
+            "modulos": [
+                "sucursales"
+            ]
+        }
+    },
+    "modulos": {
+        "inicio": {
+            "nombre": "Inicio",
+            "descripcion": "Panel de inicio con indicadores.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Ver el panel de inicio",
+                    "tipo": "navegacion"
+                }
+            }
+        },
+        "usuariosyroles": {
+            "nombre": "Usuarios y roles",
+            "descripcion": "Administración de cuentas, roles y permisos.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar usuarios, roles y permisos",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Crear usuarios y roles",
+                    "sensible": true,
+                    "descripcion": "Solo se pueden crear usuarios con roles que no superen los privilegios de quien los crea."
+                },
+                "editar": {
+                    "etiqueta": "Administrar usuarios y asignar roles y permisos",
+                    "sensible": true,
+                    "descripcion": "Editar usuarios, cambiar contraseñas, asignar roles y modificar la matriz de permisos."
+                },
+                "estado": {
+                    "etiqueta": "Activar o desactivar usuarios y roles",
+                    "sensible": true
+                }
+            }
+        },
+        "administracion_auditoria": {
+            "nombre": "Auditoría",
+            "descripcion": "Bitácora de operaciones sensibles.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar la bitácora de auditoría",
+                    "tipo": "navegacion"
+                },
+                "descargar": {
+                    "etiqueta": "Exportar la bitácora"
+                },
+                "estado": {
+                    "etiqueta": "Depurar registros antiguos de la bitácora",
+                    "sensible": true
+                }
+            }
+        },
+        "catalogo_productos": {
+            "nombre": "Productos",
+            "descripcion": "Fichas de productos, precios y homologación con el SIN.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar productos",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Registrar productos"
+                },
+                "editar": {
+                    "etiqueta": "Modificar productos y precios",
+                    "sensible": true,
+                    "descripcion": "Incluye precios de venta y compra y el código de producto del SIN."
+                },
+                "estado": {
+                    "etiqueta": "Activar o inactivar productos"
+                }
+            }
+        },
+        "catalogo_marcas": {
+            "nombre": "Marcas",
+            "descripcion": "Catálogo de marcas.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar marcas",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Registrar marcas"
+                },
+                "editar": {
+                    "etiqueta": "Modificar marcas"
+                },
+                "eliminar": {
+                    "etiqueta": "Eliminar o desactivar marcas"
+                }
+            }
+        },
+        "catalogo_categorias": {
+            "nombre": "Categorías",
+            "descripcion": "Categorías de productos.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar categorías",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Registrar categorías"
+                },
+                "editar": {
+                    "etiqueta": "Modificar categorías"
+                },
+                "eliminar": {
+                    "etiqueta": "Eliminar o desactivar categorías"
+                }
+            }
+        },
+        "catalogo_subcategorias": {
+            "nombre": "Subcategorías",
+            "descripcion": "Subcategorías de productos.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar subcategorías",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Registrar subcategorías"
+                },
+                "editar": {
+                    "etiqueta": "Modificar subcategorías"
+                },
+                "estado": {
+                    "etiqueta": "Activar o inactivar subcategorías"
+                }
+            }
+        },
+        "catalogo_laboratorios": {
+            "nombre": "Laboratorios",
+            "descripcion": "Laboratorios fabricantes.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar laboratorios",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Registrar laboratorios"
+                },
+                "editar": {
+                    "etiqueta": "Modificar laboratorios"
+                },
+                "eliminar": {
+                    "etiqueta": "Eliminar o desactivar laboratorios"
+                }
+            }
+        },
+        "catalogo_formas_farmaceuticas": {
+            "nombre": "Formas farmacéuticas",
+            "descripcion": "Presentaciones (tableta, jarabe…).",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar formas farmacéuticas",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Registrar formas farmacéuticas"
+                },
+                "editar": {
+                    "etiqueta": "Modificar formas farmacéuticas"
+                },
+                "eliminar": {
+                    "etiqueta": "Eliminar formas farmacéuticas"
+                }
+            }
+        },
+        "sistema_unidades_medida": {
+            "nombre": "Unidades de medida",
+            "descripcion": "Unidades oficiales del SIN.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar unidades de medida",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Registrar unidades"
+                },
+                "editar": {
+                    "etiqueta": "Modificar unidades"
+                },
+                "estado": {
+                    "etiqueta": "Activar o inactivar unidades"
+                }
+            }
+        },
+        "ventas_clientes": {
+            "nombre": "Clientes",
+            "descripcion": "Cartera de clientes y validación de documentos.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar clientes",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Registrar clientes"
+                },
+                "editar": {
+                    "etiqueta": "Modificar clientes"
+                },
+                "estado": {
+                    "etiqueta": "Activar o inactivar clientes"
+                }
+            }
+        },
+        "compras_proveedores": {
+            "nombre": "Proveedores",
+            "descripcion": "Proveedores de la farmacia.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar proveedores",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Registrar proveedores"
+                },
+                "editar": {
+                    "etiqueta": "Modificar proveedores"
+                },
+                "estado": {
+                    "etiqueta": "Activar o inactivar proveedores"
+                }
+            }
+        },
+        "ventas_cotizacion": {
+            "nombre": "Cotizaciones",
+            "descripcion": "Presupuestos a clientes.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar cotizaciones",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Registrar cotizaciones"
+                }
+            }
+        },
+        "ventas_facturacion": {
+            "nombre": "Facturación",
+            "descripcion": "Punto de venta y documentos fiscales (SIAT).",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar ventas e imprimir\/descargar facturas",
+                    "tipo": "navegacion",
+                    "descripcion": "Incluye ver el XML, reimprimir y enviar la factura por correo."
+                },
+                "crear": {
+                    "etiqueta": "Emitir facturas (documento fiscal)",
+                    "sensible": true,
+                    "descripcion": "Registra la venta, descuenta stock y envía el documento al SIN."
+                },
+                "estado": {
+                    "etiqueta": "Anular facturas y revertir anulaciones",
+                    "sensible": true,
+                    "descripcion": "Permiso único actual. Se reemplaza por \"Anular\" y \"Revertir\" al activar las acciones avanzadas.",
+                    "reemplazada_por": [
+                        "anular",
+                        "revertir"
+                    ]
+                },
+                "anular": {
+                    "etiqueta": "Anular facturas",
+                    "sensible": true,
+                    "funcional": true,
+                    "respaldo": "estado",
+                    "descripcion": "Anula la factura ante el SIN y revierte stock y caja."
+                },
+                "revertir": {
+                    "etiqueta": "Revertir anulaciones",
+                    "sensible": true,
+                    "funcional": true,
+                    "respaldo": "estado",
+                    "descripcion": "Revierte la anulación de una factura ya anulada."
+                },
+                "descuento_especial": {
+                    "etiqueta": "Aplicar descuentos especiales",
+                    "sensible": true,
+                    "funcional": true,
+                    "respaldo": null,
+                    "descripcion": "Permite superar el descuento máximo configurado (Configuraciones: descuento_maximo_porcentaje). Sin esta acción solo los administradores lo superan."
+                }
+            }
+        },
+        "ventas_notacredito_debito": {
+            "nombre": "Notas de crédito y débito",
+            "descripcion": "Documentos fiscales de ajuste.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar notas",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Emitir notas de crédito\/débito",
+                    "sensible": true
+                },
+                "editar": {
+                    "etiqueta": "Modificar notas"
+                },
+                "estado": {
+                    "etiqueta": "Anular o revertir notas",
+                    "sensible": true
+                }
+            }
+        },
+        "ventas_devoluciones": {
+            "nombre": "Devoluciones",
+            "descripcion": "Devoluciones de clientes.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar devoluciones",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Solicitar devoluciones"
+                },
+                "editar": {
+                    "etiqueta": "Registrar y rechazar devoluciones",
+                    "descripcion": "Hasta que se active \"Autorizar devoluciones\", este permiso también autoriza."
+                },
+                "autorizar": {
+                    "etiqueta": "Autorizar devoluciones",
+                    "sensible": true,
+                    "funcional": true,
+                    "respaldo": "editar",
+                    "descripcion": "Genera la nota de crédito y reingresa el stock al lote de origen."
+                }
+            }
+        },
+        "compras_pedidos": {
+            "nombre": "Pedidos",
+            "descripcion": "Pedidos a proveedores y sugerencias de reorden.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar pedidos y sugerencias de reorden",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Registrar pedidos"
+                },
+                "editar": {
+                    "etiqueta": "Generar y aceptar sugerencias de reorden"
+                }
+            }
+        },
+        "compras_registrodecompra": {
+            "nombre": "Registro de compras",
+            "descripcion": "Compras recibidas (ingresan stock y lotes).",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar compras y cuentas por pagar",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Registrar compras",
+                    "descripcion": "Ingresa el stock y crea los lotes."
+                },
+                "editar": {
+                    "etiqueta": "Modificar compras"
+                }
+            }
+        },
+        "compras_informes_reportes": {
+            "nombre": "Informes de compras",
+            "descripcion": "Informes de compras.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar informes de compras",
+                    "tipo": "navegacion"
+                }
+            }
+        },
+        "inventario_ingresos": {
+            "nombre": "Ingresos de inventario",
+            "descripcion": "Ingresos manuales de mercadería.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar ingresos",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Registrar ingresos de inventario"
+                }
+            }
+        },
+        "inventario_salidas": {
+            "nombre": "Salidas de inventario",
+            "descripcion": "Salidas manuales de mercadería.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar salidas",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Registrar salidas de inventario"
+                }
+            }
+        },
+        "inventario_movimientos": {
+            "nombre": "Movimientos y kardex",
+            "descripcion": "Historial de movimientos de stock.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar kardex y movimientos",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Registrar devoluciones de cliente y descartes"
+                }
+            }
+        },
+        "inventario_lotes": {
+            "nombre": "Lotes y vencimientos",
+            "descripcion": "Lotes, vencimientos y alertas.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar lotes, vencimientos y alertas",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Registrar lotes"
+                },
+                "editar": {
+                    "etiqueta": "Gestionar lotes (modificar y generar alertas)"
+                },
+                "estado": {
+                    "etiqueta": "Descartar lotes",
+                    "sensible": true
+                },
+                "ajustar": {
+                    "etiqueta": "Ajustar existencias de lotes",
+                    "sensible": true,
+                    "funcional": true,
+                    "respaldo": "editar",
+                    "descripcion": "Corrige cantidades con motivo obligatorio; queda en el kardex y en la auditoría."
+                }
+            }
+        },
+        "inventario_traspasos": {
+            "nombre": "Traspasos",
+            "descripcion": "Envío de stock entre sucursales y almacenes (modo multisucursal).",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar traspasos",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Enviar stock a otra sucursal o almacén"
+                },
+                "editar": {
+                    "etiqueta": "Recibir o cancelar traspasos"
+                }
+            }
+        },
+        "sucursales": {
+            "nombre": "Sucursales",
+            "descripcion": "El modo de acceso y la asignación de usuarios siguen siendo solo del administrador (con código por correo).",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Ver el módulo de sucursales",
+                    "tipo": "navegacion"
+                },
+                "editar": {
+                    "etiqueta": "Crear y modificar sucursales y almacenes",
+                    "sensible": true,
+                    "descripcion": "Incluye convertir una sucursal en almacén y activarla o desactivarla."
+                },
+                "ver_todas": {
+                    "etiqueta": "Ver todas las sucursales (consolidado) y supervisar cajas",
+                    "sensible": true,
+                    "descripcion": "Solo lectura: puede consultar los datos de cualquier sucursal, pero opera únicamente en las suyas."
+                },
+                "ver_disponibilidad": {
+                    "etiqueta": "Ver stock y precio de otras sucursales en Facturación",
+                    "descripcion": "Opción \"Ver disponibilidad en sucursales\" del clic derecho del catálogo."
+                }
+            }
+        },
+        "ventas_cajayarqueo": {
+            "nombre": "Caja y arqueo",
+            "descripcion": "Apertura y cierre de caja.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar cajas y arqueos",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Abrir caja"
+                },
+                "editar": {
+                    "etiqueta": "Cerrar caja"
+                }
+            }
+        },
+        "finanzas": {
+            "nombre": "Finanzas",
+            "descripcion": "Cobros, pagos, flujo de caja y caja chica.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar finanzas",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Registrar cobros, pagos y movimientos manuales de caja",
+                    "sensible": true
+                },
+                "editar": {
+                    "etiqueta": "Registrar pagos de cuentas y gestionar caja chica",
+                    "sensible": true,
+                    "descripcion": "Hasta que se active \"Aprobar caja chica\", este permiso también aprueba y rechaza."
+                },
+                "aprobar": {
+                    "etiqueta": "Aprobar o rechazar caja chica",
+                    "sensible": true,
+                    "funcional": true,
+                    "respaldo": "editar"
+                }
+            }
+        },
+        "finanzas_conciliacion_bancaria": {
+            "nombre": "Conciliación bancaria",
+            "descripcion": "Extractos y conciliación.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar conciliaciones",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Importar extractos bancarios"
+                },
+                "editar": {
+                    "etiqueta": "Conciliar movimientos",
+                    "sensible": true
+                },
+                "descargar": {
+                    "etiqueta": "Exportar conciliaciones"
+                }
+            }
+        },
+        "reportes_cuentasporcobrar": {
+            "nombre": "Cuentas por cobrar",
+            "descripcion": "Acceso desde el menú de análisis.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Ver cuentas por cobrar (menú)",
+                    "tipo": "navegacion"
+                }
+            }
+        },
+        "contabilidad_plancuentas": {
+            "nombre": "Plan de cuentas",
+            "descripcion": "Catálogo contable.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar el plan de cuentas",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Registrar cuentas"
+                },
+                "editar": {
+                    "etiqueta": "Modificar cuentas"
+                },
+                "estado": {
+                    "etiqueta": "Eliminar cuentas",
+                    "sensible": true
+                }
+            }
+        },
+        "contabilidad_librodiario": {
+            "nombre": "Libro diario",
+            "descripcion": "Asientos contables.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar el libro diario",
+                    "tipo": "navegacion"
+                },
+                "crear": {
+                    "etiqueta": "Registrar asientos"
+                },
+                "editar": {
+                    "etiqueta": "Modificar asientos",
+                    "descripcion": "Hasta que se activen \"Aprobar\" y \"Anular asientos\", este permiso también aprueba y anula."
+                },
+                "aprobar": {
+                    "etiqueta": "Aprobar asientos",
+                    "sensible": true,
+                    "funcional": true,
+                    "respaldo": "editar"
+                },
+                "anular": {
+                    "etiqueta": "Anular asientos",
+                    "sensible": true,
+                    "funcional": true,
+                    "respaldo": "editar"
+                }
+            }
+        },
+        "contabilidad_libromayor": {
+            "nombre": "Libro mayor y balances",
+            "descripcion": "Mayor y balance de sumas y saldos.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar libro mayor y balances",
+                    "tipo": "navegacion"
+                }
+            }
+        },
+        "reportes_ventas": {
+            "nombre": "Reportes de ventas",
+            "descripcion": "Informes de ventas.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar reportes de ventas",
+                    "tipo": "navegacion"
+                }
+            }
+        },
+        "reportes_inventario": {
+            "nombre": "Reportes de inventario",
+            "descripcion": "Informes de inventario, kardex, ABC y reorden.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar y exportar reportes de inventario",
+                    "tipo": "navegacion",
+                    "descripcion": "Incluye la clasificación ABC y su exportación."
+                }
+            }
+        },
+        "reportes_avanzados": {
+            "nombre": "Reportes avanzados",
+            "descripcion": "Informes financieros y de rentabilidad.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar reportes avanzados",
+                    "tipo": "navegacion"
+                },
+                "descargar": {
+                    "etiqueta": "Exportar reportes avanzados"
+                }
+            }
+        },
+        "configuraciones": {
+            "nombre": "Configuraciones",
+            "descripcion": "Parámetros del sistema.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar la configuración",
+                    "tipo": "navegacion"
+                },
+                "editar": {
+                    "etiqueta": "Modificar la configuración del sistema",
+                    "sensible": true,
+                    "descripcion": "Datos de la empresa, correo, impresoras, punto de venta y servicios SIAT."
+                },
+                "estado": {
+                    "etiqueta": "Eliminar parámetros de configuración",
+                    "sensible": true
+                }
+            }
+        },
+        "impuestos": {
+            "nombre": "Impuestos \/ SIAT",
+            "descripcion": "Panel, contingencias, emisión masiva y homologación.",
+            "acciones": {
+                "ver": {
+                    "etiqueta": "Consultar el panel SIAT",
+                    "tipo": "navegacion",
+                    "descripcion": "Monitor de envíos, paquetes, emisión masiva y catálogos (solo lectura)."
+                },
+                "editar": {
+                    "etiqueta": "Administrar operaciones SIAT",
+                    "sensible": true,
+                    "descripcion": "Sincronizar, armar y enviar paquetes, emisión masiva, renovar credenciales y homologar productos."
+                },
+                "estado": {
+                    "etiqueta": "Acciones SIAT irreversibles",
+                    "sensible": true,
+                    "descripcion": "Eliminar paquetes y forzar la sincronización de credenciales."
+                }
+            }
+        }
+    },
+    "genericas": {
+        "ver": {
+            "etiqueta": "Consultar",
+            "tipo": "navegacion"
+        },
+        "crear": {
+            "etiqueta": "Registrar"
+        },
+        "editar": {
+            "etiqueta": "Modificar"
+        },
+        "estado": {
+            "etiqueta": "Activar o inactivar"
+        },
+        "eliminar": {
+            "etiqueta": "Eliminar"
+        },
+        "descargar": {
+            "etiqueta": "Exportar"
+        }
+    }
+}

@@ -1,0 +1,176 @@
+import { and, eq, sql, inArray } from "drizzle-orm";
+import { compras, detalleCompras, proveedores } from "@/db/schema";
+import { enTransaccion } from "@/lib/inventario/stock";
+import { ingresoTx, revertirIngresoCompraTx, StockException } from "@/lib/inventario/stock";
+import type { Tx } from "@/db/tx";
+
+export class CompraError extends Error { constructor(m: string, public status = 422, public contexto?: object) { super(m); } }
+
+export type Articulo = { id: number; cantidad: number; precioUnit: number; precioVenta?: number; numero_lote: string; vencimiento: string };
+export type DatosCompra = {
+  id_proveedor?: number | null; nit_proveedor?: string; razon_social?: string; nro_factura?: string | null; fecha_factura?: string | null;
+  codigo_autorizacion?: string | null; nro_dui_dim?: string; nro_doc_proveedor?: string | null; glosa?: string | null; codigo_control?: string;
+  descuento?: number; gift_card?: number; total: number; articulos: Articulo[];
+};
+
+export function validar(d: DatosCompra): string | null {
+  if (!Array.isArray(d.articulos) || !d.articulos.length) return "Agrega al menos un artículo.";
+  for (const [i, a] of d.articulos.entries()) {
+    const n = `Línea ${i + 1}: `;
+    if (!Number.isInteger(Number(a.id)) || !a.id) return n + "el producto es obligatorio.";
+    if (!Number.isInteger(Number(a.cantidad)) || Number(a.cantidad) < 1) return n + "la cantidad debe ser un número entero mayor que 0.";
+    if (isNaN(Number(a.precioUnit)) || Number(a.precioUnit) < 0) return n + "el precio unitario no puede ser negativo.";
+    if (!String(a.numero_lote ?? "").trim()) return n + "falta el número de lote.";
+    if (!a.vencimiento || isNaN(Date.parse(a.vencimiento))) return n + "falta la fecha de vencimiento del lote.";
+  }
+  return null;
+}
+
+const claveLote = (id: number, lote: string | null, venc: string | null) =>
+  !lote?.trim() || !venc ? `${id}|SIN_LOTE` : `${id}|LOTE|${lote.trim()}|${String(venc).slice(0, 10)}`;
+const f2 = (n: number) => n.toFixed(2);
+
+async function resolverProveedor(tx: Tx, d: DatosCompra, crear: boolean) {
+  let nit = d.nit_proveedor ?? ""; let razon = d.razon_social ?? ""; let id: number | null = d.id_proveedor ?? null; let creado = false;
+  if (id) {
+    const [p] = await tx.select().from(proveedores).where(eq(proveedores.id, id));
+    if (p) { nit = nit || p.numeroDocumento; razon = razon || p.nombreFiscal; }
+  } else if (razon || nit) {
+    if (crear) await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('candado_alta_proveedor'))`);
+    let [p] = razon ? await tx.select().from(proveedores).where(eq(proveedores.nombreFiscal, razon)).limit(1) : [];
+    if (!p && nit) [p] = await tx.select().from(proveedores).where(eq(proveedores.numeroDocumento, nit)).limit(1);
+    if (p) { id = p.id; nit = nit || p.numeroDocumento; razon = razon || p.nombreFiscal; }
+    else if (razon) {
+      const [n] = await tx.insert(proveedores).values({ tipoDocumento: "NIT", numeroDocumento: nit || "0", nombreFiscal: razon, estado: "ACTIVO" }).returning({ id: proveedores.id });
+      id = n.id; creado = true;
+    }
+  }
+  return { id, nit, razon, creado };
+}
+
+function cabecera(d: DatosCompra, prov: { id: number | null; nit: string; razon: string }) {
+  const importe = d.articulos.reduce((s, a) => s + Number(a.cantidad) * Number(a.precioUnit), 0);
+  const desc = Number(d.descuento ?? 0), gift = Number(d.gift_card ?? 0);
+  const pagar = Math.max(0, importe - desc - gift);
+  return {
+    idProveedor: prov.id, nitProveedor: prov.nit, razonSocial: prov.razon, nroFactura: d.nro_factura ?? null, fechaFactura: d.fecha_factura || null,
+    codigoAutorizacion: d.codigo_autorizacion ?? null, nroDuiDim: d.nro_dui_dim ?? "0", nroDocProveedor: d.nro_doc_proveedor ?? null, glosa: d.glosa ?? null,
+    codigoControl: d.codigo_control ?? "0", importeTotal: f2(importe), descuento: f2(desc), giftCard: f2(gift), totalPagar: f2(pagar), totalPagado: f2(pagar),
+    totalSaldo: "0", subTotal: f2(importe), updatedAt: new Date(),
+  };
+}
+
+export async function crearCompra(d: DatosCompra, u: { id: number; nombre: string }, sucursalId = 1) {
+  const err = validar(d); if (err) throw new CompraError(err);
+  return enTransaccion(async (tx) => {
+    const prov = await resolverProveedor(tx, d, true);
+    const cab = cabecera(d, prov);
+    const [c] = await tx.insert(compras).values({ ...cab, estado: "ACTIVO", estadoEnvio: "Pendiente", idUsuario: u.id, sucursalId, responsableCompra: u.nombre }).returning();
+    const det: { id: number }[] = [];
+    for (const a of d.articulos) {
+      const [r] = await tx.insert(detalleCompras).values({
+        idCompra: c.id, idProducto: a.id, cantidad: a.cantidad, precioUnitario: f2(a.precioUnit), precioTotal: f2(a.cantidad * a.precioUnit),
+        precioVenta: f2(a.precioVenta ?? 0), numeroLote: a.numero_lote.trim(), fechaVencimiento: a.vencimiento.slice(0, 10),
+      }).returning({ id: detalleCompras.id });
+      det.push(r);
+    }
+    const orden = d.articulos.map((_, i) => i).sort((x, y) => d.articulos[x].id - d.articulos[y].id || x - y);
+    const movimientos: Record<number, number> = {};
+    for (const i of orden) {
+      const a = d.articulos[i];
+      try {
+        const res = await ingresoTx(tx, a.id, a.cantidad, {
+          idUsuario: u.id, sucursalId, motivo: "Compra a proveedor", subtipo: "COMPRA", idCompra: c.id,
+          documentoReferencia: `COMPRA#${c.id}-FACT#${d.nro_factura ?? ""}`, observacion: `Compra registrada por ${u.nombre} - Proveedor: ${prov.razon}`,
+          costoUnitario: a.precioUnit, lote: { numero_lote: a.numero_lote.trim(), fecha_vencimiento: a.vencimiento.slice(0, 10), costo_unitario: a.precioUnit },
+        });
+        await tx.update(detalleCompras).set({ idLote: res.porciones[0]?.id_lote ?? null }).where(eq(detalleCompras.id, det[i].id));
+        movimientos[i] = res.id_movimiento;
+      } catch (e) { if (e instanceof StockException) throw new StockException(`Línea ${i + 1}: ${e.message}`, e.status, e.contexto); throw e; }
+    }
+    return { compra: c, proveedorId: prov.id, proveedorCreado: prov.creado, movimientos: Object.keys(movimientos).map(Number).sort((a, b) => a - b).map((k) => movimientos[k]) };
+  });
+}
+
+function reglasEdicion(c: { estado: string; estadoEnvio: string; createdAt: Date | null }, verbo: string) {
+  if (c.estado !== "ACTIVO") throw new CompraError(verbo === "editar" ? "No se puede editar una compra anulada." : "La compra ya está anulada.");
+  if (c.estadoEnvio.trim().toLowerCase() !== "pendiente") throw new CompraError(`No se puede ${verbo === "editar" ? "editar" : "anular localmente"} una compra cuyo estado de envío al SIAT ya cambió.`);
+  if (c.createdAt && Date.now() - c.createdAt.getTime() > 24 * 3600 * 1000)
+    throw new CompraError(verbo === "editar" ? "No se puede editar: han pasado más de 24 horas desde que se creó la compra." : "Solo se pueden anular compras dentro de las primeras 24 horas.", 403);
+}
+
+function errorStock(e: StockException, nombre: string, lote: string, requerida: number, accion: string) {
+  const disp = e.contexto.disponible ?? e.contexto.stock_total;
+  const msg = disp !== undefined
+    ? `No se puede ${accion} la compra: el producto «${nombre}» (lote ${lote}) tiene ${disp} unidades disponibles, pero se deben revertir ${requerida}. Faltan ${Math.max(0, requerida - Number(disp))} unidades; pudieron venderse, consumirse o ajustarse. No se aplicó ningún cambio.`
+    : `No se puede ${accion} la compra porque falló la reversión del producto «${nombre}» (lote ${lote}): ${e.message} No se aplicó ningún cambio.`;
+  return new StockException(msg, e.status, { ...e.contexto, producto: nombre, lote, cantidad_compra: requerida });
+}
+
+export async function actualizarCompra(id: number, d: DatosCompra, u: { id: number; nombre: string }, sucursalId = 1) {
+  const err = validar(d); if (err) throw new CompraError(err);
+  return enTransaccion(async (tx) => {
+    const [c] = (await tx.execute(sql`SELECT id, estado, estado_envio AS "estadoEnvio", created_at AS "createdAt" FROM compras WHERE id = ${id} FOR UPDATE`)).rows as never[];
+    if (!c) throw new CompraError("Compra no encontrada.", 404);
+    const cc = c as { estado: string; estadoEnvio: string; createdAt: Date | string };
+    reglasEdicion({ ...cc, createdAt: cc.createdAt ? new Date(cc.createdAt) : null }, "editar");
+    const prov = await resolverProveedor(tx, d, true);
+    const antes = await tx.select({ d: detalleCompras, nombre: sql<string>`(SELECT COALESCE(p."Nombre_comercial", p."Nombre_generico") FROM productos p WHERE p.id = ${detalleCompras.idProducto})` })
+      .from(detalleCompras).where(eq(detalleCompras.idCompra, id));
+    const viejas = new Map<string, { cant: number; idProducto: number; idLote: number | null; nombre: string; lote: string }>();
+    for (const { d: x, nombre } of antes) {
+      const k = x.idLote ? claveLote(x.idProducto!, x.numeroLote, x.fechaVencimiento) : claveLote(x.idProducto!, null, null);
+      const v = viejas.get(k) ?? { cant: 0, idProducto: x.idProducto!, idLote: x.idLote, nombre: nombre ?? `Producto #${x.idProducto}`, lote: x.numeroLote ?? "SIN LOTE" };
+      v.cant += x.cantidad; viejas.set(k, v);
+    }
+    const nuevas = new Map<string, { cant: number; art: Articulo }>();
+    for (const a of d.articulos) { const k = claveLote(a.id, a.numero_lote, a.vencimiento); const v = nuevas.get(k) ?? { cant: 0, art: a }; v.cant += a.cantidad; nuevas.set(k, v); }
+    const lotes = new Map<string, number | null>();
+    const claves = [...new Set([...viejas.keys(), ...nuevas.keys()])].sort((a, b) => Number(a.split("|")[0]) - Number(b.split("|")[0]) || (a < b ? -1 : 1));
+    for (const k of claves) {
+      const v = viejas.get(k), n = nuevas.get(k);
+      if (v) lotes.set(k, v.idLote);
+      const delta = (n?.cant ?? 0) - (v?.cant ?? 0);
+      if (delta === 0) continue;
+      if (delta < 0) {
+        try { await revertirIngresoCompraTx(tx, v!.idProducto, -delta, v!.idLote, { idUsuario: u.id, sucursalId, motivo: "Reversión por edición de compra", subtipo: "EDICION_COMPRA", documentoReferencia: `COMPRA#${id}`, observacion: `Ajuste de existencias por edición de compra #${id}.` }); }
+        catch (e) { if (e instanceof StockException) throw errorStock(e, v!.nombre, v!.lote, -delta, "editar"); throw e; }
+      } else {
+        const a = n!.art;
+        try {
+          const r = await ingresoTx(tx, a.id, delta, { idUsuario: u.id, sucursalId, motivo: "Compra a proveedor (edición)", subtipo: "EDICION_COMPRA", idCompra: id, documentoReferencia: `COMPRA#${id}`,
+            observacion: `Compra editada por ${u.nombre} - Proveedor: ${prov.razon}`, costoUnitario: a.precioUnit, lote: { numero_lote: a.numero_lote.trim(), fecha_vencimiento: a.vencimiento.slice(0, 10), costo_unitario: a.precioUnit } });
+          lotes.set(k, r.porciones[0]?.id_lote ?? null);
+        } catch (e) { if (e instanceof StockException) throw errorStock(e, `Producto #${a.id}`, a.numero_lote, delta, "editar"); throw e; }
+      }
+    }
+    await tx.delete(detalleCompras).where(eq(detalleCompras.idCompra, id));
+    const [nueva] = await tx.update(compras).set(cabecera(d, prov)).where(eq(compras.id, id)).returning();
+    for (const a of d.articulos) {
+      await tx.insert(detalleCompras).values({ idCompra: id, idProducto: a.id, idLote: lotes.get(claveLote(a.id, a.numero_lote, a.vencimiento)) ?? null, numeroLote: a.numero_lote.trim(),
+        fechaVencimiento: a.vencimiento.slice(0, 10), cantidad: a.cantidad, precioUnitario: f2(a.precioUnit), precioTotal: f2(a.cantidad * a.precioUnit), precioVenta: f2(a.precioVenta ?? 0) });
+    }
+    await tx.execute(sql`UPDATE libro_diario SET estado = 'ANULADO', updated_at = now() WHERE documento_referencia = ${"COMP-" + id} AND estado <> 'ANULADO'`).catch(() => {});
+    return { antes: cc, despues: nueva };
+  });
+}
+
+export async function anularCompra(id: number, u: { id: number }, sucursalId = 1) {
+  return enTransaccion(async (tx) => {
+    const [c] = (await tx.execute(sql`SELECT id, estado, estado_envio AS "estadoEnvio", created_at AS "createdAt" FROM compras WHERE id = ${id} FOR UPDATE`)).rows as never[];
+    if (!c) throw new CompraError("Compra no encontrada.", 404);
+    const cc = c as { estado: string; estadoEnvio: string; createdAt: Date | string };
+    reglasEdicion({ ...cc, createdAt: cc.createdAt ? new Date(cc.createdAt) : null }, "anular");
+    const det = await tx.select({ d: detalleCompras, nombre: sql<string>`(SELECT COALESCE(p."Nombre_comercial", p."Nombre_generico") FROM productos p WHERE p.id = ${detalleCompras.idProducto})` })
+      .from(detalleCompras).where(eq(detalleCompras.idCompra, id));
+    det.sort((a, b) => (a.d.idProducto! - b.d.idProducto!) || ((a.d.idLote ?? 0) - (b.d.idLote ?? 0)) || a.d.id - b.d.id);
+    for (const { d, nombre } of det) {
+      try { await revertirIngresoCompraTx(tx, d.idProducto!, d.cantidad, d.idLote, { idUsuario: u.id, sucursalId, motivo: "Anulación de compra", subtipo: "ANULACION_COMPRA", documentoReferencia: `COMPRA#${id}`, observacion: `Anulación de compra #${id}, confirmada por código de correo.` }); }
+      catch (e) { if (e instanceof StockException) throw errorStock(e, nombre ?? `Producto #${d.idProducto}`, d.numeroLote ?? "SIN LOTE", d.cantidad, "anular"); throw e; }
+    }
+    await tx.update(compras).set({ estado: "ANULADO", updatedAt: new Date() }).where(eq(compras.id, id));
+    await tx.execute(sql`UPDATE libro_diario SET estado = 'ANULADO', updated_at = now() WHERE documento_referencia = ${"COMP-" + id} AND estado <> 'ANULADO'`).catch(() => {});
+    return cc;
+  });
+}
+void and; void inArray;

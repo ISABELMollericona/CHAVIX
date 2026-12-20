@@ -1,0 +1,159 @@
+acciones_terapeuticas: 0/0
+alertas_stock_bajo: 0/0
+auditoria_sistema: 50/50
+caja_chica: 1/1
+caja_sesiones: 11/11
+categoria: 22/22
+clasificacion_abc: 0/0
+clientes: 141/141
+cobros_ingresos: 0/0
+proveedores: 5/5
+compras: 9/9
+conceptos_pago: 0/0
+conciliacion_bancaria: 0/0
+configuraciones: 150/150
+cotizaciones: 10/10
+cuentas_por_cobrar: 0/0
+cuentas_por_pagar: 0/0
+cufd: 133931/133931
+cuis: 22/22
+detalle_compras: 17/17
+detalle_cotizaciones: 26/26
+detalle_factura: 164/164
+libro_diario: 1/1
+plan_cuentas: 2/2
+detalle_libro_diario: 2/2
+detalle_movimiento: 22/22
+detalle_notas_credito_debito: 0/0
+pedidos: 1/1
+detalle_pedidos: 1/1
+detalle_traspasos: 3/3
+devoluciones_ventas: 0/0
+dispositivos_moviles: 0/0
+facturas: 93/93
+flujo_caja: 0/0
+flujo_caja_movimientos: 1/1
+forma_farmaceutica: 22/22
+laboratorios: 32/32
+lotes_medicamentos: 8/8
+marca: 53/53
+modulos: 33/33
+movimientos_bancarios: 0/0
+movimientos_inventario: 397/397
+notas_credito_debito: 0/0
+pagos_cobros: 0/0
+pagos_compras: 1/1
+permisos: 140/140
+principios_activos: 0/0
+producto_accion_terapeutica: 0/0
+producto_precios_sucursal: 1/1
+producto_principio_activo: 0/0
+producto_proveedor: 0/0
+productos: 54/54
+roles: 7/7
+rol_permiso: 185/185
+siat_actividades: 2/2
+siat_anulaciones: 27/27
+siat_compras: 0/0
+siat_config: 2/2
+siat_configuracion_eventos: 10/10
+siat_cufd: 5/5
+siat_cufd_renovaciones: 661/661
+siat_cuis: 0/0
+siat_eventos: 4426/4426
+siat_facturas: 258/258
+siat_paquetes: 75/75
+siat_productos_servicios: 1409/1409
+siat_reversiones: 7/7
+sin_catalogos: 1091/1091
+stock: 53/53
+stock_lote: 1/1
+subcategoria: 26/26
+usuarios: 17/17
+sucursales: 3/3
+sucursal_usuario: 10/10
+sugerencias_reorden: 0/0
+traspasos: 3/3
+unidad_medida: 35/35
+┌─────────┬────────────────────────────────┬────────┬──────────┐
+│ (index) │ tabla                          │ filas  │ copiadas │
+├─────────┼────────────────────────────────┼────────┼──────────┤
+│ 0       │ 'acciones_terapeuticas'        │ 0      │ 0        │
+│ 1       │ 'alertas_stock_bajo'           │ 0      │ 0        │
+│ 2       │ 'auditoria_sistema'            │ 50     │ 50       │
+│ 3       │ 'caja_chica'                   │ 1      │ 1        │
+│ 4       │ 'caja_sesiones'                │ 11     │ 11       │
+│ 5       │ 'categoria'                    │ 22     │ 22       │
+│ 6       │ 'clasificacion_abc'            │ 0      │ 0        │
+│ 7       │ 'clientes'                     │ 141    │ 141      │
+│ 8       │ 'cobros_ingresos'              │ 0      │ 0        │
+│ 9       │ 'proveedores'                  │ 5      │ 5        │
+│ 10      │ 'compras'                      │ 9      │ 9        │
+│ 11      │ 'conceptos_pago'               │ 0      │ 0        │
+│ 12      │ 'conciliacion_bancaria'        │ 0      │ 0        │
+│ 13      │ 'configuraciones'              │ 150    │ 150      │
+│ 14      │ 'cotizaciones'                 │ 10     │ 10       │
+│ 15      │ 'cuentas_por_cobrar'           │ 0      │ 0        │
+│ 16      │ 'cuentas_por_pagar'            │ 0      │ 0        │
+│ 17      │ 'cufd'                         │ 133931 │ 133931   │
+│ 18      │ 'cuis'                         │ 22     │ 22       │
+│ 19      │ 'detalle_compras'              │ 17     │ 17       │
+│ 20      │ 'detalle_cotizaciones'         │ 26     │ 26       │
+│ 21      │ 'detalle_factura'              │ 164    │ 164      │
+│ 22      │ 'libro_diario'                 │ 1      │ 1        │
+│ 23      │ 'plan_cuentas'                 │ 2      │ 2        │
+│ 24      │ 'detalle_libro_diario'         │ 2      │ 2        │
+│ 25      │ 'detalle_movimiento'           │ 22     │ 22       │
+│ 26      │ 'detalle_notas_credito_debito' │ 0      │ 0        │
+│ 27      │ 'pedidos'                      │ 1      │ 1        │
+│ 28      │ 'detalle_pedidos'              │ 1      │ 1        │
+│ 29      │ 'detalle_traspasos'            │ 3      │ 3        │
+│ 30      │ 'devoluciones_ventas'          │ 0      │ 0        │
+│ 31      │ 'dispositivos_moviles'         │ 0      │ 0        │
+│ 32      │ 'facturas'                     │ 93     │ 93       │
+│ 33      │ 'flujo_caja'                   │ 0      │ 0        │
+│ 34      │ 'flujo_caja_movimientos'       │ 1      │ 1        │
+│ 35      │ 'forma_farmaceutica'           │ 22     │ 22       │
+│ 36      │ 'laboratorios'                 │ 32     │ 32       │
+│ 37      │ 'lotes_medicamentos'           │ 8      │ 8        │
+│ 38      │ 'marca'                        │ 53     │ 53       │
+│ 39      │ 'modulos'                      │ 33     │ 33       │
+│ 40      │ 'movimientos_bancarios'        │ 0      │ 0        │
+│ 41      │ 'movimientos_inventario'       │ 397    │ 397      │
+│ 42      │ 'notas_credito_debito'         │ 0      │ 0        │
+│ 43      │ 'pagos_cobros'                 │ 0      │ 0        │
+│ 44      │ 'pagos_compras'                │ 1      │ 1        │
+│ 45      │ 'permisos'                     │ 140    │ 140      │
+│ 46      │ 'principios_activos'           │ 0      │ 0        │
+│ 47      │ 'producto_accion_terapeutica'  │ 0      │ 0        │
+│ 48      │ 'producto_precios_sucursal'    │ 1      │ 1        │
+│ 49      │ 'producto_principio_activo'    │ 0      │ 0        │
+│ 50      │ 'producto_proveedor'           │ 0      │ 0        │
+│ 51      │ 'productos'                    │ 54     │ 54       │
+│ 52      │ 'roles'                        │ 7      │ 7        │
+│ 53      │ 'rol_permiso'                  │ 185    │ 185      │
+│ 54      │ 'siat_actividades'             │ 2      │ 2        │
+│ 55      │ 'siat_anulaciones'             │ 27     │ 27       │
+│ 56      │ 'siat_compras'                 │ 0      │ 0        │
+│ 57      │ 'siat_config'                  │ 2      │ 2        │
+│ 58      │ 'siat_configuracion_eventos'   │ 10     │ 10       │
+│ 59      │ 'siat_cufd'                    │ 5      │ 5        │
+│ 60      │ 'siat_cufd_renovaciones'       │ 661    │ 661      │
+│ 61      │ 'siat_cuis'                    │ 0      │ 0        │
+│ 62      │ 'siat_eventos'                 │ 4426   │ 4426     │
+│ 63      │ 'siat_facturas'                │ 258    │ 258      │
+│ 64      │ 'siat_paquetes'                │ 75     │ 75       │
+│ 65      │ 'siat_productos_servicios'     │ 1409   │ 1409     │
+│ 66      │ 'siat_reversiones'             │ 7      │ 7        │
+│ 67      │ 'sin_catalogos'                │ 1091   │ 1091     │
+│ 68      │ 'stock'                        │ 53     │ 53       │
+│ 69      │ 'stock_lote'                   │ 1      │ 1        │
+│ 70      │ 'subcategoria'                 │ 26     │ 26       │
+│ 71      │ 'usuarios'                     │ 17     │ 17       │
+│ 72      │ 'sucursales'                   │ 3      │ 3        │
+│ 73      │ 'sucursal_usuario'             │ 10     │ 10       │
+│ 74      │ 'sugerencias_reorden'          │ 0      │ 0        │
+│ 75      │ 'traspasos'                    │ 3      │ 3        │
+│ 76      │ 'unidad_medida'                │ 35     │ 35       │
+└─────────┴────────────────────────────────┴────────┴──────────┘
+Tablas de MySQL sin equivalente en Neon: actividades, auditoria_cuis, cache, cache_locks, failed_jobs, homologacion_productos, job_batches, jobs, migrations, password_reset_tokens, puntos_venta, sessions, siat_logs, users

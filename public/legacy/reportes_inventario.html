@@ -1,0 +1,63 @@
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+    .ri-card{background:#fff;border-radius:10px;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,.06);text-align:center}
+    .ri-card h3{font-size:22px;font-weight:700;margin:4px 0;color:#1a2836}
+    .ri-card small{color:#6c757d;font-size:12px}
+    .ri-danger h3{color:#dc3545}
+    .ri-warning h3{color:#f0ad4e}
+</style>
+<style>
+@media screen and (max-width: 1023.98px) {
+    .ri-page { height: auto !important; min-height: 100%; overflow: visible !important; }
+    .ri-kpis > [class*="col-md-"] { flex: 0 0 auto; width: 33.3333%; }
+    .ri-tabla { flex: none !important; height: 480px; overflow: auto !important; }
+    .ri-page .form-select, .ri-page .form-control { min-height: 40px; }
+}
+@media screen and (max-width: 767.98px) {
+    .ri-kpis > [class*="col-md-"] { width: 50%; }
+    .ri-card h3 { font-size: 18px; word-break: break-word; }
+    .ri-page .form-select, .ri-page .form-control { font-size: 16px; max-width: 100% !important; flex: 1 1 100%; }
+}
+</style>
+
+<div class="w-100 p-3 ri-page" style="display:flex;flex-direction:column;height:100%;overflow:hidden">
+    <div class="d-flex gap-2 align-items-center flex-wrap mb-2" style="flex-shrink:0">
+        <input type="hidden" id="ri" value="">
+        <select id="riFiltro" class="form-select form-select-sm" style="max-width:180px" onchange="riCargar()">
+            <option value="todos">Todos</option><option value="sin_stock">Sin stock</option><option value="stock_bajo">Stock bajo (≤5)</option>
+        </select>
+        <input type="text" id="riBuscar" class="form-control form-control-sm" placeholder="Buscar producto..." style="max-width:220px" oninput="riCargar()">
+    </div>
+    <div class="row g-2 mb-2 ri-kpis">
+        <div class="col-md-2"><div class="ri-card"><small>Total Productos</small><h3 id="riTotalProd">0</h3></div></div>
+        <div class="col-md-2"><div class="ri-card"><small>Total Items</small><h3 id="riTotalItems">0</h3></div></div>
+        <div class="col-md-2"><div class="ri-card"><small>Valor Inventario</small><h3 id="riValorInv">Bs 0</h3></div></div>
+        <div class="col-md-2"><div class="ri-card"><small>Valor Venta</small><h3 id="riValorVenta">Bs 0</h3></div></div>
+        <div class="col-md-2"><div class="ri-card ri-danger"><small>Sin Stock</small><h3 id="riSinStock">0</h3></div></div>
+        <div class="col-md-2"><div class="ri-card ri-warning"><small>Stock Bajo</small><h3 id="riStockBajo">0</h3></div></div>
+    </div>
+    <div class="ri-tabla" style="flex:1;min-height:0;overflow:hidden;border:1px solid #dee2e6;border-radius:8px;background:#fff">
+        <div id="jspread-inventario"></div>
+    </div>
+</div>
+<script>
+const fmt=n=>'Bs '+Number(n||0).toLocaleString('es-BO',{minimumFractionDigits:2,maximumFractionDigits:2});
+function Q(s){return document.querySelector(s)}
+let riSheet=null;
+async function riCargar(){
+    const p=new URLSearchParams({:Q('#ri').value,filtro:Q('#riFiltro').value,buscar:Q('#riBuscar').value});
+    const[res,list]=await Promise.all([fetch('/api/reportes/inventario/resumen?'+p).then(r=>r.json()),fetch('/api/reportes/inventario/listado?'+p).then(r=>r.json())]);
+    Q('#riTotalProd').textContent=res.total_productos;Q('#riTotalItems').textContent=res.total_items;
+    Q('#riValorInv').textContent=fmt(res.valor_inventario);Q('#riValorVenta').textContent=fmt(res.valor_venta);
+    Q('#riSinStock').textContent=res.sin_stock;Q('#riStockBajo').textContent=res.stock_bajo;
+    CHAVIXTable.destroy('#jspread-inventario');
+    riSheet=CHAVIXTable.create('#jspread-inventario',{columns:[{title:'#',width:40,type:'text'},{title:'PRODUCTO',width:200,type:'text'},{title:'CÓDIGO',width:110,type:'text'},{title:'P.COMPRA',width:95,type:'text',align:'right'},{title:'P.VENTA',width:95,type:'text',align:'right'},{title:'STOCK',width:70,type:'text',align:'center'}],data:(list||[]).map((p,i)=>[i+1,p.nombre,p.codigo_barras||'-',fmt(p.precio_compra),fmt(p.precio_venta),p.stock]),editable:false,search:false,tableHeight:'100%'});
+}
+document.addEventListener('DOMContentLoaded',()=>{ riCargar(); });
+</script>
+<style>
+@media screen and (max-width: 1023.98px) {
+    .ri-tabla .jexcel_container, .ri-tabla .jexcel_content { max-width: 100% !important; }
+}
+</style>

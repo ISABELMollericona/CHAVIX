@@ -1,0 +1,23 @@
+import { sql } from "drizzle-orm";
+import { db } from "@/db";
+import { conAcceso, json, err, q, r2 } from "@/lib/finanzas/http";
+
+export const GET = (req: Request) => conAcceso("contabilidad_plancuentas|contabilidad_librodiario|contabilidad_libromayor", "ver", async () => {
+  const p = q(req); const idc = Number(p.get("id_cuenta"));
+  if (!idc) return err("id_cuenta requerido", 422);
+  const c = await db.execute(sql`SELECT * FROM plan_cuentas WHERE id = ${idc}`);
+  const cuenta = c.rows[0] as Record<string, unknown> | undefined;
+  if (!cuenta) return err("La cuenta no existe", 422);
+  const r = await db.execute(sql`SELECT d.id, to_char(a.fecha,'YYYY-MM-DD') AS fecha, a.numero_asiento, a.glosa, d.glosa_detalle, d.debe, d.haber, a.estado
+    FROM detalle_libro_diario d JOIN libro_diario a ON a.id = d.id_asiento
+    WHERE d.id_cuenta = ${idc} AND a.estado <> 'ANULADO'
+    ${p.get("fecha_desde") ? sql`AND a.fecha >= ${p.get("fecha_desde")}` : sql``} ${p.get("fecha_hasta") ? sql`AND a.fecha <= ${p.get("fecha_hasta")}` : sql``}
+    ORDER BY a.fecha, d.id`);
+  let saldo = 0, td = 0, th = 0;
+  const movimientos = (r.rows as Record<string, string>[]).map((m) => {
+    const d = Number(m.debe), h = Number(m.haber); td += d; th += h;
+    saldo += cuenta.naturaleza === "DEUDORA" ? d - h : h - d;
+    return { ...m, saldo: r2(saldo) };
+  });
+  return json({ success: true, cuenta, movimientos, total_debe: r2(td), total_haber: r2(th), saldo_final: r2(saldo) });
+});

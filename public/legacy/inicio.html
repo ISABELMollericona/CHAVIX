@@ -1,0 +1,881 @@
+
+<style>
+/* ===== INICIO - DASHBOARD Y SELECTOR DE TEMAS ===== */
+.inicio-container {
+    padding: 24px;
+    max-width: 1400px;
+    margin: 0 auto;
+    height: 100%;
+    overflow-y: auto;
+}
+
+/* --- Banner de bienvenida --- */
+.inicio-banner {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: #fff;
+    border-radius: var(--radius-lg);
+    padding: 32px 36px;
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    margin-bottom: 28px;
+    box-shadow: var(--shadow-md);
+    position: relative;
+    overflow: hidden;
+}
+.inicio-banner::after {
+    content: '';
+    position: absolute;
+    right: -40px;
+    top: -40px;
+    width: 200px;
+    height: 200px;
+    background: rgba(255,255,255,0.07);
+    border-radius: 50%;
+}
+.inicio-banner::before {
+    content: '';
+    position: absolute;
+    right: 60px;
+    bottom: -60px;
+    width: 150px;
+    height: 150px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 50%;
+}
+.inicio-banner-icon {
+    width: 72px;
+    height: 72px;
+    background: rgba(255,255,255,0.18);
+    border-radius: var(--radius-lg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    flex-shrink: 0;
+    backdrop-filter: blur(4px);
+}
+.inicio-banner-text h2 {
+    font-size: 22px;
+    font-weight: 700;
+    margin: 0 0 6px;
+}
+.inicio-banner-text p {
+    margin: 0;
+    opacity: 0.85;
+    font-size: 14px;
+}
+.inicio-banner-info {
+    margin-left: auto;
+    text-align: right;
+    font-size: 13px;
+    opacity: 0.8;
+    z-index: 1;
+}
+.inicio-banner-info .fecha {
+    font-size: 18px;
+    font-weight: 600;
+    opacity: 1;
+}
+
+/* --- Stats rápidos --- */
+.inicio-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+}
+.inicio-stat-card {
+    background: var(--bg-white);
+    border-radius: var(--radius-md);
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--border-color);
+    transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+.inicio-stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+}
+.inicio-stat-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+}
+.inicio-stat-icon.ventas { background: rgba(39,174,96,0.12); color: #27ae60; }
+.inicio-stat-icon.clientes { background: rgba(52,152,219,0.12); color: #3498db; }
+.inicio-stat-icon.productos { background: rgba(243,156,18,0.12); color: #f39c12; }
+.inicio-stat-icon.compras { background: rgba(155,89,182,0.12); color: #9b59b6; }
+.inicio-stat-info h4 {
+    font-size: 22px;
+    font-weight: 700;
+    margin: 0;
+    color: var(--text-primary);
+}
+.inicio-stat-info span {
+    font-size: 12px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* --- Sección de Temas --- */
+.inicio-section-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 16px;
+}
+.inicio-section-title i {
+    color: var(--primary);
+    font-size: 18px;
+}
+.inicio-section-title .badge-info {
+    font-size: 11px;
+    font-weight: 500;
+    background: var(--primary-light);
+    color: var(--primary-dark);
+    padding: 3px 10px;
+    border-radius: 20px;
+    margin-left: auto;
+}
+
+.theme-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+}
+
+.theme-card {
+    background: var(--bg-white);
+    border-radius: var(--radius-lg);
+    border: 2px solid var(--border-color);
+    overflow: hidden;
+    cursor: pointer;
+    transition: all var(--transition-normal);
+    position: relative;
+}
+.theme-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-md);
+}
+.theme-card.active {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-light), var(--shadow-md);
+}
+.theme-card.active .theme-check {
+    display: flex;
+}
+
+/* Preview de colores del tema */
+.theme-preview {
+    height: 80px;
+    display: flex;
+    overflow: hidden;
+    position: relative;
+}
+.theme-preview-sidebar {
+    width: 50px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 6px;
+    gap: 6px;
+}
+.theme-preview-sidebar .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    opacity: 0.4;
+    background: #fff;
+}
+.theme-preview-sidebar .dot.active {
+    opacity: 1;
+}
+.theme-preview-main {
+    flex: 1;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.theme-preview-header {
+    height: 10px;
+    border-radius: 3px;
+    opacity: 0.15;
+}
+.theme-preview-content {
+    flex: 1;
+    display: flex;
+    gap: 6px;
+}
+.theme-preview-content .block {
+    flex: 1;
+    border-radius: 4px;
+    border: 1px solid rgba(0,0,0,0.08);
+    background: #fff;
+}
+.theme-preview-content .block-colored {
+    width: 30%;
+    border-radius: 4px;
+    opacity: 0.2;
+}
+
+/* Info del tema */
+.theme-info {
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.theme-color-dot {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 3px solid rgba(255,255,255,0.5);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+}
+.theme-info-text h5 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+.theme-info-text span {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+.theme-check {
+    display: none;
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 26px;
+    height: 26px;
+    background: var(--primary);
+    color: #fff;
+    border-radius: 50%;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    z-index: 2;
+}
+
+/* --- Atajos rápidos --- */
+.inicio-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 28px;
+}
+.inicio-shortcut {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--bg-white);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    text-decoration: none;
+    color: var(--text-primary);
+}
+.inicio-shortcut:hover {
+    border-color: var(--primary);
+    background: var(--primary-ultra-light);
+    color: var(--primary-dark);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-sm);
+}
+.inicio-shortcut i {
+    font-size: 18px;
+    color: var(--primary);
+    width: 20px;
+    text-align: center;
+}
+.inicio-shortcut span {
+    font-size: 13px;
+    font-weight: 500;
+}
+
+/* --- Selector tamaño de fuente --- */
+.font-size-options {
+    display: flex;
+    gap: 14px;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+}
+.font-size-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg-white);
+    border: 2px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: 18px 28px;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    min-width: 100px;
+    position: relative;
+}
+.font-size-card:hover {
+    border-color: var(--primary);
+    background: var(--primary-ultra-light);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-sm);
+}
+.font-size-card.active {
+    border-color: var(--primary);
+    background: var(--primary-light);
+    box-shadow: 0 0 0 3px rgba(95,181,181,.15);
+}
+.font-size-card.active::after {
+    content: '\f00c';
+    font-family: 'Font Awesome 6 Free';
+    font-weight: 900;
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    font-size: 10px;
+    background: var(--primary);
+    color: #fff;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.font-size-preview {
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1;
+}
+.font-size-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+/* --- Footer info --- */
+.inicio-footer {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 12px;
+    padding: 16px 0;
+    border-top: 1px solid var(--border-color);
+}
+
+/* Responsivo */
+@media (max-width: 768px) {
+    .inicio-container { padding: 16px; }
+    .inicio-banner { flex-direction: column; text-align: center; padding: 24px 20px; }
+    .inicio-banner-info { margin-left: 0; text-align: center; }
+    .theme-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+    .inicio-shortcuts { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+}
+</style>
+<style>
+@media screen and (max-width: 1023.98px) {
+    .inicio-container { height: auto; max-width: 100%; }
+    .inicio-banner { flex-wrap: wrap; }
+}
+@media screen and (max-width: 767.98px) {
+    .inicio-container { padding: 12px; }
+    .inicio-banner { padding: 18px 16px; gap: 14px; }
+    .inicio-banner-text h2 { font-size: 18px; }
+    .inicio-stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .theme-grid { grid-template-columns: 1fr; }
+    .inicio-shortcuts { grid-template-columns: 1fr 1fr; }
+    .font-size-options { gap: 10px; }
+    .font-size-card { padding: 12px 16px; min-width: 80px; flex: 1 1 auto; }
+}
+</style>
+
+<div class="inicio-container">
+
+    <!-- Banner de Bienvenida -->
+    <div class="inicio-banner">
+        <div class="inicio-banner-icon">
+            <i class="fas fa-pills"></i>
+        </div>
+        <div class="inicio-banner-text">
+            <h2>Bienvenido, __NOMBRE__</h2>
+            <p>Sistema de Facturación CHAVIX — Panel de Control</p>
+        </div>
+        <div class="inicio-banner-info">
+            <div class="fecha" id="fechaActual"></div>
+            <div id="horaActual"></div>
+            <div style="margin-top:4px;">
+                <i class="fas fa-store" style="margin-right:4px;"></i>
+                Principal
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats rápidos -->
+    <div class="inicio-stats">
+        <div class="inicio-stat-card">
+            <div class="inicio-stat-icon ventas"><i class="fas fa-cash-register"></i></div>
+            <div class="inicio-stat-info">
+                <h4 id="statVentas">—</h4>
+                <span>Ventas hoy</span>
+            </div>
+        </div>
+        <div class="inicio-stat-card">
+            <div class="inicio-stat-icon clientes"><i class="fas fa-users"></i></div>
+            <div class="inicio-stat-info">
+                <h4 id="statClientes">—</h4>
+                <span>Clientes</span>
+            </div>
+        </div>
+        <div class="inicio-stat-card">
+            <div class="inicio-stat-icon productos"><i class="fas fa-boxes-stacked"></i></div>
+            <div class="inicio-stat-info">
+                <h4 id="statProductos">—</h4>
+                <span>Productos</span>
+            </div>
+        </div>
+        <div class="inicio-stat-card">
+            <div class="inicio-stat-icon compras"><i class="fas fa-truck"></i></div>
+            <div class="inicio-stat-info">
+                <h4 id="statCompras">—</h4>
+                <span>Compras mes</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Accesos rápidos -->
+    <div class="inicio-section-title">
+        <i class="fas fa-bolt"></i> Accesos Rápidos
+    </div>
+    <div class="inicio-shortcuts">
+        <a class="inicio-shortcut" href="/modulo/ventas_facturacion">
+            <i class="fas fa-file-invoice-dollar"></i>
+            <span>Nueva Venta</span>
+        </a>
+        <a class="inicio-shortcut" href="/modulo/ventas_clientes">
+            <i class="fas fa-user-plus"></i>
+            <span>Clientes</span>
+        </a>
+        <a class="inicio-shortcut" href="/modulo/ventas_informes">
+            <i class="fas fa-chart-bar"></i>
+            <span>Informes</span>
+        </a>
+        <a class="inicio-shortcut" href="/modulo/compras_registrodecompra">
+            <i class="fas fa-cart-plus"></i>
+            <span>Reg. Compra</span>
+        </a>
+        <a class="inicio-shortcut" href="/modulo/productos">
+            <i class="fas fa-capsules"></i>
+            <span>Productos</span>
+        </a>
+        <a class="inicio-shortcut" href="/modulo/reportes_ventas">
+            <i class="fas fa-chart-line"></i>
+            <span>Reportes</span>
+        </a>
+        <a class="inicio-shortcut" href="/modulo/inventario_ingresos">
+            <i class="fas fa-warehouse"></i>
+            <span>Inventario</span>
+        </a>
+    </div>
+
+    <!-- Selector de Temas -->
+    <div class="inicio-section-title">
+        <i class="fas fa-palette"></i> Personalización — Esquema de Colores
+        <span class="badge-info" id="temaActualBadge">Turquesa Farmacia</span>
+    </div>
+
+    <div class="theme-grid" id="themeGrid">
+        <!-- Los temas se generan dinámicamente por JS -->
+    </div>
+
+    <!-- Selector de Tamaño de Fuente -->
+    <div class="inicio-section-title" style="margin-top:12px;">
+        <i class="fas fa-text-height"></i> Tamaño de Fuente
+        <span class="badge-info" id="fontSizeActualBadge">Normal</span>
+    </div>
+    <div class="font-size-options" id="fontSizeOptions">
+        <div class="font-size-card" data-size="pequeno">
+            <span class="font-size-preview" style="font-size:11px;">Aa</span>
+            <span class="font-size-label">Pequeño</span>
+        </div>
+        <div class="font-size-card active" data-size="normal">
+            <span class="font-size-preview" style="font-size:14px;">Aa</span>
+            <span class="font-size-label">Normal</span>
+        </div>
+        <div class="font-size-card" data-size="grande">
+            <span class="font-size-preview" style="font-size:18px;">Aa</span>
+            <span class="font-size-label">Grande</span>
+        </div>
+        <div class="font-size-card" data-size="muy-grande">
+            <span class="font-size-preview" style="font-size:22px;">Aa</span>
+            <span class="font-size-label">Muy Grande</span>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="inicio-footer">
+        CHAVIX v1.0 — Sistema de Facturación Farmacéutica &nbsp;|&nbsp; <i class="far fa-copyright"></i> 2025
+    </div>
+</div>
+
+<!-- ===== Modal: Facturas pendientes de envío por paquete (SIAT) ===== -->
+<div id="paqueteInicioOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);align-items:center;justify-content:center;">
+  <div style="background:var(--card,#fff);color:var(--text,#1f2937);width:min(480px,92vw);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden;">
+    <div style="background:linear-gradient(135deg,#d97706,#b45309);color:#fff;padding:18px 22px;display:flex;align-items:center;gap:12px;">
+      <i class="fas fa-cloud-upload-alt" style="font-size:22px;"></i>
+      <div>
+        <div style="font-weight:700;font-size:16px;">Facturas pendientes de envío</div>
+        <div style="font-size:12px;opacity:.9;">Envío de paquete a Impuestos (SIAT)</div>
+      </div>
+    </div>
+    <div style="padding:22px;">
+      <p style="margin:0 0 14px;font-size:14px;">
+        Hay <b id="paqInicioCant">0</b> factura(s) generadas fuera de línea que deben enviarse al SIAT por paquete.
+      </p>
+      <div style="background:var(--bg-soft,#f8fafc);border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:14px;font-size:13px;line-height:1.7;">
+        <div><i class="far fa-calendar-alt" style="width:18px;color:#d97706;"></i> Se enviará con la fecha: <b id="paqInicioFechas">—</b></div>
+        <div style="word-break:break-all;"><i class="fas fa-key" style="width:18px;color:#d97706;"></i> CUFD de la fecha: <b id="paqInicioCufd">—</b></div>
+      </div>
+      <div id="paqInicioMsg" style="display:none;margin-top:14px;font-size:13px;padding:10px 12px;border-radius:8px;"></div>
+    </div>
+    <div style="padding:16px 22px;display:flex;justify-content:flex-end;gap:10px;border-top:1px solid var(--border,#e5e7eb);">
+      <button id="paqInicioCerrar" type="button" style="padding:9px 16px;border:1px solid var(--border,#d1d5db);background:transparent;color:var(--text,#374151);border-radius:8px;cursor:pointer;font-weight:600;">Más tarde</button>
+      <button id="paqInicioAceptar" type="button" style="padding:9px 18px;border:none;background:#059669;color:#fff;border-radius:8px;cursor:pointer;font-weight:700;">Aceptar y enviar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+$(function(){
+
+    // ===== FECHA Y HORA EN VIVO =====
+    function actualizarReloj(){
+        var now = new Date();
+        var dias = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+        var meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+        $('#fechaActual').text(dias[now.getDay()] + ', ' + now.getDate() + ' de ' + meses[now.getMonth()]);
+        var h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
+        var ampm = h >= 12 ? 'PM' : 'AM';
+        h = h % 12 || 12;
+        $('#horaActual').text(
+            String(h).padStart(2,'0') + ':' +
+            String(m).padStart(2,'0') + ':' +
+            String(s).padStart(2,'0') + ' ' + ampm
+        );
+    }
+    actualizarReloj();
+    setInterval(actualizarReloj, 1000);
+
+    // ===== DEFINICIÓN DE TEMAS =====
+    var temas = [
+        {
+            id: 'default',
+            nombre: 'Turquesa Farmacia',
+            desc: 'Clásico farmacéutico',
+            color: '#5fb5b5',
+            sidebar: '#1a2836',
+            icon: 'fa-prescription-bottle-medical'
+        },
+        {
+            id: 'verde-salud',
+            nombre: 'Verde Salud',
+            desc: 'Natural y saludable',
+            color: '#22c55e',
+            sidebar: '#14352a',
+            icon: 'fa-leaf'
+        },
+        {
+            id: 'azul-corporativo',
+            nombre: 'Azul Corporativo',
+            desc: 'Profesional y confiable',
+            color: '#3b82f6',
+            sidebar: '#1a2744',
+            icon: 'fa-building'
+        },
+        {
+            id: 'morado-premium',
+            nombre: 'Morado Premium',
+            desc: 'Elegante y exclusivo',
+            color: '#8b5cf6',
+            sidebar: '#2a1a44',
+            icon: 'fa-gem'
+        },
+        {
+            id: 'naranja-energia',
+            nombre: 'Naranja Energía',
+            desc: 'Dinámico y cálido',
+            color: '#f97316',
+            sidebar: '#3d2512',
+            icon: 'fa-bolt'
+        },
+        {
+            id: 'rojo-farmacia',
+            nombre: 'Rojo Farmacia',
+            desc: 'Cruz roja farmacéutica',
+            color: '#ef4444',
+            sidebar: '#3b1515',
+            icon: 'fa-plus-circle'
+        },
+        {
+            id: 'indigo-profesional',
+            nombre: 'Índigo Profesional',
+            desc: 'Moderno y sofisticado',
+            color: '#6366f1',
+            sidebar: '#1e1b4b',
+            icon: 'fa-briefcase'
+        },
+        {
+            id: 'slate-elegante',
+            nombre: 'Slate Elegante',
+            desc: 'Minimalista y neutro',
+            color: '#64748b',
+            sidebar: '#0f172a',
+            icon: 'fa-circle-half-stroke'
+        },
+        {
+            id: 'rosa-moderno',
+            nombre: 'Rosa Moderno',
+            desc: 'Fresco y contemporáneo',
+            color: '#ec4899',
+            sidebar: '#3b1232',
+            icon: 'fa-heart'
+        },
+        {
+            id: 'cyan-medico',
+            nombre: 'Cyan Médico',
+            desc: 'Clínico y profesional',
+            color: '#06b6d4',
+            sidebar: '#0e2a30',
+            icon: 'fa-stethoscope'
+        }
+    ];
+
+    // ===== GENERAR CARDS DE TEMAS =====
+    var temaActual = window.getCurrentTheme();
+    var $grid = $('#themeGrid');
+
+    temas.forEach(function(tema){
+        var isActive = tema.id === temaActual;
+
+        var html = '<div class="theme-card' + (isActive ? ' active' : '') + '" data-theme-id="' + tema.id + '">' +
+            '<div class="theme-check"><i class="fas fa-check"></i></div>' +
+            '<div class="theme-preview">' +
+                '<div class="theme-preview-sidebar" style="background:' + tema.sidebar + ';">' +
+                    '<div class="dot active" style="background:' + tema.color + ';"></div>' +
+                    '<div class="dot"></div>' +
+                    '<div class="dot"></div>' +
+                    '<div class="dot"></div>' +
+                '</div>' +
+                '<div class="theme-preview-main" style="background:#f2f5f8;">' +
+                    '<div class="theme-preview-header" style="background:' + tema.color + ';"></div>' +
+                    '<div class="theme-preview-content">' +
+                        '<div class="block"></div>' +
+                        '<div class="block"></div>' +
+                        '<div class="block-colored" style="background:' + tema.color + ';"></div>' +
+                    '</div>' +
+                '</div>' +
+            '</div>' +
+            '<div class="theme-info">' +
+                '<div class="theme-color-dot" style="background:' + tema.color + ';"></div>' +
+                '<div class="theme-info-text">' +
+                    '<h5><i class="fas ' + tema.icon + '" style="margin-right:6px;color:' + tema.color + ';"></i>' + tema.nombre + '</h5>' +
+                    '<span>' + tema.desc + '</span>' +
+                '</div>' +
+            '</div>' +
+        '</div>';
+
+        $grid.append(html);
+    });
+
+    // Actualizar badge del tema actual
+    function updateBadge(){
+        var curr = window.getCurrentTheme();
+        var tema = temas.find(function(t){ return t.id === curr; });
+        if(tema) $('#temaActualBadge').text(tema.nombre);
+    }
+    updateBadge();
+
+    // ===== CLICK EN TEMA =====
+    $grid.on('click', '.theme-card', function(){
+        var $card = $(this);
+        var themeId = $card.data('theme-id');
+
+        // Aplicar tema globalmente
+        window.applyTheme(themeId === 'default' ? null : themeId);
+
+        // Actualizar UI
+        $grid.find('.theme-card').removeClass('active');
+        $card.addClass('active');
+        updateBadge();
+
+        // Pequeña animación de confirmación
+        $card.css('transform', 'scale(0.96)');
+        setTimeout(function(){ $card.css('transform', ''); }, 150);
+    });
+
+    // ===== SELECTOR DE TAMAÑO DE FUENTE =====
+    var fontSizeLabels = { 'pequeno': 'Pequeño', 'normal': 'Normal', 'grande': 'Grande', 'muy-grande': 'Muy Grande' };
+    var currentFs = window.getCurrentFontSize();
+    $('#fontSizeOptions .font-size-card').removeClass('active');
+    $('#fontSizeOptions .font-size-card[data-size="' + currentFs + '"]').addClass('active');
+    $('#fontSizeActualBadge').text(fontSizeLabels[currentFs] || 'Normal');
+
+    $('#fontSizeOptions').on('click', '.font-size-card', function(){
+        var $card = $(this);
+        var size = $card.data('size');
+        window.applyFontSize(size === 'normal' ? null : size);
+        $('#fontSizeOptions .font-size-card').removeClass('active');
+        $card.addClass('active');
+        $('#fontSizeActualBadge').text(fontSizeLabels[size] || 'Normal');
+        $card.css('transform', 'scale(0.95)');
+        setTimeout(function(){ $card.css('transform', ''); }, 150);
+    });
+
+    // ===== CARGAR STATS =====
+    $.ajax({
+        url: '/api/dashboard-stats',
+        method: 'GET',
+        success: function(data){
+            if(data.ventas !== undefined) $('#statVentas').text(data.ventas);
+            if(data.clientes !== undefined) $('#statClientes').text(data.clientes);
+            if(data.productos !== undefined) $('#statProductos').text(data.productos);
+            if(data.compras !== undefined) $('#statCompras').text(data.compras);
+        },
+        error: function(){
+            $('#statVentas').text('0');
+            $('#statClientes').text('0');
+            $('#statProductos').text('0');
+            $('#statCompras').text('0');
+        }
+    });
+
+    // ===== SIAT: aviso de facturas pendientes de envío por paquete =====
+    (function(){
+        var overlay = document.getElementById('paqueteInicioOverlay');
+        if(!overlay) return;
+        var btnAceptar = document.getElementById('paqInicioAceptar');
+        var btnCerrar  = document.getElementById('paqInicioCerrar');
+        var msg        = document.getElementById('paqInicioMsg');
+
+        function showMsg(text, tipo){
+            msg.style.display = 'block';
+            msg.textContent = text;
+            if(tipo === 'ok'){ msg.style.background = '#d1fae5'; msg.style.color = '#065f46'; }
+            else if(tipo === 'err'){ msg.style.background = '#fee2e2'; msg.style.color = '#991b1b'; }
+            else { msg.style.background = '#fef3c7'; msg.style.color = '#92400e'; }
+        }
+
+        function cerrar(){ overlay.style.display = 'none'; }
+        btnCerrar.addEventListener('click', cerrar);
+
+        // Consultar pendientes al cargar el inicio
+        fetch('/api/siat/contingencias/pendientes-inicio', { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function(r){ return r.json(); })
+            .then(function(d){
+                if(!d || !d.success || !d.hay_pendientes) return;
+                document.getElementById('paqInicioCant').textContent = d.cantidad;
+                var rango = d.fecha_desde
+                    ? (d.fecha_desde === d.fecha_hasta ? d.fecha_desde : d.fecha_desde + ' a ' + d.fecha_hasta)
+                    : '—';
+                document.getElementById('paqInicioFechas').textContent = rango;
+                document.getElementById('paqInicioCufd').textContent = d.cufd_corto || d.cufd || '—';
+                overlay.style.display = 'flex';
+            })
+            .catch(function(){ /* silencioso */ });
+
+        // Aceptar → generar y enviar los paquetes pendientes
+        btnAceptar.addEventListener('click', function(){
+            btnAceptar.disabled = true;
+            btnCerrar.disabled = true;
+            btnAceptar.textContent = 'Enviando...';
+            showMsg('Enviando paquete(s) al SIAT, por favor espere...', 'info');
+
+            var token = document.querySelector('meta[name="csrf-token"]');
+            function post(url, body){
+                return fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': token ? token.getAttribute('content') : ''
+                    },
+                    body: JSON.stringify(body || {})
+                }).then(function(r){ return r.json().catch(function(){ return {}; }); });
+            }
+            function fin(ok, texto){
+                if(ok){
+                    showMsg(texto, 'ok');
+                    setTimeout(cerrar, 2500);
+                } else {
+                    showMsg(texto, 'err');
+                    btnAceptar.disabled = false; btnCerrar.disabled = false;
+                    btnAceptar.textContent = 'Reintentar';
+                }
+            }
+
+            post('/api/siat/contingencias/procesar-pendientes')
+            .catch(function(){ return { success: false }; })
+            .then(function(d){
+                if(d && d.success){
+                    fin(true, 'Paquete enviado correctamente (' + (d.enviados || 0) + ' factura(s)).');
+                    return;
+                }
+                // Modo Inspección: el candado bloquea a propósito; el solucionador tampoco puede.
+                if(d && (d.simulado || d.modo_inspeccion)){ fin(false, d.mensaje || d.error || 'Modo Inspección SIAT activo: apáguelo para enviar.'); return; }
+
+                // El envío directo falló: se corre el Solucionador (repara, renueva CUFD/CUIS,
+                // reemite y envía) para que salga sí o sí, se reintenta el envío una vez más
+                // con lo ya reparado y se verifica qué quedó.
+                showMsg('El envío directo falló. Ejecutando el solucionador automático...', 'info');
+                return post('/api/siat/contingencias/solucionar-todo')
+                    .then(function(s){
+                        return post('/api/siat/contingencias/procesar-pendientes')
+                            .catch(function(){ return {}; })
+                            .then(function(){ return s; });
+                    })
+                    .then(function(s){
+                        return fetch('/api/siat/contingencias/pendientes-inicio', { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                            .then(function(r){ return r.json(); })
+                            .then(function(p){ return { s: s, p: p }; });
+                    })
+                    .then(function(x){
+                        if(x.p && x.p.success && !x.p.hay_pendientes){
+                            fin(true, 'Listo: las facturas pendientes se enviaron al SIAT.');
+                            return;
+                        }
+                        var motivos = ((x.s && x.s.pasos) || []).filter(function(p){ return !p.ok; })
+                            .map(function(p){ return p.titulo + ': ' + p.mensaje; });
+                        var base = (d && d.error) ? d.error : 'No se pudo enviar el paquete.';
+                        var extra = motivos.length ? ' ' + motivos.join(' | ')
+                            : (x.s && x.s.success === undefined ? ' Su usuario no tiene permiso para ejecutar el solucionador (Impuestos: editar); pida a un administrador que lo ejecute.' : ' Revise el módulo Solucionador SIAT.');
+                        fin(false, base + extra);
+                    });
+            })
+            .catch(function(){
+                fin(false, 'Error de conexión al enviar el paquete.');
+            });
+        });
+    })();
+
+});
+</script>

@@ -1,0 +1,1527 @@
+
+<div class="vi-root" style="padding:0; font-family:'Segoe UI',Arial,sans-serif; display:flex; flex-direction:column; height:100%; background:#f0f0f0; overflow:hidden;">
+
+    
+    <div style="background:var(--primary); color:#fff; padding:6px 15px; font-size:1.2rem; font-weight:600; display:flex; align-items:center; gap:8px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 2v20M2 12h20M6 6l12 12M18 6L6 18"/></svg>
+        Reporte de ventas
+    </div>
+
+    
+    <div style="background:#f5f5f5; border-bottom:1px solid #ccc; padding:4px 10px 0; display:flex; align-items:flex-end; gap:0;">
+        
+        <div style="position:relative; display:inline-block; margin-right:6px;">
+            <button onclick="toggleMenuVentas()" style="padding:5px 14px 4px; border:1px solid #ccc; border-bottom:none; background:#fff; border-radius:4px 4px 0 0; cursor:pointer; font-size:1rem; color:#333;">
+                <i class="fa fa-caret-down"></i> Ventas
+            </button>
+            <div id="menuVentasDropdown" style="display:none; position:absolute; top:100%; left:0; background:#fff; border:1px solid #ccc; border-radius:0 6px 6px 6px; box-shadow:0 4px 12px rgba(0,0,0,0.15); min-width:240px; z-index:200;">
+                <a href="#" onclick="abrirTab('registro-siat'); return false;" style="display:block; padding:8px 16px; color:#007bff; text-decoration:none; font-size:1.05rem; border-bottom:1px solid #eee;" onmouseover="this.style.background='#f0f0f0'" onmouseout="this.style.background='#fff'"><i class="fa fa-file-invoice-dollar" style="margin-right:8px;"></i>Registro de ventas (SIAT)</a>
+                <a href="#" onclick="abrirTab('informe-general'); return false;" style="display:block; padding:8px 16px; color:#007bff; text-decoration:none; font-size:1.05rem; border-bottom:1px solid #eee;" onmouseover="this.style.background='#f0f0f0'" onmouseout="this.style.background='#fff'"><i class="fa fa-chart-line" style="margin-right:8px;"></i>Informe de ventas</a>
+                <a href="#" onclick="abrirTab('informe-detalle'); return false;" style="display:block; padding:8px 16px; color:#007bff; text-decoration:none; font-size:1.05rem; border-bottom:1px solid #eee;" onmouseover="this.style.background='#f0f0f0'" onmouseout="this.style.background='#fff'"><i class="fa fa-list-ul" style="margin-right:8px;"></i>Informe de ventas al detalle</a>
+                <a href="#" onclick="abrirTab('record-ventas'); return false;" style="display:block; padding:8px 16px; color:#007bff; text-decoration:none; font-size:1.05rem;" onmouseover="this.style.background='#f0f0f0'" onmouseout="this.style.background='#fff'"><i class="fa fa-trophy" style="margin-right:8px;"></i>Récord de ventas</a>
+                <a href="#" onclick="abrirTab('arqueo-cierre de caja'); return false;" style="display:block; padding:8px 16px; color:#28a745; text-decoration:none; font-size:1.05rem; border-top:1px solid #eee;" onmouseover="this.style.background='#f0f0f0'" onmouseout="this.style.background='#fff'"><i class="fa fa-cash-register" style="margin-right:8px;"></i>arqueo/cierre de caja</a>
+                <a href="#" onclick="abrirTab('nota-debito-credito'); return false;" style="display:block; padding:8px 16px; color:#28a745; text-decoration:none; font-size:1.05rem;" onmouseover="this.style.background='#f0f0f0'" onmouseout="this.style.background='#fff'"><i class="fa fa-file-invoice" style="margin-right:8px;"></i>Nota débito/crédito</a>
+            </div>
+        </div>
+
+        
+        <div id="tabsBar" style="display:flex; align-items:flex-end; gap:2px; flex:1; overflow-x:auto;"></div>
+
+        
+        <button onclick="toggleTabsMenu()" style="padding:4px 8px; border:1px solid #ccc; border-bottom:none; background:#fff; border-radius:4px 4px 0 0; cursor:pointer; font-size:0.95rem; color:#666; margin-left:4px;" title="Abrir todas las pestañas"><i class="fa fa-chevron-down"></i></button>
+    </div>
+
+    
+    <div style="flex:1; display:flex; flex-direction:column; overflow-y: auto; overflow-x: hidden; background:#fff;">
+
+        
+        <div id="emptyState" style="flex:1; display:flex; align-items:center; justify-content:center; flex-direction:column; background:#e8e8e8;">
+            <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#bbb" stroke-width="1.5" style="margin-bottom:15px;">
+                <path d="M12 2v20M2 12h20M6 6l12 12M18 6L6 18"/>
+            </svg>
+            <p style="color:#999; font-size:1.3rem; margin:0;">Selecciona un tipo de informe del menú <strong>"Ventas"</strong></p>
+            <p style="color:#bbb; font-size:1.05rem; margin:5px 0 0;">SIAT • General • Detallado • Récord</p>
+        </div>
+
+        
+        <div id="panelRegistroSIAT" class="panelTab" style="display:none; flex:1; flex-direction:column; overflow-y: auto; overflow-x: hidden;">
+            
+            <div style="padding:8px 12px; background:#fff; border-bottom:1px solid #ddd;">
+                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                    <div style="display:flex; gap:8px;">
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            <label style="font-size:0.9rem; color:#666; font-weight:500;">Desde</label>
+                            <input type="date" id="regSiatFechaDesde" style="padding:6px 10px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" onchange="buscarRegistroSIAT()">
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            <label style="font-size:0.9rem; color:#666; font-weight:500;">Hasta</label>
+                            <input type="date" id="regSiatFechaHasta" style="padding:6px 10px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" onchange="buscarRegistroSIAT()">
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            <label style="font-size:0.9rem; color:#666; font-weight:500;">Buscar</label>
+                            <input type="text" id="regSiatBuscar" placeholder="Factura/Cliente..." style="padding:6px 10px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" oninput="buscarRegistroSIAT()">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div style="flex:1; overflow:auto;">
+                <div id="registroSIATContenido" style="padding:12px; font-size:1rem;">
+                    <p style="color:#999; text-align:center;">Cargando...</p>
+                </div>
+            </div>
+        </div>
+
+        
+        <div id="panelInformeGeneral" class="panelTab" style="display:none; flex:1; flex-direction:column; overflow-y: auto; overflow-x: hidden;">
+            
+            <div style="padding:8px 12px; background:#fff; border-bottom:1px solid #ddd;">
+                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                    <div style="display:flex; gap:8px;">
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            <label style="font-size:0.9rem; color:#666; font-weight:500;">Desde</label>
+                            <input type="date" id="infGenFechaDesde" style="padding:6px 10px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" onchange="buscarInformeGeneral()">
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            <label style="font-size:0.9rem; color:#666; font-weight:500;">Hasta</label>
+                            <input type="date" id="infGenFechaHasta" style="padding:6px 10px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" onchange="buscarInformeGeneral()">
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            <label style="font-size:0.9rem; color:#666; font-weight:500;">Buscar</label>
+                            <input type="text" id="infGenBuscar" placeholder="Factura/Cliente..." style="padding:6px 10px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" oninput="buscarInformeGeneral()">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div style="flex:1; overflow:auto;">
+                <div id="infGenContenido" style="padding:12px; font-size:1rem;">
+                    <p style="color:#999; text-align:center;">Cargando...</p>
+                </div>
+            </div>
+        </div>
+
+        
+        <div id="panelInformeDetalle" class="panelTab" style="display:none; flex:1; flex-direction:column; overflow-y: auto; overflow-x: hidden;">
+            
+            <div style="padding:8px 12px; background:#fff; border-bottom:1px solid #ddd;">
+                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                    <div style="display:flex; gap:8px;">
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            <label style="font-size:0.9rem; color:#666; font-weight:500;">Desde</label>
+                            <input type="date" id="infDetFechaDesde" style="padding:6px 10px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" onchange="buscarInformeDetalle()">
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            <label style="font-size:0.9rem; color:#666; font-weight:500;">Hasta</label>
+                            <input type="date" id="infDetFechaHasta" style="padding:6px 10px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" onchange="buscarInformeDetalle()">
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            <label style="font-size:0.9rem; color:#666; font-weight:500;">Buscar</label>
+                            <input type="text" id="infDetBuscar" placeholder="Factura/Cliente..." style="padding:6px 10px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" oninput="buscarInformeDetalle()">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div style="flex:1; overflow:auto;">
+                <div id="infDetContenido" style="padding:12px; font-size:1rem;">
+                    <p style="color:#999; text-align:center;">Cargando...</p>
+                </div>
+            </div>
+        </div>
+
+        
+        <div id="panelRecordVentas" class="panelTab" style="display:none; flex:1; flex-direction:column; overflow-y: auto; overflow-x: hidden;">
+            
+            <div style="padding:8px 12px; background:#fff; border-bottom:1px solid #ddd;">
+                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                    <div style="display:flex; gap:8px;">
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            <label style="font-size:0.9rem; color:#666; font-weight:500;">Desde</label>
+                            <input type="date" id="recFechaDesde" style="padding:6px 10px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" onchange="buscarRecord()">
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            <label style="font-size:0.9rem; color:#666; font-weight:500;">Hasta</label>
+                            <input type="date" id="recFechaHasta" style="padding:6px 10px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" onchange="buscarRecord()">
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            <label style="font-size:0.9rem; color:#666; font-weight:500;">Buscar</label>
+                            <input type="text" id="recBuscar" placeholder="Vendedor/Cliente..." style="padding:6px 10px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" oninput="buscarRecord()">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div style="flex:1; overflow:auto;">
+                <div id="recContenido" style="padding:12px; font-size:1rem;">
+                    <p style="color:#999; text-align:center;">Cargando...</p>
+                </div>
+            </div>
+        </div>
+
+        
+        <div id="panelArqueoCierre" class="panelTab" style="display:none; flex:1; flex-direction:column; overflow:hidden;">
+            
+            <div style="padding:10px 12px; background:#f9f9f9; border-bottom:1px solid #ddd;">
+                <div style="display:flex; align-items:flex-end; gap:12px; flex-wrap:wrap;">
+                    <div style="display:flex; flex-direction:column; gap:2px;">
+                        
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:2px;">
+                        <label style="font-size:0.9rem; color:#666; font-weight:500;">Período:</label>
+                        <select id="arqueoPeriodo" style="padding:8px 12px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" onchange="buscarArqueoCierre()">
+                            <option value="personalizado">Personalizado</option>
+                            <option value="hoy">Hoy</option>
+                            <option value="semana">Esta Semana</option>
+                            <option value="mes">Este Mes</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:2px;">
+                        <label style="font-size:0.9rem; color:#666; font-weight:500;">Fecha inicial:</label>
+                        <input type="date" id="arqueofechaDesde" style="padding:8px 12px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" onchange="buscarArqueoCierre()">
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:2px;">
+                        <label style="font-size:0.9rem; color:#666; font-weight:500;">Fecha final:</label>
+                        <input type="date" id="arqueofechaHasta" style="padding:8px 12px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" onchange="buscarArqueoCierre()">
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:2px;">
+                        <label style="font-size:0.9rem; color:#666; font-weight:500;">Estado</label>
+                        <select id="arqueoEstado" style="padding:8px 12px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" onchange="buscarArqueoCierre()">
+                            <option value="">Todos</option>
+                            <option value="ABIERTA">Abierta</option>
+                            <option value="CERRADA">Cerrada</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:2px;">
+                        <label style="font-size:0.9rem; color:#666; font-weight:500;">Buscar:</label>
+                        <input type="text" id="arqueoBuscar" placeholder="Usuario/Caja..." style="padding:8px 12px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" oninput="buscarArqueoCierre()">
+                    </div>
+                </div>
+            </div>
+            
+            <div style="flex:1; overflow:auto;">
+                <div id="arquecontenido" style="padding:0; font-size:1rem;">
+                    <p style="color:#999; text-align:center; padding:20px;">Cargando...</p>
+                </div>
+            </div>
+        </div>
+
+        
+        <div id="panelNotaDebitoCredito" class="panelTab" style="display:none; flex:1; flex-direction:column; overflow:hidden;">
+            
+            <div style="padding:8px 12px; background:#fff; border-bottom:1px solid #ddd;">
+                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                    <div style="display:flex; gap:8px;">
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            <label style="font-size:0.9rem; color:#666; font-weight:500;">Desde</label>
+                            <input type="date" id="notaFechaDesde" style="padding:6px 10px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" onchange="buscarNotaDebitoCredito()">
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            <label style="font-size:0.9rem; color:#666; font-weight:500;">Hasta</label>
+                            <input type="date" id="notaFechaHasta" style="padding:6px 10px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" onchange="buscarNotaDebitoCredito()">
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            <label style="font-size:0.9rem; color:#666; font-weight:500;">Buscar</label>
+                            <input type="text" id="notaBuscar" placeholder="Factura/Cliente..." style="padding:6px 10px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" oninput="buscarNotaDebitoCredito()">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div style="flex:1; overflow:auto;">
+                <div id="notaContenido" style="padding:12px; font-size:1rem;">
+                    <p style="color:#999; text-align:center;">Cargando...</p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+
+// ================= CONFIGURACIÓN DE TABS =================
+const TAB_CONFIG = {
+    'registro-siat': {
+        icon: '<i class="fa fa-file-invoice-dollar"></i>',
+        label: 'Registro SIAT',
+        color: '#17a2b8',
+        panel: 'panelRegistroSIAT'
+    },
+    'informe-general': {
+        icon: '<i class="fa fa-chart-line"></i>',
+        label: 'Informe General',
+        color: '#007bff',
+        panel: 'panelInformeGeneral'
+    },
+    'informe-detalle': {
+        icon: '<i class="fa fa-list-ul"></i>',
+        label: 'Informe Detallado',
+        color: '#28a745',
+        panel: 'panelInformeDetalle'
+    },
+    'record-ventas': {
+        icon: '<i class="fa fa-trophy"></i>',
+        label: 'Récord Ventas',
+        color: '#ffc107',
+        panel: 'panelRecordVentas'
+    },
+    'nota-debito-credito': {
+        icon: '<i class="fa fa-file-alt"></i>',
+        label: 'Nota débito/crédito',
+        color: '#20c997',
+        panel: 'panelNotaDebitoCredito'
+    },
+    'arqueo-cierre de caja': {
+        icon: '<i class="fa fa-cash-register"></i>',
+        label: 'Arqueo/Cierre de Caja',
+        color: '#6f42c1',
+        panel: 'panelArqueoCierre'
+    }
+};
+
+let tabsAbiertos = {};
+let tabActivo = null;
+
+// ================= GESTIÓN DE TABS =================
+function abrirTab(tipo) {
+    console.log('Abriendo TAB:', tipo);
+    tabsAbiertos[tipo] = true;
+    tabActivo = tipo;
+    renderTabs();
+    mostrarPanel(tipo);
+    
+    // Cargar datos del tab
+    if (tipo === 'registro-siat') buscarRegistroSIAT();
+    else if (tipo === 'informe-general') buscarInformeGeneral();
+    else if (tipo === 'informe-detalle') buscarInformeDetalle();
+    else if (tipo === 'record-ventas') buscarRecord();
+    else if (tipo === 'nota-debito-credito') buscarNotaDebitoCredito();
+    else if (tipo === 'arqueo-cierre de caja') buscarArqueoCierre();
+    
+    // Cerrar dropdown
+    document.getElementById('menuVentasDropdown').style.display = 'none';
+}
+
+function cerrarTab(tipo, e) {
+    if (e) { e.stopPropagation(); e.preventDefault(); }
+    delete tabsAbiertos[tipo];
+    document.getElementById(TAB_CONFIG[tipo].panel).style.display = 'none';
+    if (tabActivo === tipo) {
+        const remaining = Object.keys(tabsAbiertos);
+        if (remaining.length > 0) {
+            tabActivo = remaining[remaining.length - 1];
+            mostrarPanel(tabActivo);
+        } else {
+            tabActivo = null;
+            document.getElementById('emptyState').style.display = 'flex';
+        }
+    }
+    renderTabs();
+}
+
+function renderTabs() {
+    const bar = document.getElementById('tabsBar');
+    bar.innerHTML = '';
+    Object.keys(tabsAbiertos).forEach(tipo => {
+        const cfg = TAB_CONFIG[tipo];
+        const isActive = tabActivo === tipo;
+        const tab = document.createElement('div');
+        tab.style.cssText = `display:flex; align-items:center; gap:4px; padding:5px 10px 4px; border:1px solid ${isActive ? '#ccc' : '#ddd'}; border-bottom:${isActive ? 'none' : '1px solid #ccc'}; background:${isActive ? '#fff' : '#e8e8e8'}; border-radius:4px 4px 0 0; cursor:pointer; font-size:0.82rem; color:${isActive ? '#333' : '#888'}; white-space:nowrap; user-select:none;`;
+        tab.innerHTML = `<span style="color:${cfg.color};">${cfg.icon}</span> ${cfg.label} <span onclick="cerrarTab('${tipo}', event)" style="margin-left:4px; color:#c00; cursor:pointer; font-weight:bold; font-size:0.9rem;" title="Cerrar"><i class="fa fa-times"></i></span>`;
+        tab.onclick = () => { tabActivo = tipo; renderTabs(); mostrarPanel(tipo); };
+        bar.appendChild(tab);
+    });
+}
+
+function mostrarPanel(tipo) {
+    document.getElementById('emptyState').style.display = 'none';
+    document.querySelectorAll('.panelTab').forEach(p => p.style.display = 'none');
+    const panel = document.getElementById(TAB_CONFIG[tipo].panel);
+    if (panel) panel.style.display = 'flex';
+}
+
+// ================= MENÚ VENTAS =================
+function toggleMenuVentas() {
+    const m = document.getElementById('menuVentasDropdown');
+    m.style.display = m.style.display === 'none' ? 'block' : 'none';
+}
+
+function toggleTabsMenu() {
+    Object.keys(TAB_CONFIG).forEach(k => { if (!tabsAbiertos[k]) abrirTab(k); });
+}
+
+document.addEventListener('click', function(e) {
+    if (!e.target.closest('[onclick="toggleMenuVentas()"]') && !e.target.closest('#menuVentasDropdown')) {
+        document.getElementById('menuVentasDropdown').style.display = 'none';
+    }
+});
+
+// ================= CARGAR ES =================
+function cargares() {
+    fetch('/api/reportes/ventas/es')
+        .then(r => r.json())
+        .then(data => {
+            ['regSiat', 'infGen', 'infDet', 'rec', 'nota', 'arqueo'].forEach(id => {
+                const sel = document.getElementById(id);
+                if (sel) {
+                    data.forEach(s => {
+                        const opt = document.createElement('option');
+                        opt.value = s.id;
+                        opt.textContent = s.nombre;
+                        sel.appendChild(opt);
+                    });
+                }
+            });
+        })
+        .catch(() => {});
+}
+
+// ================= INICIALIZAR FECHAS =================
+function inicializarFechas() {
+    const hoy = new Date();
+    // Usar últimos 90 días en lugar del mes actual para asegurar que haya datos
+    const hace90Dias = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 90);
+    
+    ['regSiatFechaDesde', 'infGenFechaDesde', 'infDetFechaDesde', 'recFechaDesde', 'notaFechaDesde', 'arqueofechaDesde'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.valueAsDate = hace90Dias;
+    });
+    
+    ['regSiatFechaHasta', 'infGenFechaHasta', 'infDetFechaHasta', 'recFechaHasta', 'notaFechaHasta', 'arqueofechaHasta'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.valueAsDate = hoy;
+    });
+
+    // Inicializar arqueofechaDesde
+    const arqueofechaDesdeEl = document.getElementById('arqueofechaDesde');
+    if (arqueofechaDesdeEl) arqueofechaDesdeEl.valueAsDate = hace90Dias;
+}
+
+// ================= REGISTRO SIAT =================
+function buscarRegistroSIAT() {
+    console.log('[REGISTRO SIAT] Iniciando búsqueda...');
+    
+    // Verificar que los elementos existan
+    const elDesde = document.getElementById('regSiatFechaDesde');
+    const elHasta = document.getElementById('regSiatFechaHasta');
+    
+    if (!elDesde) {
+        console.error('ERROR: Elemento regSiatFechaDesde NO EXISTE en el DOM');
+        document.getElementById('registroSIATContenido').innerHTML = '<p style="color:#c00;">ERROR: Elemento de fecha no encontrado</p>';
+        return;
+    }
+    if (!elHasta) {
+        console.error('ERROR: Elemento regSiatFechaHasta NO EXISTE en el DOM');
+        document.getElementById('registroSIATContenido').innerHTML = '<p style="color:#c00;">ERROR: Elemento de fecha no encontrado</p>';
+        return;
+    }
+    
+    const desde = elDesde.value;
+    const hasta = elHasta.value;
+    const buscar = (document.getElementById('regSiatBuscar') || {}).value || '';
+    
+    console.log('Parámetros:', { desde, hasta, buscar });
+    
+    const params = new URLSearchParams({
+        fecha_desde: desde,
+        fecha_hasta: hasta,
+        ...(buscar && { buscar })
+    });
+    
+    console.log('URL:', `/api/reportes/ventas/listado?${params}`);
+    
+    fetch(`/api/reportes/ventas/listado?${params}`)
+        .then(r => {
+            console.log('Respuesta recibida. Status:', r.status);
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            return r.json();
+        })
+        .then(data => {
+            console.log('Datos recibidos. Facturas:', data.length);
+            renderRegistroSIAT(data);
+        })
+        .catch(e => {
+            console.error('ERROR REGISTRO SIAT:', e);
+            document.getElementById('registroSIATContenido').innerHTML = '<p style="color:#c00; text-align:center; padding:20px;"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> Error: ' + e.message + '</p>';
+        });
+}
+
+function renderRegistroSIAT(facturas) {
+    if (!facturas || facturas.length === 0) {
+        document.getElementById('registroSIATContenido').innerHTML = '<p style="padding:20px; text-align:center; color:#999;">No hay facturas para el período seleccionado</p>';
+        return;
+    }
+    
+    let totalImporte = 0;
+    let totalICE = 0;
+    let totalIEHD = 0;
+    let totalIPI = 0;
+    
+    let html = '<table style="width:100%; border-collapse:collapse; font-size:0.80rem;"><thead style="background:#17a2b8; color:#fff; position:sticky; top:0;"><tr>';
+    html += '<th style="padding:6px; text-align:left; border:1px solid #ccc;">Fecha Factura</th>';
+    html += '<th style="padding:6px; text-align:center; border:1px solid #ccc;">Nro. Factura</th>';
+    html += '<th style="padding:6px; text-align:left; border:1px solid #ccc;">Código Autorización</th>';
+    html += '<th style="padding:6px; text-align:center; border:1px solid #ccc;">NIT</th>';
+    html += '<th style="padding:6px; text-align:left; border:1px solid #ccc;">Razón Social</th>';
+    html += '<th style="padding:6px; text-align:right; border:1px solid #ccc;">Importe Total</th>';
+    html += '<th style="padding:6px; text-align:right; border:1px solid #ccc;">ICE</th>';
+    html += '<th style="padding:6px; text-align:right; border:1px solid #ccc;">IEHD</th>';
+    html += '<th style="padding:6px; text-align:right; border:1px solid #ccc;">IPI</th>';
+    html += '</tr></thead><tbody>';
+    
+    facturas.forEach(f => {
+        const total = parseFloat(f.total) || 0;
+        const ice = 0; // Datos de ejemplo
+        const iehd = 0;
+        const ipi = 0;
+        
+        totalImporte += total;
+        totalICE += ice;
+        totalIEHD += iehd;
+        totalIPI += ipi;
+        
+        const datetime = new Date(f.fecha_emision);
+        const fecha = datetime.toLocaleDateString('es-BO');
+        const hora = datetime.toLocaleTimeString('es-BO');
+        
+        html += `<tr style="border:1px solid #eee; background:#fff;">
+            <td style="padding:6px; border:1px solid #ddd; white-space:nowrap;">${fecha} ${hora.substring(0, 5)}</td>
+            <td style="padding:6px; border:1px solid #ddd; text-align:center;"><strong>${f.numero_factura || '-'}</strong></td>
+            <td style="padding:6px; border:1px solid #ddd; font-size:0.75rem; color:#666;">-----</td>
+            <td style="padding:6px; border:1px solid #ddd; text-align:center;">${f.cliente?.nit_ci || '1'}</td>
+            <td style="padding:6px; border:1px solid #ddd;">${f.cliente?.nombre || 'CONSUMIDOR FINAL'}</td>
+            <td style="padding:6px; border:1px solid #ddd; text-align:right;"><strong>${total.toFixed(2)}</strong></td>
+            <td style="padding:6px; border:1px solid #ddd; text-align:right;">0.00</td>
+            <td style="padding:6px; border:1px solid #ddd; text-align:right;">0.00</td>
+            <td style="padding:6px; border:1px solid #ddd; text-align:right;">0.00</td>
+        </tr>`;
+    });
+    
+    html += '</tbody></table>';
+    
+    // Resumen
+    html += `
+        <div style="margin-top:15px; padding:12px; background:#f5f5f5; border-radius:4px; border:1px solid #ddd;">
+            <div style="display:flex; flex-wrap:wrap; gap:20px; font-size:0.85rem;">
+                <div><strong>Total facturas: ${facturas.length}</strong></div>
+                <div style="color:#28a745;"><strong>TOTAL Importe: ${totalImporte.toFixed(2)}</strong></div>
+                <div>ICE: <strong>${totalICE.toFixed(2)}</strong></div>
+                <div>IEHD: <strong>${totalIEHD.toFixed(2)}</strong></div>
+                <div>IPI: <strong>${totalIPI.toFixed(2)}</strong></div>
+            </div>
+        </div>
+    `;
+    
+    document.getElementById('registroSIATContenido').innerHTML = html;
+}
+
+    // ================= NOTAS DÉBITO/CRÉDITO =================
+    function buscarNotaDebitoCredito() {
+        console.log('[NOTA DÉBITO/CRÉDITO] Iniciando búsqueda...');
+        
+        // Verificar que los elementos existan
+        const elDesde = document.getElementById('notaFechaDesde');
+        const elHasta = document.getElementById('notaFechaHasta');
+        const elContenido = document.getElementById('notaContenido');
+        
+        if (!elDesde) {
+            console.error('ERROR: Elemento notaFechaDesde NO EXISTE');
+            if (elContenido) elContenido.innerHTML = '<p style="color:#c00;">ERROR: Elemento de fecha no encontrado</p>';
+            return;
+        }
+        if (!elHasta) {
+            console.error('ERROR: Elemento notaFechaHasta NO EXISTE');
+            if (elContenido) elContenido.innerHTML = '<p style="color:#c00;">ERROR: Elemento de fecha no encontrado</p>';
+            return;
+        }
+        
+        const desde = elDesde.value;
+        const hasta = elHasta.value;
+        
+        console.log('Parámetros:', { desde, hasta });
+        
+        const params = new URLSearchParams({
+            fecha_inicio: desde,
+            fecha_fin: hasta
+        });
+
+        if (elContenido) {
+            elContenido.innerHTML = '<p style="color:#999; text-align:center; padding:20px;">Cargando...</p>';
+        }
+
+        console.log('URL:', `/api/notas-credito-debito/listar?${params}`);
+
+        fetch(`/api/notas-credito-debito/listar?${params}`)
+            .then(r => {
+                console.log('Respuesta recibida. Status:', r.status);
+                if (!r.ok) throw new Error('Respuesta inválida ' + r.status);
+                return r.json();
+            })
+            .then(data => {
+                console.log('Datos recibidos. Notas:', Array.isArray(data) ? data.length : (data.data ? data.data.length : 'desconocido'));
+                renderNotaDebitoCredito(data);
+            })
+            .catch(e => {
+                console.error('ERROR NOTA DÉBITO/CRÉDITO:', e);
+                if (elContenido) {
+                    elContenido.innerHTML = '<p style="color:#c00; text-align:center; padding:20px;"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> Error: ' + e.message + '</p>';
+                }
+            });
+    }
+
+    function renderNotaDebitoCredito(notas) {
+        // Si data es un array, usarlo; si no, convertir a array
+        let notasData = Array.isArray(notas) ? notas : (notas.data ? notas.data : [notas]);
+        if (!notasData || notasData.length === 0) {
+            document.getElementById('notaContenido').innerHTML = '<p style="padding:20px; text-align:center; color:#999;">No hay notas para el período seleccionado</p>';
+            return;
+        }
+
+        let totalNotas = 0;
+        let totalMonto = 0;
+        let totalDescuentos = 0;
+
+        let html = '<table style="width:100%; border-collapse:collapse; font-size:0.80rem; background:#fff; margin-bottom:0;"><thead style="background:#20c997; color:#fff; position:sticky; top:0;"><tr>';
+        html += '<th style="padding:8px; text-align:left; border:1px solid #ccc; min-width:80px;">Fecha Nota</th>';
+        html += '<th style="padding:8px; text-align:center; border:1px solid #ccc; min-width:70px;">Nro. Nota</th>';
+        html += '<th style="padding:8px; text-align:left; border:1px solid #ccc; min-width:100px;">Código Autorizacion</th>';
+        html += '<th style="padding:8px; text-align:center; border:1px solid #ccc; min-width:70px;">NIT Cliente</th>';
+        html += '<th style="padding:8px; text-align:left; border:1px solid #ccc; min-width:60px;">Tipo</th>';
+        html += '<th style="padding:8px; text-align:left; border:1px solid #ccc; min-width:120px;">Razón Social Cliente</th>';
+        html += '<th style="padding:8px; text-align:right; border:1px solid #ccc; min-width:80px;">Total Nota</th>';
+        html += '<th style="padding:8px; text-align:left; border:1px solid #ccc; min-width:80px;">Fecha Factura</th>';
+        html += '<th style="padding:8px; text-align:center; border:1px solid #ccc; min-width:70px;">Nro. Factura</th>';
+        html += '<th style="padding:8px; text-align:right; border:1px solid #ccc; min-width:80px;">Total Original</th>';
+        html += '<th style="padding:8px; text-align:left; border:1px solid #ccc; min-width:80px;">Estado</th>';
+        html += '</tr></thead><tbody>';
+
+        notasData.forEach((n, idx) => {
+            const monto = parseFloat(n.total_factura || n.total_devolucion) || 0;
+            const fechaNota = n.fecha_nota ? new Date(n.fecha_nota).toLocaleDateString('es-BO') : '-';
+            const fechaFactura = n.fecha_factura ? new Date(n.fecha_factura).toLocaleDateString('es-BO') : '-';
+            const estado = n.tipo ? (n.tipo === 'CREDITO' ? 'Crédito' : 'Débito') : 'N/A';
+            const estadoColor = n.tipo === 'CREDITO' ? '#28a745' : '#dc3545';
+
+            const totalOriginal = parseFloat(n.total_factura) || 0;
+            totalNotas += 1;
+            totalMonto += monto;
+
+            const bgColor = idx % 2 === 0 ? '#f9f9f9' : '#fff';
+
+            html += `<tr style="border:1px solid #eee; background:${bgColor};">
+                <td style="padding:8px; border:1px solid #ddd; white-space:nowrap; font-size:0.75rem;">${fechaNota}</td>
+                <td style="padding:8px; border:1px solid #ddd; text-align:center;"><strong>${n.nro_nota || '-'}</strong></td>
+                <td style="padding:8px; border:1px solid #ddd; font-size:0.75rem; color:#666;">---</td>
+                <td style="padding:8px; border:1px solid #ddd; text-align:center;">${n.nit_ci_cex || '-'}</td>
+                <td style="padding:8px; border:1px solid #ddd; font-size:0.75rem;"><span style="background:${estadoColor}; color:#fff; padding:2px 6px; border-radius:2px;">${estado}</span></td>
+                <td style="padding:8px; border:1px solid #ddd; font-size:0.75rem;">${n.nombre_razon_social || 'N/A'}</td>
+                <td style="padding:8px; border:1px solid #ddd; text-align:right;"><strong>${monto.toFixed(2)}</strong></td>
+                <td style="padding:8px; border:1px solid #ddd; font-size:0.75rem;">${fechaFactura}</td>
+                <td style="padding:8px; border:1px solid #ddd; text-align:center;">${n.factura_no || '-'}</td>
+                <td style="padding:8px; border:1px solid #ddd; text-align:right;">${totalOriginal.toFixed(2)}</td>
+                <td style="padding:8px; border:1px solid #ddd; font-size:0.75rem;">${n.estado || 'ACTIVA'}</td>
+            </tr>`;
+        });
+
+        html += '</tbody></table>';
+
+        // Resumen al pie
+        html += `
+            <div style="border-top:2px solid #20c997; padding:10px 12px; background:#f5f5f5; font-size:0.80rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <div style="font-weight:bold;">Total Notas: ${totalNotas}</div>
+                <div style="display:flex; gap:20px; flex:1; justify-content:flex-end; text-align:right;">
+                    <div style="min-width:80px; color:#20c997;"><strong>Importe Total: ${totalMonto.toFixed(2)}</strong></div>
+                </div>
+            </div>
+        `;
+
+        document.getElementById('notaContenido').innerHTML = html;
+    }
+
+// ================= ARQUEO/CIERRE DE CAJA =================
+function buscarArqueoCierre() {
+    console.log('[ARQUEO/CIERRE CAJA] Iniciando búsqueda...');
+    
+    // Verificar que los elementos existan
+    const elDesde = document.getElementById('arqueofechaDesde');
+    const elHasta = document.getElementById('arqueofechaHasta');
+    const elEstado = document.getElementById('arqueoEstado');
+    const elContenido = document.getElementById('arquecontenido');
+    
+    if (!elDesde) {
+        console.error('ERROR: Elemento arqueofechaDesde NO EXISTE');
+        if (elContenido) elContenido.innerHTML = '<p style="color:#c00;">ERROR: Elemento de fecha no encontrado</p>';
+        return;
+    }
+    if (!elHasta) {
+        console.error('ERROR: Elemento arqueofechaHasta NO EXISTE');
+        if (elContenido) elContenido.innerHTML = '<p style="color:#c00;">ERROR: Elemento de fecha no encontrado</p>';
+        return;
+    }
+    
+    const desde = elDesde.value;
+    const hasta = elHasta.value;
+    const estado = elEstado ? elEstado.value : '';
+    
+    console.log('Parámetros:', { desde, hasta, estado });
+    
+    const params = new URLSearchParams({
+        ...(desde && { fecha_desde: desde }),
+        ...(hasta && { fecha_hasta: hasta }),
+        ...(estado && { estado })
+    });
+
+    if (elContenido) {
+        elContenido.innerHTML = '<p style="color:#999; text-align:center; padding:20px;">Cargando...</p>';
+    }
+
+    console.log('URL:', `/api/caja/historial?${params}`);
+
+    fetch(`/api/caja/historial?${params}`)
+        .then(r => {
+            console.log('Respuesta recibida. Status:', r.status);
+            if (!r.ok) throw new Error('Respuesta inválida ' + r.status);
+            return r.json();
+        })
+        .then(data => {
+            console.log('Datos de arqueo recibidos. Registros:', Array.isArray(data) ? data.length : (data.data ? data.data.length : 'desconocido'));
+            renderArqueoCierre(data);
+        })
+        .catch(e => {
+            console.error('ERROR ARQUEO:', e);
+            if (elContenido) {
+                elContenido.innerHTML = '<p style="color:#c00; text-align:center; padding:20px;"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> Error: ' + e.message + '</p>';
+            }
+        });
+}
+
+function renderArqueoCierre(data) {
+    // Si data es un array, usarlo; si no, convertir a array
+    let arqueosData = Array.isArray(data) ? data : (data.data ? data.data : [data]);
+    // El botón "Print" usa onclick inline (ámbito global): exponer los datos del render.
+    window.arqueosData = arqueosData;
+    if (!arqueosData || arqueosData.length === 0) {
+        document.getElementById('arquecontenido').innerHTML = '<p style="padding:20px; text-align:center; color:#999;">No hay datos de arqueo para la fecha seleccionada</p>';
+        return;
+    }
+
+    // Calcular totales
+    let totalDescuento = 0;
+    let totalVentaContado = 0;
+    let totalIngresos = 0;
+    let totalDeclarado = 0;
+    let totalDiferencia = 0;
+
+    let html = '<table style="width:100%; border-collapse:collapse; font-size:0.80rem; background:#fff; margin-bottom:0;">';
+    html += '<thead style="background:#17a2b8; color:#fff; position:sticky; top:0;"><tr>';
+    html += '<th style="padding:8px; text-align:left; border:1px solid #ccc; min-width:140px;">Usuario/Resp Ventas</th>';
+    html += '<th style="padding:8px; text-align:center; border:1px solid #ccc; min-width:80px;">Fecha</th>';
+    html += '<th style="padding:8px; text-align:center; border:1px solid #ccc; min-width:100px;">Fecha Apertura</th>';
+    html += '<th style="padding:8px; text-align:center; border:1px solid #ccc; min-width:100px;">Fecha Cierre</th>';
+    html += '<th style="padding:8px; text-align:right; border:1px solid #ccc; min-width:90px;">Total Descuento</th>';
+    html += '<th style="padding:8px; text-align:right; border:1px solid #ccc; min-width:90px;">T.Venta Contado</th>';
+    html += '<th style="padding:8px; text-align:right; border:1px solid #ccc; min-width:90px;">Total Ingresos</th>';
+    html += '<th style="padding:8px; text-align:right; border:1px solid #ccc; min-width:90px;">Total Declarado</th>';
+    html += '<th style="padding:8px; text-align:right; border:1px solid #ccc; min-width:80px;">Diferencia</th>';
+    html += '<th style="padding:8px; text-align:left; border:1px solid #ccc; min-width:120px;">Observación</th>';
+    html += '<th style="padding:8px; text-align:center; border:1px solid #ccc; min-width:90px;">Actualiza</th>';
+    html += '</tr></thead><tbody>';
+
+    arqueosData.forEach((a, idx) => {
+        const usuarioNombre = a.usuario?.name || a.usuario_nombre || 'N/A';
+        const fechaCreated = a.created_at ? new Date(a.created_at).toLocaleDateString('es-BO') : '-';
+        const fechaAperturaDate = a.fecha_apertura ? new Date(a.fecha_apertura) : null;
+        const fechaCierreDate = a.fecha_cierre ? new Date(a.fecha_cierre) : null;
+        
+        const fechaAperturaDia = fechaAperturaDate ? fechaAperturaDate.toLocaleDateString('es-BO') : '-';
+        const horaApertura = fechaAperturaDate ? fechaAperturaDate.toLocaleTimeString('es-BO', {hour: '2-digit', minute: '2-digit'}) : '';
+        
+        const fechaCierreDia = fechaCierreDate ? fechaCierreDate.toLocaleDateString('es-BO') : '-';
+        const horaCierre = fechaCierreDate ? fechaCierreDate.toLocaleTimeString('es-BO', {hour: '2-digit', minute: '2-digit'}) : '';
+
+        const descuento = parseFloat(a.total_descuentos) || 0;
+        const ventaContado = parseFloat(a.total_ventas) || 0;
+        const ingresos = parseFloat(a.total_ingresos) || 0;
+        const declarado = parseFloat(a.monto_cierre) || 0;
+        const diferencia = parseFloat(a.diferencia) || 0;
+
+        totalDescuento += descuento;
+        totalVentaContado += ventaContado;
+        totalIngresos += ingresos;
+        totalDeclarado += declarado;
+        totalDiferencia += diferencia;
+
+        const bgColor = idx % 2 === 0 ? '#f9f9f9' : '#fff';
+        const diferenciaColor = diferencia < 0 ? '#dc3545' : '#28a745';
+
+        html += `<tr style="border:1px solid #eee; background:${bgColor};">
+            <td style="padding:8px; border:1px solid #ddd; font-size:0.75rem;">${usuarioNombre}</td>
+            <td style="padding:8px; border:1px solid #ddd; text-align:center; white-space:nowrap; font-size:0.75rem;">${fechaCreated}</td>
+            <td style="padding:8px; border:1px solid #ddd; text-align:center; white-space:nowrap; font-size:0.75rem;">${fechaAperturaDia} <br/> ${horaApertura}</td>
+            <td style="padding:8px; border:1px solid #ddd; text-align:center; white-space:nowrap; font-size:0.75rem;">${fechaCierreDia} <br/> ${horaCierre}</td>
+            <td style="padding:8px; border:1px solid #ddd; text-align:right;"><strong>${descuento.toFixed(2)}</strong></td>
+            <td style="padding:8px; border:1px solid #ddd; text-align:right; color:#28a745;"><strong>${ventaContado.toFixed(2)}</strong></td>
+            <td style="padding:8px; border:1px solid #ddd; text-align:right;"><strong>${ingresos.toFixed(2)}</strong></td>
+            <td style="padding:8px; border:1px solid #ddd; text-align:right;"><strong>${declarado.toFixed(2)}</strong></td>
+            <td style="padding:8px; border:1px solid #ddd; text-align:right; color:${diferenciaColor};"><strong>${diferencia.toFixed(2)}</strong></td>
+            <td style="padding:8px; border:1px solid #ddd; font-size:0.75rem;">${a.observacion_cierre || '-'}</td>
+            <td style="padding:8px; border:1px solid #ddd; text-align:center;">
+                <button onclick="alert('Ver detalle arqueo #${a.id}')" style="padding:3px 6px; background:#007bff; color:#fff; border:none; border-radius:2px; cursor:pointer; font-size:0.7rem; margin-right:2px;">Ver</button>
+                <button onclick="imprimirArqueo(${a.id}, arqueosData[${idx}])" style="padding:3px 6px; background:#6c757d; color:#fff; border:none; border-radius:2px; cursor:pointer; font-size:0.7rem;">Print</button>
+            </td>
+        </tr>`;
+    });
+
+    html += '</tbody></table>';
+
+    // Resumen al pie
+    html += `
+        <div style="border-top:2px solid #17a2b8; padding:10px 12px; background:#f5f5f5; font-size:0.80rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div style="font-weight:bold;">Registros: ${arqueosData.length}</div>
+            <div style="display:flex; gap:15px; flex:1; justify-content:flex-end; text-align:right;">
+                <div style="font-weight:bold;">TOTAL</div>
+                <div style="min-width:80px;">Descuento: <span style="color:#dc3545; font-weight:bold;">${totalDescuento.toFixed(2)}</span></div>
+                <div style="min-width:80px; color:#28a745;"><strong>V.Contado: ${totalVentaContado.toFixed(2)}</strong></div>
+                <div style="min-width:80px;">Declarado: <span style="font-weight:bold;">${totalDeclarado.toFixed(2)}</span></div>
+                <div style="min-width:80px; color:${totalDiferencia < 0 ? '#dc3545' : '#28a745'};"><strong>Diferencia: ${totalDiferencia.toFixed(2)}</strong></div>
+            </div>
+        </div>
+    `;
+
+    document.getElementById('arquecontenido').innerHTML = html;
+}
+
+    // ================= INFORME GENERAL =================
+function buscarInformeGeneral() {
+    console.log('[INFORME GENERAL] Iniciando búsqueda...');
+    const desde = document.getElementById('infGenFechaDesde').value;
+    const hasta = document.getElementById('infGenFechaHasta').value;
+    const buscar = document.getElementById('infGenBuscar').value;
+    
+    console.log('Parámetros:', { desde, hasta, buscar });
+    
+    const params = new URLSearchParams({
+        fecha_desde: desde,
+        fecha_hasta: hasta,
+        ...(buscar && { buscar })
+    });
+    
+    document.getElementById('infGenContenido').innerHTML = '<p style="color:#999; text-align:center;">Cargando...</p>';
+    
+    console.log('URL:', `/api/reportes/ventas/listado?${params}`);
+    
+    fetch(`/api/reportes/ventas/listado?${params}`)
+        .then(r => {
+            console.log('Respuesta recibida. Status:', r.status);
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            return r.json();
+        })
+        .then(data => {
+            console.log('Datos recibidos. Facturas:', data.length);
+            renderInformeGeneral(data);
+        })
+        .catch(e => {
+            console.error('ERROR INFORME GENERAL:', e);
+            document.getElementById('infGenContenido').innerHTML = '<p style="color:#c00; text-align:center;"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> Error: ' + e.message + '</p>';
+        });
+}
+
+function renderInformeGeneral(facturas) {
+    if (!facturas || facturas.length === 0) {
+        document.getElementById('infGenContenido').innerHTML = '<p style="padding:20px; text-align:center; color:#999;">No hay datos para el período seleccionado</p>';
+        return;
+    }
+    
+    let totalImporte = 0;
+    let totalDescuento = 0;
+    let totalPagar = 0;
+    let totalPagado = 0;
+    let totalUtilidad = 0;
+    
+    let html = '<table style="width:100%; border-collapse:collapse; font-size:0.78rem;"><thead style="background:#17a2b8; color:#fff; position:sticky; top:0;"><tr>';
+    html += '<th style="padding:6px; text-align:left; border:1px solid #ccc; min-width:80px;">Fecha Factura</th>';
+    html += '<th style="padding:6px; text-align:center; border:1px solid #ccc;">Estado</th>';
+    html += '<th style="padding:6px; text-align:center; border:1px solid #ccc;">Nro. Factura</th>';
+    html += '<th style="padding:6px; text-align:center; border:1px solid #ccc;">NIT</th>';
+    html += '<th style="padding:6px; text-align:left; border:1px solid #ccc;">Nombre/Razón Social</th>';
+    html += '<th style="padding:6px; text-align:center; border:1px solid #ccc;">Código Venta</th>';
+    html += '<th style="padding:6px; text-align:right; border:1px solid #ccc;">Importe Total</th>';
+    html += '<th style="padding:6px; text-align:right; border:1px solid #ccc;">Descuentos/<br/>Bonificaciones</th>';
+    html += '<th style="padding:6px; text-align:right; border:1px solid #ccc;">Total Pagar</th>';
+    html += '<th style="padding:6px; text-align:right; border:1px solid #ccc;">Total Pagado</th>';
+    html += '<th style="padding:6px; text-align:right; border:1px solid #ccc;">Total Saldo</th>';
+    html += '<th style="padding:6px; text-align:right; border:1px solid #ccc;">Utilidad Neta</th>';
+    html += '<th style="padding:6px; text-align:left; border:1px solid #ccc;">Responsable Ventas</th>';
+    html += '</tr></thead><tbody>';
+    
+    facturas.forEach(f => {
+        const importe = parseFloat(f.total) || 0;
+        // Calcular descuentos reales de los detalles
+        let descuento = 0;
+        if (f.detalles && Array.isArray(f.detalles)) {
+            f.detalles.forEach(d => {
+                descuento += parseFloat(d.descuento_monto || 0);
+            });
+        }
+        const pagar = importe - descuento;
+        const pagado = importe;
+        const saldo = 0;
+        const utilidad = importe > 0 ? (importe * 0.15) : 0;
+        
+        totalImporte += importe;
+        totalDescuento += descuento;
+        totalPagar += pagar;
+        totalPagado += pagado;
+        totalUtilidad += utilidad;
+        
+        const datetime = new Date(f.fecha_emision);
+        const fecha = datetime.toLocaleDateString('es-BO');
+        const vendedor = f.vendedor || '-';
+        
+        html += `<tr style="border:1px solid #eee; background:#fff;">
+            <td style="padding:6px; border:1px solid #ddd;">${fecha}</td>
+            <td style="padding:6px; border:1px solid #ddd; text-align:center;"><span style="background:#28a745; color:#fff; padding:2px 6px; border-radius:3px; font-size:0.7rem; font-weight:bold;">${f.estado || 'ACTIVO'}</span></td>
+            <td style="padding:6px; border:1px solid #ddd; text-align:center;"><strong>${f.numero_factura || '-'}</strong></td>
+            <td style="padding:6px; border:1px solid #ddd; text-align:center;">${f.cliente.nit_ci || '1'}</td>
+            <td style="padding:6px; border:1px solid #ddd;">${f.cliente.nombre || 'CONSUMIDOR FINAL'}</td>
+            <td style="padding:6px; border:1px solid #ddd; text-align:center;">${f.id || '-'}</td>
+            <td style="padding:6px; border:1px solid #ddd; text-align:right;">${importe.toFixed(2)}</td>
+            <td style="padding:6px; border:1px solid #ddd; text-align:right;">${descuento.toFixed(2)}</td>
+            <td style="padding:6px; border:1px solid #ddd; text-align:right;"><strong>${pagar.toFixed(2)}</strong></td>
+            <td style="padding:6px; border:1px solid #ddd; text-align:right;">${pagado.toFixed(2)}</td>
+            <td style="padding:6px; border:1px solid #ddd; text-align:right;">0.00</td>
+            <td style="padding:6px; border:1px solid #ddd; text-align:right;">${importe > 0 ? (utilidad / importe * 100).toFixed(2) : '0.00'}%</td>
+            <td style="padding:6px; border:1px solid #ddd;">${vendedor}</td>
+        </tr>`;
+    });
+    
+    html += '</tbody></table>';
+    
+    // Resumen
+    html += `
+        <div style="margin-top:15px; padding:12px; background:#f5f5f5; border-radius:4px; border:1px solid #ddd;">
+            <div style="display:flex; flex-wrap:wrap; gap:15px; font-size:0.85rem;">
+                <div><strong>Total ventas: ${facturas.length}</strong></div>
+                <div style="color:#28a745;"><strong>TOTAL Importe: ${totalImporte.toFixed(2)}</strong></div>
+                <div style="color:#dc3545;">Descuento: <strong>${totalDescuento.toFixed(2)}</strong></div>
+                <div><strong>Total: ${totalPagar.toFixed(2)}</strong></div>
+                <div><strong>A Cuenta: ${totalPagado.toFixed(2)}</strong></div>
+                <div><strong>Saldo: 0.00</strong></div>
+                <div style="color:#007bff;"><strong>UTILIDAD Neta: ${totalUtilidad.toFixed(2)}</strong></div>
+            </div>
+        </div>
+    `;
+    
+    document.getElementById('infGenContenido').innerHTML = html;
+}
+
+// ================= INFORME DETALLADO =================
+function buscarInformeDetalle() {
+    console.log('[INFORME DETALLADO] Iniciando búsqueda...');
+    const desde = document.getElementById('infDetFechaDesde').value;
+    const hasta = document.getElementById('infDetFechaHasta').value;
+    const buscar = document.getElementById('infDetBuscar').value;
+    
+    console.log('Parámetros:', { desde, hasta, buscar });
+    
+    const params = new URLSearchParams({
+        fecha_desde: desde,
+        fecha_hasta: hasta,
+        ...(buscar && { buscar })
+    });
+    
+    document.getElementById('infDetContenido').innerHTML = '<p style="color:#999; text-align:center;">Cargando...</p>';
+    
+    console.log('URL:', `/api/reportes/ventas/listado?${params}`);
+    
+    fetch(`/api/reportes/ventas/listado?${params}`)
+        .then(r => {
+            console.log('Respuesta recibida. Status:', r.status);
+            if (!r.ok) throw new Error('Error en la respuesta: ' + r.status);
+            return r.json();
+        })
+        .then(data => {
+            console.log('Datos recibidos. Facturas:', data.length);
+            renderInformeDetalle(data);
+        })
+        .catch(e => {
+            console.error('ERROR INFORME DETALLADO:', e);
+            document.getElementById('infDetContenido').innerHTML = '<p style="color:#c00; text-align:center;"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> Error: ' + e.message + '</p>';
+        });
+}
+
+function renderInformeDetalle(facturas) {
+    if (!facturas || facturas.length === 0) {
+        document.getElementById('infDetContenido').innerHTML = '<p style="padding:20px; text-align:center; color:#999;">No hay datos para mostrar</p>';
+        return;
+    }
+    
+    let totalCantidad = 0;
+    let totalPVenta = 0;
+    let totalDescuentoMonto = 0;
+    let totalVentas = 0;
+    let totalItems = 0;
+    
+    let html = '<table style="width:100%; border-collapse:collapse; font-size:0.77rem;"><thead style="background:#28a745; color:#fff; position:sticky; top:0;"><tr>';
+    html += '<th style="padding:6px; text-align:center; border:1px solid #ccc;">Id Venta</th>';
+    html += '<th style="padding:6px; text-align:left; border:1px solid #ccc;">Fecha Factura</th>';
+    html += '<th style="padding:6px; text-align:center; border:1px solid #ccc;">NIT</th>';
+    html += '<th style="padding:6px; text-align:center; border:1px solid #ccc;">Código</th>';
+    html += '<th style="padding:6px; text-align:left; border:1px solid #ccc;">Nombre Comercial</th>';
+    html += '<th style="padding:6px; text-align:left; border:1px solid #ccc;">Presentación</th>';
+    html += '<th style="padding:6px; text-align:left; border:1px solid #ccc;">Marca</th>';
+    html += '<th style="padding:6px; text-align:right; border:1px solid #ccc;">Cantidad</th>';
+    html += '<th style="padding:6px; text-align:right; border:1px solid #ccc;">P.Venta</th>';
+    html += '<th style="padding:6px; text-align:right; border:1px solid #ccc;">Total P.Venta</th>';
+    html += '<th style="padding:6px; text-align:right; border:1px solid #ccc;">Desc. %</th>';
+    html += '<th style="padding:6px; text-align:right; border:1px solid #ccc;">Desc. Monto</th>';
+    html += '<th style="padding:6px; text-align:right; border:1px solid #ccc;">Total</th>';
+    html += '<th style="padding:6px; text-align:left; border:1px solid #ccc;">Responsable Ventas</th>';
+    html += '';
+    html += '</tr></thead><tbody>';
+    
+    // Iterar sobre facturas y sus detalles
+    facturas.forEach((f, idxFactura) => {
+        const fecha = new Date(f.fecha_emision).toLocaleDateString('es-BO');
+        
+        if (!f.detalles || f.detalles.length === 0) {
+            // Si no hay detalles, mostrar una fila por la factura
+            totalItems++;
+            totalCantidad += 1;
+            const total = parseFloat(f.total) || 0;
+            totalPVenta += total;
+            totalVentas += total;
+            
+            html += `<tr style="border:1px solid #eee; background:#fff;">
+                <td style="padding:6px; border:1px solid #ddd; text-align:center;"><strong>${idxFactura + 1}</strong></td>
+                <td style="padding:6px; border:1px solid #ddd;">${fecha}</td>
+                <td style="padding:6px; border:1px solid #ddd; text-align:center;">${f.cliente?.nit_ci || '1'}</td>
+                <td style="padding:6px; border:1px solid #ddd; text-align:center;">---</td>
+                <td style="padding:6px; border:1px solid #ddd;">Venta Global</td>
+                <td style="padding:6px; border:1px solid #ddd;">---</td>
+                <td style="padding:6px; border:1px solid #ddd;">---</td>
+                <td style="padding:6px; border:1px solid #ddd; text-align:right;"><strong>1.00</strong></td>
+                <td style="padding:6px; border:1px solid #ddd; text-align:right;">${total.toFixed(2)}</td>
+                <td style="padding:6px; border:1px solid #ddd; text-align:right;">${total.toFixed(2)}</td>
+                <td style="padding:6px; border:1px solid #ddd; text-align:right;">0.00</td>
+                <td style="padding:6px; border:1px solid #ddd; text-align:right;">0.00</td>
+                <td style="padding:6px; border:1px solid #ddd; text-align:right;"><strong>${total.toFixed(2)}</strong></td>
+                <td style="padding:6px; border:1px solid #ddd;">${f.vendedor || 'N/A'}</td>
+                
+            </tr>`;
+        } else {
+            // Mostrar una fila por cada detalle/producto
+            f.detalles.forEach((det, idxDet) => {
+                const cantidad = parseFloat(det.cantidad) || 1;
+                const precioUnitario = parseFloat(det.precio_venta) || 0;
+                const subtotal = parseFloat(det.subtotal) || (cantidad * precioUnitario);
+                const descuentoPct = parseFloat(det.descuento_pct) || 0;
+                const descuentoMonto = parseFloat(det.descuento_monto) || 0;
+                const total = subtotal - descuentoMonto;
+                
+                totalItems++;
+                totalCantidad += cantidad;
+                totalPVenta += subtotal;
+                totalDescuentoMonto += descuentoMonto;
+                totalVentas += total;
+                
+                const codigo = det.producto?.codigo || '---';
+                const nombre = det.producto?.nombre_comercial || 'Producto';
+                const presentacion = det.producto?.presentacion || 'N/A';
+                const marca = det.producto?.marca || 'N/A';
+                
+                html += `<tr style="border:1px solid #eee; background:#fff;">
+                    <td style="padding:6px; border:1px solid #ddd; text-align:center;"><strong>${idxFactura + 1}</strong></td>
+                    <td style="padding:6px; border:1px solid #ddd;">${fecha}</td>
+                    <td style="padding:6px; border:1px solid #ddd; text-align:center;">${f.cliente?.nit_ci || '1'}</td>
+                    <td style="padding:6px; border:1px solid #ddd; text-align:center; font-size:0.75rem;">${codigo}</td>
+                    <td style="padding:6px; border:1px solid #ddd; font-size:0.75rem;">${nombre}</td>
+                    <td style="padding:6px; border:1px solid #ddd; font-size:0.75rem;">${presentacion}</td>
+                    <td style="padding:6px; border:1px solid #ddd; font-size:0.75rem;">${marca}</td>
+                    <td style="padding:6px; border:1px solid #ddd; text-align:right;"><strong>${cantidad.toFixed(2)}</strong></td>
+                    <td style="padding:6px; border:1px solid #ddd; text-align:right;">${precioUnitario.toFixed(2)}</td>
+                    <td style="padding:6px; border:1px solid #ddd; text-align:right;">${subtotal.toFixed(2)}</td>
+                    <td style="padding:6px; border:1px solid #ddd; text-align:right;">${descuentoPct.toFixed(2)}</td>
+                    <td style="padding:6px; border:1px solid #ddd; text-align:right;">${descuentoMonto.toFixed(2)}</td>
+                    <td style="padding:6px; border:1px solid #ddd; text-align:right;"><strong>${total.toFixed(2)}</strong></td>
+                    <td style="padding:6px; border:1px solid #ddd; font-size:0.75rem;">${f.vendedor || 'N/A'}</td>
+                    
+                </tr>`;
+            });
+        }
+    });
+    
+    html += '</tbody></table>';
+    
+    // Resumen
+    html += `
+        <div style="margin-top:15px; padding:12px; background:#f5f5f5; border-radius:4px; border:1px solid #ddd;">
+            <div style="display:flex; flex-wrap:wrap; gap:15px; font-size:0.85rem; text-align:right;">
+                <div style="flex:1; text-align:left;"><strong>Total Items: ${totalItems}</strong></div>
+                <div><strong>TOTAL Cantidad: ${totalCantidad.toFixed(2)}</strong></div>
+                <div style="color:#007bff;"><strong>Subtotal: ${totalPVenta.toFixed(2)}</strong></div>
+                <div style="color:#dc3545;">Dto: <strong>${totalDescuentoMonto.toFixed(2)}</strong></div>
+                <div style="color:#28a745;"><strong>Total: ${totalVentas.toFixed(2)}</strong></div>
+                <div style="color:#ffc107;"><strong>UTILIDAD: ${(totalVentas * 0.15).toFixed(2)}</strong></div>
+            </div>
+        </div>
+    `;
+    
+    document.getElementById('infDetContenido').innerHTML = html;
+}
+
+// ================= RÉCORD DE VENTAS =================
+function buscarRecord() {
+    console.log('[RÉCORD DE VENTAS] Iniciando búsqueda...');
+    const desde = document.getElementById('recFechaDesde').value;
+    const hasta = document.getElementById('recFechaHasta').value;
+    const buscar = document.getElementById('recBuscar').value;
+    
+    console.log('Parámetros:', { desde, hasta, buscar });
+    
+    const params = new URLSearchParams({
+        fecha_desde: desde,
+        fecha_hasta: hasta,
+        ...(buscar && { buscar })
+    });
+    
+    document.getElementById('recContenido').innerHTML = '<p style="color:#999; text-align:center;">Cargando...</p>';
+    
+    console.log('URL:', `/api/reportes/ventas/resumen?${params}`);
+    
+    fetch(`/api/reportes/ventas/resumen?${params}`)
+        .then(r => {
+            console.log('Respuesta recibida. Status:', r.status);
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            return r.json();
+        })
+        .then(data => {
+            console.log('Datos de resumen recibidos:', data);
+            renderRecord(data);
+        })
+        .catch(e => {
+            console.error('ERROR RÉCORD:', e);
+            document.getElementById('recContenido').innerHTML = '<p style="color:#c00; text-align:center;"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> Error: ' + e.message + '</p>';
+        });
+}
+
+function renderRecord(data) {
+    let html = '<div style="display:grid; grid-template-columns:1fr 1fr; gap:15px; padding:12px;">';
+    
+    // ═══ TOP PRODUCTOS ═══
+    if (data.top_productos && data.top_productos.length > 0) {
+        html += `
+            <div style="background:#fff; padding:12px; border-radius:4px; border:1px solid #ddd; box-shadow:0 2px 4px rgba(0,0,0,0.1);">
+                <h4 style="margin:0 0 12px; color:#333; font-size:0.95rem; border-bottom:2px solid #ffc107; padding-bottom:6px;"><i class="fa fa-boxes" style="color:#ffc107; margin-right:6px;"></i>Top 10 Productos Vendidos</h4>
+                <table style="width:100%; font-size:0.8rem; border-collapse:collapse;">
+                    <thead>
+                        <tr style="background:#ffc107; color:#333;">
+                            <th style="padding:6px; text-align:left; border:1px solid #ddd;">Producto</th>
+                            <th style="padding:6px; text-align:right; border:1px solid #ddd;">Cantidad</th>
+                            <th style="padding:6px; text-align:right; border:1px solid #ddd;">Monto (Bs.)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+        `;
+        
+        let totalCantProd = 0;
+        let totalMontoProd = 0;
+        data.top_productos.forEach((p, idx) => {
+            const cantidad = parseFloat(p.cantidad) || 0;
+            const monto = parseFloat(p.monto) || 0;
+            totalCantProd += cantidad;
+            totalMontoProd += monto;
+            
+            html += `<tr style="border:1px solid #eee; ${idx % 2 === 0 ? 'background:#f9f9f9;' : ''}">
+                <td style="padding:6px; border:1px solid #ddd; font-size:0.75rem;">${p.nombre || 'N/A'}</td>
+                <td style="padding:6px; border:1px solid #ddd; text-align:right;"><strong>${cantidad.toFixed(2)}</strong></td>
+                <td style="padding:6px; border:1px solid #ddd; text-align:right; color:#28a745;"><strong>${monto.toFixed(2)}</strong></td>
+            </tr>`;
+        });
+        
+        html += `</tbody></table>
+                <div style="margin-top:10px; padding:8px; background:#fff3cd; border-radius:3px; font-size:0.8rem; text-align:right;">
+                    <strong>TOTAL: ${totalCantProd.toFixed(2)} unidades | Bs. ${totalMontoProd.toFixed(2)}</strong>
+                </div>
+            </div>
+        `;
+    }
+    
+    // ═══ TOP CLIENTES ═══
+    if (data.top_clientes && data.top_clientes.length > 0) {
+        html += `
+            <div style="background:#fff; padding:12px; border-radius:4px; border:1px solid #ddd; box-shadow:0 2px 4px rgba(0,0,0,0.1);">
+                <h4 style="margin:0 0 12px; color:#333; font-size:0.95rem; border-bottom:2px solid #007bff; padding-bottom:6px;"><i class="fa fa-users" style="color:#007bff; margin-right:6px;"></i>Top 10 Clientes</h4>
+                <table style="width:100%; font-size:0.8rem; border-collapse:collapse;">
+                    <thead>
+                        <tr style="background:#007bff; color:#fff;">
+                            <th style="padding:6px; text-align:left; border:1px solid #ddd;">Cliente</th>
+                            <th style="padding:6px; text-align:center; border:1px solid #ddd;">NIT</th>
+                            <th style="padding:6px; text-align:right; border:1px solid #ddd;">Compras</th>
+                            <th style="padding:6px; text-align:right; border:1px solid #ddd;">Monto (Bs.)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+        `;
+        
+        let totalCompras = 0;
+        let totalMontoClientes = 0;
+        data.top_clientes.forEach((c, idx) => {
+            const cantidad = parseFloat(c.cantidad) || 0;
+            const total = parseFloat(c.total) || 0;
+            totalCompras += cantidad;
+            totalMontoClientes += total;
+            
+            html += `<tr style="border:1px solid #eee; ${idx % 2 === 0 ? 'background:#f9f9f9;' : ''}">
+                <td style="padding:6px; border:1px solid #ddd; font-size:0.75rem;">${c.nombre || 'N/A'}</td>
+                <td style="padding:6px; border:1px solid #ddd; text-align:center; font-size:0.75rem;">${c.nit_ci || '-'}</td>
+                <td style="padding:6px; border:1px solid #ddd; text-align:right;"><strong>${cantidad.toFixed(0)}</strong></td>
+                <td style="padding:6px; border:1px solid #ddd; text-align:right; color:#28a745;"><strong>${total.toFixed(2)}</strong></td>
+            </tr>`;
+        });
+        
+        html += `</tbody></table>
+                <div style="margin-top:10px; padding:8px; background:#d1ecf1; border-radius:3px; font-size:0.8rem; text-align:right;">
+                    <strong>TOTAL: ${totalCompras.toFixed(0)} compras | Bs. ${totalMontoClientes.toFixed(2)}</strong>
+                </div>
+            </div>
+        `;
+    }
+    
+    // ═══ RÉCORD DIARIO ═══
+    if (data.ventas_por_dia && data.ventas_por_dia.length > 0) {
+        const maxDia = data.ventas_por_dia.reduce((a, b) => (parseFloat(a.total) || 0) > (parseFloat(b.total) || 0) ? a : b);
+        const totalDias = data.ventas_por_dia.reduce((sum, d) => sum + (parseFloat(d.total) || 0), 0);
+        const promedioDia = totalDias / data.ventas_por_dia.length;
+        
+        html += `
+            <div style="background:#fff; padding:12px; border-radius:4px; border:1px solid #ddd; box-shadow:0 2px 4px rgba(0,0,0,0.1);">
+                <h4 style="margin:0 0 12px; color:#333; font-size:0.95rem; border-bottom:2px solid #28a745; padding-bottom:6px;"><i class="fa fa-calendar-days" style="color:#28a745; margin-right:6px;"></i>Récord Diario</h4>
+                <div style="margin-bottom:12px; padding:10px; background:#d4edda; border-radius:3px; border-left:4px solid #28a745;">
+                    <div style="font-size:0.8rem; color:#666; margin-bottom:4px;">Mejor Día:</div>
+                    <div style="font-size:0.9rem; font-weight:bold; color:#28a745;">${new Date(maxDia.fecha).toLocaleDateString('es-BO')}</div>
+                    <div style="font-size:1.5rem; font-weight:bold; color:#28a745; margin-top:4px;">Bs. ${parseFloat(maxDia.total).toFixed(2)}</div>
+                    <div style="font-size:0.75rem; color:#666; margin-top:4px;">${maxDia.cantidad || 0} facturas</div>
+                </div>
+                <table style="width:100%; font-size:0.8rem; border-collapse:collapse;">
+                    <thead>
+                        <tr style="background:#28a745; color:#fff;">
+                            <th style="padding:6px; text-align:left; border:1px solid #ddd;">Fecha</th>
+                            <th style="padding:6px; text-align:right; border:1px solid #ddd;">Facturas</th>
+                            <th style="padding:6px; text-align:right; border:1px solid #ddd;">Monto (Bs.)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+        `;
+        
+        data.ventas_por_dia.forEach((d, idx) => {
+            const monto = parseFloat(d.total) || 0;
+            const pct = (monto / totalDias * 100).toFixed(0);
+            html += `<tr style="border:1px solid #eee; ${idx % 2 === 0 ? 'background:#f9f9f9;' : ''}">
+                <td style="padding:6px; border:1px solid #ddd;">${new Date(d.fecha).toLocaleDateString('es-BO')}</td>
+                <td style="padding:6px; border:1px solid #ddd; text-align:right;"><strong>${d.cantidad || 0}</strong></td>
+                <td style="padding:6px; border:1px solid #ddd; text-align:right;"><strong>${monto.toFixed(2)}</strong> <span style="color:#999; font-size:0.75rem;">(${pct}%)</span></td>
+            </tr>`;
+        });
+        
+        html += `</tbody></table>
+                <div style="margin-top:10px; padding:8px; background:#e7f3ff; border-radius:3px; font-size:0.8rem; text-align:right;">
+                    <strong>Promedio diario: Bs. ${promedioDia.toFixed(2)}</strong>
+                </div>
+            </div>
+        `;
+    }
+    
+    // "Récord por " section was removed per single-business requirement
+    
+    html += '</div>';
+    document.getElementById('recContenido').innerHTML = html;
+}
+
+// ================= IMPRESIÓN DE ARQUEO =================
+function imprimirArqueo(id, a) {
+    if (!a) { alert('Datos del arqueo no disponibles.'); return; }
+    chavixInforme(function(formato) {
+        var esTermico = (formato === 'thermal');
+        var empresa = '__EMPRESA__';
+        var fecha = new Date().toLocaleDateString('es-BO', { year:'numeric', month:'long', day:'numeric' });
+        var hora = new Date().toLocaleTimeString('es-BO', { hour:'2-digit', minute:'2-digit' });
+
+        var usuarioNombre = (a.usuario && a.usuario.name) ? a.usuario.name : (a.usuario_nombre || 'N/A');
+        var fechaCreated = a.created_at ? new Date(a.created_at).toLocaleDateString('es-BO') : '-';
+        var fechaAp = a.fecha_apertura ? new Date(a.fecha_apertura) : null;
+        var fechaCi = a.fecha_cierre ? new Date(a.fecha_cierre) : null;
+        var aperturaStr = fechaAp ? fechaAp.toLocaleDateString('es-BO') + ' ' + fechaAp.toLocaleTimeString('es-BO', {hour:'2-digit', minute:'2-digit'}) : '-';
+        var cierreStr = fechaCi ? fechaCi.toLocaleDateString('es-BO') + ' ' + fechaCi.toLocaleTimeString('es-BO', {hour:'2-digit', minute:'2-digit'}) : '-';
+        var descuento = parseFloat(a.total_descuentos) || 0;
+        var ventaContado = parseFloat(a.total_ventas) || 0;
+        var ingresos = parseFloat(a.total_ingresos) || 0;
+        var declarado = parseFloat(a.monto_cierre) || 0;
+        var diferencia = parseFloat(a.diferencia) || 0;
+        var apertura = parseFloat(a.monto_apertura) || 0;
+        var egresos = parseFloat(a.total_egresos) || 0;
+        var nVentas = parseInt(a.cantidad_ventas) || 0;
+        var esperado = apertura + ventaContado + ingresos - egresos;
+
+        var css = esTermico ? `
+            * { margin:0; padding:0; box-sizing:border-box; }
+            body { font-family:'Courier New',monospace; font-size:10px; width:80mm; padding:5mm; }
+            .titulo { font-size:12px; font-weight:bold; text-align:center; }
+            .sep { border-top:1px dashed #000; margin:4px 0; }
+            .row { display:flex; justify-content:space-between; padding:2px 0; font-size:9px; }
+            .total-row { display:flex; justify-content:space-between; padding:3px 0; font-size:10px; font-weight:bold; }
+            @page{margin:0}@media print { body { margin:0; } }
+        ` : `
+            * { margin:0; padding:0; box-sizing:border-box; }
+            th,td{overflow-wrap:anywhere;word-break:break-word} thead{display:table-header-group} tr{page-break-inside:avoid} body { font-family:'Segoe UI',Arial,sans-serif; font-size:12px; width:100%;max-width:210mm;margin:0 auto;padding:8mm 6mm; }
+            .header { display:flex; justify-content:space-between; margin-bottom:15px; padding-bottom:10px; border-bottom:2px solid #003366; }
+            .empresa { font-size:20px; font-weight:bold; color:#003366; }
+            .titulo { font-size:16px; font-weight:bold; text-align:center; color:#003366; margin:12px 0; text-transform:uppercase; }
+            .info-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px 20px; background:#f5f7fa; padding:10px; border-radius:4px; margin-bottom:15px; }
+            .info-row { display:flex; justify-content:space-between; font-size:11px; padding:3px 0; border-bottom:1px solid #eee; }
+            .label { color:#555; }
+            .value { font-weight:600; }
+            .totales { margin-top:15px; }
+            .total-row { display:flex; justify-content:space-between; padding:6px 10px; border-bottom:1px solid #eee; font-size:12px; }
+            .total-row:nth-child(odd) { background:#f9f9f9; }
+            .grand-total { background:#003366 !important; color:#fff; font-weight:bold; font-size:13px; padding:8px 10px; }
+            .pie { margin-top:20px; text-align:center; font-size:9px; color:#999; border-top:1px solid #ddd; padding-top:8px; }
+            @page{size:letter;margin:10mm}@media print { body { padding:0; } }
+        `;
+
+        var html = '';
+        if (esTermico) {
+            html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Arqueo #' + id + '</title><style>' + css + '</style></head><body>' + (window.chavixBarra||'') + '' +
+                '<div class="titulo">' + empresa + '</div>' +
+                '<div style="text-align:center; font-size:9px; margin-bottom:3px;">ARQUEO DE CAJA #' + id + '</div>' +
+                '<div class="sep"></div>' +
+                '<div class="row"><span>Fecha:</span><span>' + fechaCreated + '</span></div>' +
+                '<div class="row"><span>Responsable:</span><span>' + usuarioNombre + '</span></div>' +
+                '<div class="row"><span>Apertura:</span><span>' + aperturaStr + '</span></div>' +
+                '<div class="row"><span>Cierre:</span><span>' + cierreStr + '</span></div>' +
+                '<div class="sep"></div>' +
+                '<div class="row"><span>Monto apertura:</span><span>' + apertura.toFixed(2) + '</span></div>' +
+                '<div class="row"><span>Ventas (' + nVentas + '):</span><span>' + ventaContado.toFixed(2) + '</span></div>' +
+                '<div class="row"><span>Egresos:</span><span>' + egresos.toFixed(2) + '</span></div>' +
+                '<div class="row"><span>Esperado:</span><span>' + esperado.toFixed(2) + '</span></div>' +
+                '<div class="row"><span>Descuentos:</span><span>' + descuento.toFixed(2) + '</span></div>' +
+                '<div class="row"><span>Total ingresos:</span><span>' + ingresos.toFixed(2) + '</span></div>' +
+                '<div class="row"><span>Declarado:</span><span>' + declarado.toFixed(2) + '</span></div>' +
+                '<div class="sep"></div>' +
+                '<div class="total-row"><span>DIFERENCIA:</span><span>' + diferencia.toFixed(2) + '</span></div>' +
+                '<div class="sep"></div>' +
+                '<div style="text-align:center; font-size:8px; margin-top:4px;">Sistema CHAVIX &bull; ' + fecha + ' ' + hora + '</div>' +
+                '</body></html>';
+        } else {
+            html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Arqueo #' + id + '</title><style>' + css + '</style></head><body>' + (window.chavixBarra||'') + '' +
+                '<div class="header"><div><div class="empresa">' + empresa + '</div><div style="color:#666;font-size:11px;">Sistema de Gestión Farmacéutica</div></div>' +
+                '<div style="text-align:right;font-size:10px;color:#666;"><div>' + fecha + '</div><div>' + hora + '</div></div></div>' +
+                '<div class="titulo">Arqueo de Caja #' + id + '</div>' +
+                '<div class="info-grid">' +
+                '<div class="info-row"><span class="label">Responsable</span><span class="value">' + usuarioNombre + '</span></div>' +
+                '<div class="info-row"><span class="label">Fecha</span><span class="value">' + fechaCreated + '</span></div>' +
+                '<div class="info-row"><span class="label">Apertura</span><span class="value">' + aperturaStr + '</span></div>' +
+                '<div class="info-row"><span class="label">Cierre</span><span class="value">' + cierreStr + '</span></div>' +
+                (a.observacion_cierre ? '<div class="info-row" style="grid-column:1/-1;"><span class="label">Observación</span><span class="value">' + a.observacion_cierre + '</span></div>' : '') +
+                '</div>' +
+                '<div class="totales">' +
+                '<div class="total-row"><span>Monto de Apertura</span><span>Bs ' + apertura.toFixed(2) + '</span></div>' +
+                '<div class="total-row"><span>Total Ventas (' + nVentas + ')</span><span>Bs ' + ventaContado.toFixed(2) + '</span></div>' +
+                '<div class="total-row"><span>Total Egresos</span><span>Bs ' + egresos.toFixed(2) + '</span></div>' +
+                '<div class="total-row"><span>Monto Esperado en Caja</span><span>Bs ' + esperado.toFixed(2) + '</span></div>' +
+                '<div class="total-row"><span>Total Descuentos</span><span>Bs ' + descuento.toFixed(2) + '</span></div>' +
+                '<div class="total-row"><span>Total Ingresos</span><span>Bs ' + ingresos.toFixed(2) + '</span></div>' +
+                '<div class="total-row"><span>Monto Declarado</span><span>Bs ' + declarado.toFixed(2) + '</span></div>' +
+                '<div class="total-row grand-total"><span>DIFERENCIA</span><span>Bs ' + diferencia.toFixed(2) + '</span></div>' +
+                '</div>' +
+                '<div class="pie">Generado por Sistema CHAVIX &nbsp;|&nbsp; ' + fecha + ' ' + hora + '</div>' +
+                '</body></html>';
+        }
+
+        var ventana = chavixVentana('Arqueo de caja');
+        if (!ventana) { alert('Permite ventanas emergentes para imprimir.'); return; }
+        ventana.document.write(html);
+        ventana.document.close();
+        ventana.focus();
+        setTimeout(function() { ventana.print(); }, 600);
+    });
+}
+
+// ================= INICIALIZACIÓN =================
+window.addEventListener('load', function() {
+    inicializarFechas();
+    cargares();
+});
+
+</script>
+
+<!-- Modal: Selector de Formato de Impresión -->
+<div id="modalPrintFormatSelector" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center;">
+    <div style="background:#fff; border-radius:8px; box-shadow:0 4px 20px rgba(0,0,0,0.3); max-width:450px; width:90%; padding:30px; animation:slideDown 0.3s ease-out;">
+        <!-- Encabezado -->
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:25px; border-bottom:2px solid #f0f0f0; padding-bottom:15px;">
+            <h2 style="margin:0; color:#2c3e50; font-size:1.3rem;"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Seleccionar Formato de Impresión</h2>
+            <button aria-label="Cerrar" onclick="cerrarModalFormatoPrint()" style="background:none; border:none; font-size:1.5rem; cursor:pointer; color:#999;"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        </div>
+
+        <!-- Contenido -->
+        <div style="margin-bottom:25px;">
+            <p style="color:#666; font-size:0.95rem; margin-bottom:20px;">Elige el formato en el que deseas imprimir el documento:</p>
+
+            <!-- Opción 1: Hoja Carta -->
+            <div onclick="seleccionarFormatoPrint('letter')" style="cursor:pointer; border:2px solid #e0e0e0; border-radius:6px; padding:18px; margin-bottom:15px; transition:all 0.3s ease; background:#f9f9f9;" onmouseover="this.style.borderColor='#007bff'; this.style.background='#e7f3ff';" onmouseout="this.style.borderColor='#e0e0e0'; this.style.background='#f9f9f9';">
+                <div style="display:flex; align-items:center; gap:15px;">
+                    <div style="font-size:2.5rem; color:#007bff;"><i class="fa-solid fa-file-lines" aria-hidden="true"></i></div>
+                    <div>
+                        <h3 style="margin:0 0 5px 0; color:#2c3e50; font-size:1.05rem; font-weight:600;">Hoja Carta</h3>
+                        <p style="margin:0; color:#888; font-size:0.9rem;">Formato estándar 8.5" × 11"<br>Ideal para archivo y referencia</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Opción 2: Ticket -->
+            <div onclick="seleccionarFormatoPrint('thermal')" style="cursor:pointer; border:2px solid #e0e0e0; border-radius:6px; padding:18px; margin-bottom:15px; transition:all 0.3s ease; background:#f9f9f9;" onmouseover="this.style.borderColor='#28a745'; this.style.background='#e8f5e9';" onmouseout="this.style.borderColor='#e0e0e0'; this.style.background='#f9f9f9';">
+                <div style="display:flex; align-items:center; gap:15px;">
+                    <div style="font-size:2.5rem; color:#28a745;"><i class="fa-solid fa-receipt" aria-hidden="true"></i></div>
+                    <div>
+                        <h3 style="margin:0 0 5px 0; color:#2c3e50; font-size:1.05rem; font-weight:600;">Ticket</h3>
+                        <p style="margin:0; color:#888; font-size:0.9rem;">Papel térmico de 80 mm<br>Para impresoras de tickets</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pie de página -->
+        <div style="display:flex; gap:10px; justify-content:flex-end; border-top:1px solid #f0f0f0; padding-top:15px;">
+            <button onclick="cerrarModalFormatoPrint()" style="background:#6c757d; color:#fff; border:none; padding:10px 20px; border-radius:4px; cursor:pointer; font-size:0.95rem; font-weight:600;">Cancelar</button>
+        </div>
+    </div>
+</div>
+
+<style>
+    @keyframes slideDown {
+        from {
+            opacity: 0;
+            transform: translateY(-20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+</style>
+
+<script>
+    // Variables globales para control del modal
+    let formatoSeleccionadoPrint = null;
+    let callbackFormatoPrint = null;
+
+    // Abrir modal de selección de formato
+    function abrirModalFormatoPrint(callback) {
+        formatoSeleccionadoPrint = null;
+        callbackFormatoPrint = callback;
+        const modal = document.getElementById('modalPrintFormatSelector');
+        if (modal) {
+            modal.style.display = 'flex';
+        }
+    }
+
+    // Cerrar modal de formato
+    function cerrarModalFormatoPrint() {
+        const modal = document.getElementById('modalPrintFormatSelector');
+        if (modal) {
+            modal.style.display = 'none';
+        }
+        formatoSeleccionadoPrint = null;
+        callbackFormatoPrint = null;
+    }
+
+    // Seleccionar formato y proceder
+    function seleccionarFormatoPrint(formato) {
+        formatoSeleccionadoPrint = formato;
+        if (typeof callbackFormatoPrint === 'function') {
+            callbackFormatoPrint(formato);
+        }
+        cerrarModalFormatoPrint();
+    }
+
+    // Cerrar modal al hacer clic fuera
+    document.addEventListener('click', function(event) {
+        const modal = document.getElementById('modalPrintFormatSelector');
+        if (modal && event.target === modal) {
+            cerrarModalFormatoPrint();
+        }
+    });
+
+    // Cerrar modal con tecla ESC
+    document.addEventListener('keydown', function(event) {
+        if (event.key === 'Escape') {
+            cerrarModalFormatoPrint();
+        }
+    });
+</script>
+
+
+<style>
+    /* ===== Responsive tablet + celular (solo < 1024px) ===== */
+    @media screen and (max-width: 1023.98px) {
+        .vi-root .panelTab { overflow-y: auto !important; }
+        .vi-root #tabsBar { -webkit-overflow-scrolling: touch; }
+        .vi-root #tabsBar > div { flex-shrink: 0; white-space: nowrap; min-height: 36px; }
+        .vi-root .panelTab div[style*="justify-content:space-between"] { flex-wrap: wrap; gap: 6px; }
+        .vi-root .panelTab div:has(> [id^="jspread-"]) { min-height: 360px !important; }
+        .vi-root .panelTab button { min-height: 36px; }
+        .vi-root .panelTab canvas, .vi-root .panelTab img { max-width: 100%; height: auto; }
+        .vi-root .panelTab input[type="text"], .vi-root .panelTab input[type="date"], .vi-root .panelTab input[type="number"], .vi-root .panelTab select { min-height: 36px; }
+        #modalPrintFormatSelector > div { max-height: 92vh; overflow-y: auto; }
+    }
+    @media screen and (max-width: 767.98px) {
+        .vi-root .panelTab input[type="text"], .vi-root .panelTab input[type="date"], .vi-root .panelTab input[type="number"], .vi-root .panelTab select { font-size: 16px !important; min-height: 40px; min-width: 0 !important; }
+        .vi-root .panelTab input[type="text"], .vi-root .panelTab select { max-width: 100%; }
+        .vi-root .panelTab button { min-height: 40px; }
+        #modalPrintFormatSelector > div { width: 94% !important; padding: 16px !important; }
+        #modalPrintFormatSelector h2 { font-size: 1.05rem !important; }
+    }
+
+    @media screen and (max-width: 1023.98px) {
+        .vi-root .panelTab > div:first-child > div, .vi-root .panelTab > div:first-child > div > div:first-child { flex-wrap: wrap; }
+        .vi-root [id$="Contenido"] table, .vi-root #arquecontenido table { min-width: 680px; }
+        .vi-root [id$="Contenido"], .vi-root #arquecontenido { overflow-x: auto; }
+    }
+    @media screen and (max-width: 767.98px) {
+        .vi-root .panelTab > div:first-child > div > div { flex: 1 1 140px; min-width: 0; }
+        .vi-root .panelTab > div:first-child input, .vi-root .panelTab > div:first-child select { width: 100%; box-sizing: border-box; }
+        #recContenido > div[style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+        .vi-root #emptyState p { text-align: center; padding: 0 12px; font-size: 1rem !important; }
+    }
+</style>
+
+<style>
+    /* ===== Responsive 2ª pasada (solo < 1024px) ===== */
+    @media screen and (max-width: 1023.98px) {
+        .vi-root #tabsBar > div > span[onclick] { padding: 8px 6px; margin: -8px -2px -8px 0 !important; }
+        .vi-root #menuVentasDropdown, .vi-root #menuInventarioDropdown, .vi-root [id$="Dropdown"] { max-width: calc(100vw - 24px); min-width: 0 !important; width: max-content; }
+        .vi-root [id$="Dropdown"] a { padding-top: 12px !important; padding-bottom: 12px !important; }
+        .vi-root .panelTab > div > div[style*="display:flex; gap:8px"] { flex-wrap: wrap; }
+        .vi-root .panelTab div[style*="justify-content:flex-end"] { flex-wrap: wrap; }
+        .vi-root .jexcel_container { max-width: 100% !important; }
+        .vi-root .panelTab div[style*="border-top:2px solid"] { flex-wrap: wrap; gap: 6px; }
+    }
+</style>

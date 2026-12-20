@@ -1,0 +1,548 @@
+[
+    {
+        "clave": "empresa_nombre",
+        "valor": "CHAVIX",
+        "tipo": "texto",
+        "grupo": "empresa",
+        "descripcion": "Nombre de la empresa"
+    },
+    {
+        "clave": "empresa_nombre_negocio",
+        "valor": "",
+        "tipo": "texto",
+        "grupo": "empresa",
+        "descripcion": "Nombre comercial para impresión; no se envía a SIAT"
+    },
+    {
+        "clave": "empresa_nit",
+        "valor": "",
+        "tipo": "texto",
+        "grupo": "empresa",
+        "descripcion": "NIT de la empresa"
+    },
+    {
+        "clave": "empresa_direccion",
+        "valor": "",
+        "tipo": "texto",
+        "grupo": "empresa",
+        "descripcion": "Dirección principal"
+    },
+    {
+        "clave": "empresa_telefono",
+        "valor": "",
+        "tipo": "texto",
+        "grupo": "empresa",
+        "descripcion": "Teléfono principal"
+    },
+    {
+        "clave": "empresa_ciudad",
+        "valor": "",
+        "tipo": "texto",
+        "grupo": "empresa",
+        "descripcion": "Ciudad"
+    },
+    {
+        "clave": "empresa_email",
+        "valor": "",
+        "tipo": "texto",
+        "grupo": "empresa",
+        "descripcion": "Email de contacto"
+    },
+    {
+        "clave": "empresa_website",
+        "valor": "",
+        "tipo": "texto",
+        "grupo": "empresa",
+        "descripcion": "Sitio web de la empresa"
+    },
+    {
+        "clave": "empresa_logo_path",
+        "valor": "public\/images\/logo.png",
+        "tipo": "texto",
+        "grupo": "empresa",
+        "descripcion": "Ruta del logo relativo al proyecto"
+    },
+    {
+        "clave": "empresa_sucursal",
+        "valor": "0",
+        "tipo": "texto",
+        "grupo": "empresa",
+        "descripcion": "Número de sucursal"
+    },
+    {
+        "clave": "sitio_nombre",
+        "valor": "Mi Farmacia",
+        "tipo": "texto",
+        "grupo": "general",
+        "descripcion": "Nombre del sitio o aplicación"
+    },
+    {
+        "clave": "sitio_url",
+        "valor": "",
+        "tipo": "texto",
+        "grupo": "general",
+        "descripcion": "URL pública del sitio"
+    },
+    {
+        "clave": "sitio_email",
+        "valor": "",
+        "tipo": "texto",
+        "grupo": "general",
+        "descripcion": "Email general de notificaciones"
+    },
+    {
+        "clave": "locale",
+        "valor": "es",
+        "tipo": "texto",
+        "grupo": "general",
+        "descripcion": "Idioma por defecto"
+    },
+    {
+        "clave": "timezone",
+        "valor": "America\/La_Paz",
+        "tipo": "texto",
+        "grupo": "general",
+        "descripcion": "Zona horaria del sistema"
+    },
+    {
+        "clave": "moneda_simbolo",
+        "valor": "Bs",
+        "tipo": "texto",
+        "grupo": "moneda",
+        "descripcion": "Símbolo de moneda"
+    },
+    {
+        "clave": "moneda_nombre",
+        "valor": "Bolivianos",
+        "tipo": "texto",
+        "grupo": "moneda",
+        "descripcion": "Nombre de la moneda"
+    },
+    {
+        "clave": "moneda_codigo",
+        "valor": "BOB",
+        "tipo": "texto",
+        "grupo": "moneda",
+        "descripcion": "Código ISO de moneda"
+    },
+    {
+        "clave": "iva_porcentaje",
+        "valor": "13",
+        "tipo": "numero",
+        "grupo": "impuestos",
+        "descripcion": "Porcentaje de IVA"
+    },
+    {
+        "clave": "it_porcentaje",
+        "valor": "3",
+        "tipo": "numero",
+        "grupo": "impuestos",
+        "descripcion": "Porcentaje de IT"
+    },
+    {
+        "clave": "mostrar_impuestos_ticket",
+        "valor": "1",
+        "tipo": "boolean",
+        "grupo": "impuestos",
+        "descripcion": "Mostrar impuestos en ticket (1|0)"
+    },
+    {
+        "clave": "stock_minimo_alerta",
+        "valor": "5",
+        "tipo": "numero",
+        "grupo": "inventario",
+        "descripcion": "Stock mínimo para alertas"
+    },
+    {
+        "clave": "factura_tipo_documento",
+        "valor": "nota_venta",
+        "tipo": "texto",
+        "grupo": "facturacion",
+        "descripcion": "Tipo de documento (nota_venta|factura)"
+    },
+    {
+        "clave": "factura_leyenda",
+        "valor": "Ley N° 453: Tienes derecho a recibir información sobre las características y contenidos de los servicios que utilices.",
+        "tipo": "textarea",
+        "grupo": "facturacion",
+        "descripcion": "Leyenda impresa en factura y enviada a SIAT"
+    },
+    {
+        "clave": "siat_leyenda",
+        "valor": "Ley N° 453: Tienes derecho a recibir información sobre las características y contenidos de los servicios que utilices.",
+        "tipo": "textarea",
+        "grupo": "facturacion",
+        "descripcion": "Leyenda SIAT obligatoria en el XML (Ley N° 453)"
+    },
+    {
+        "clave": "factura_numero_punto_venta",
+        "valor": "0",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Número de Punto de Venta"
+    },
+    {
+        "clave": "factura_cod_autorizacion",
+        "valor": "",
+        "tipo": "texto",
+        "grupo": "facturacion",
+        "descripcion": "COD. AUTORIZACIÓN SIFI"
+    },
+    {
+        "clave": "factura_numero_actual",
+        "valor": "1",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Último número de factura emitida"
+    },
+    {
+        "clave": "factura_mostrar_ciudad",
+        "valor": "1",
+        "tipo": "boolean",
+        "grupo": "facturacion",
+        "descripcion": "Mostrar ciudad en factura (1|0)"
+    },
+    {
+        "clave": "factura_mostrar_qr",
+        "valor": "1",
+        "tipo": "boolean",
+        "grupo": "facturacion",
+        "descripcion": "Mostrar código QR en factura (1|0)"
+    },
+    {
+        "clave": "invoice_letter_background_path",
+        "valor": "",
+        "tipo": "texto",
+        "grupo": "facturacion",
+        "descripcion": "Imagen de fondo para factura en hoja carta"
+    },
+    {
+        "clave": "ticket_ancho",
+        "valor": "72",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Ancho del ticket en mm"
+    },
+    {
+        "clave": "siat_codigo_sistema",
+        "valor": "2273FE07063BA346F11D6",
+        "tipo": "texto",
+        "grupo": "facturacion",
+        "descripcion": "Código del sistema SIAT"
+    },
+    {
+        "clave": "siat_codigo_ambiente",
+        "valor": "2",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Ambiente SIAT: 1=Producción, 2=Pruebas"
+    },
+    {
+        "clave": "siat_codigo_modalidad",
+        "valor": "2",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Modalidad SIAT"
+    },
+    {
+        "clave": "siat_codigo_tipo_emision",
+        "valor": "1",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Tipo de emisión SIAT"
+    },
+    {
+        "clave": "siat_codigo_tipo_factura",
+        "valor": "1",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Tipo de factura SIAT"
+    },
+    {
+        "clave": "siat_codigo_documento_sector",
+        "valor": "1",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Documento sector SIAT"
+    },
+    {
+        "clave": "siat_codigo_sucursal",
+        "valor": "0",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Código de sucursal SIAT"
+    },
+    {
+        "clave": "siat_codigo_punto_venta",
+        "valor": "0",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Código de punto de venta SIAT"
+    },
+    {
+        "clave": "siat_codigo_moneda",
+        "valor": "1",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Código de moneda SIAT"
+    },
+    {
+        "clave": "siat_tipo_cambio",
+        "valor": "1",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Tipo de cambio SIAT"
+    },
+    {
+        "clave": "siat_usuario_facturacion",
+        "valor": "",
+        "tipo": "texto",
+        "grupo": "facturacion",
+        "descripcion": "Usuario de facturación SIAT"
+    },
+    {
+        "clave": "siat_codigo_metodo_pago_default",
+        "valor": "1",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Método de pago por defecto"
+    },
+    {
+        "clave": "siat_codigo_tipo_documento_default",
+        "valor": "5",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Tipo de documento por defecto"
+    },
+    {
+        "clave": "siat_unidad_medida_default",
+        "valor": "58",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Unidad de medida por defecto"
+    },
+    {
+        "clave": "siat_factura_compra_venta_xsd_path",
+        "valor": "storage\/app\/schemas\/facturaCompraVenta.xsd",
+        "tipo": "texto",
+        "grupo": "facturacion",
+        "descripcion": "Ruta del XSD de factura compra venta"
+    },
+    {
+        "clave": "invoice_paper_size",
+        "valor": "A4",
+        "tipo": "texto",
+        "grupo": "facturacion",
+        "descripcion": "Tamaño de papel (A4,A5,LETTER,TICKET)"
+    },
+    {
+        "clave": "invoice_orientation",
+        "valor": "portrait",
+        "tipo": "texto",
+        "grupo": "facturacion",
+        "descripcion": "Orientación del papel (portrait|landscape)"
+    },
+    {
+        "clave": "invoice_margin_top",
+        "valor": "10",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Margen superior (mm)"
+    },
+    {
+        "clave": "invoice_margin_right",
+        "valor": "10",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Margen derecho (mm)"
+    },
+    {
+        "clave": "invoice_margin_bottom",
+        "valor": "10",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Margen inferior (mm)"
+    },
+    {
+        "clave": "invoice_margin_left",
+        "valor": "10",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Margen izquierdo (mm)"
+    },
+    {
+        "clave": "invoice_printer_name",
+        "valor": "",
+        "tipo": "texto",
+        "grupo": "facturacion",
+        "descripcion": "Nombre de impresora por defecto"
+    },
+    {
+        "clave": "invoice_printer_type",
+        "valor": "thermal",
+        "tipo": "texto",
+        "grupo": "facturacion",
+        "descripcion": "Tipo de impresora (thermal|laser)"
+    },
+    {
+        "clave": "invoice_print_copies",
+        "valor": "1",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Copias a imprimir por factura"
+    },
+    {
+        "clave": "invoice_ticket_width_mm",
+        "valor": "80",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Ancho del ticket en mm (térmica)"
+    },
+    {
+        "clave": "invoice_ticket_offset_mm",
+        "valor": "0",
+        "tipo": "numero",
+        "grupo": "impresoras",
+        "descripcion": "Ajuste horizontal del contenido del ticket en mm"
+    },
+    {
+        "clave": "invoice_include_logo",
+        "valor": "1",
+        "tipo": "boolean",
+        "grupo": "facturacion",
+        "descripcion": "Incluir logo en factura (1|0)"
+    },
+    {
+        "clave": "invoice_logo_path",
+        "valor": "public\/images\/logo.png",
+        "tipo": "texto",
+        "grupo": "facturacion",
+        "descripcion": "Ruta del logo relativo al proyecto"
+    },
+    {
+        "clave": "invoice_footer_text",
+        "valor": "",
+        "tipo": "textarea",
+        "grupo": "facturacion",
+        "descripcion": "Texto de pie de factura"
+    },
+    {
+        "clave": "invoice_decimal_places",
+        "valor": "2",
+        "tipo": "numero",
+        "grupo": "facturacion",
+        "descripcion": "Decimales en montos"
+    },
+    {
+        "clave": "invoice_product_names_bold",
+        "valor": "0",
+        "tipo": "boolean",
+        "grupo": "facturacion",
+        "descripcion": "Imprimir nombres de productos en negrita (1|0)"
+    },
+    {
+        "clave": "invoice_thermal_charset",
+        "valor": "CP437",
+        "tipo": "texto",
+        "grupo": "facturacion",
+        "descripcion": "Charset para impresora térmica"
+    },
+    {
+        "clave": "invoice_thermal_cut",
+        "valor": "1",
+        "tipo": "boolean",
+        "grupo": "facturacion",
+        "descripcion": "Cortar papel después de imprimir (1|0)"
+    },
+    {
+        "clave": "invoice_thermal_open_cash",
+        "valor": "0",
+        "tipo": "boolean",
+        "grupo": "facturacion",
+        "descripcion": "Abrir cajón de efectivo (1|0)"
+    },
+    {
+        "clave": "invoice_show_taxes",
+        "valor": "1",
+        "tipo": "boolean",
+        "grupo": "facturacion",
+        "descripcion": "Mostrar impuestos en factura (1|0)"
+    },
+    {
+        "clave": "factura_descuento_por_producto",
+        "valor": "0",
+        "tipo": "boolean",
+        "grupo": "facturacion",
+        "descripcion": "Activar descuento individual por producto en facturación (1|0)"
+    },
+    {
+        "clave": "factura_mostrar_precio_compra",
+        "valor": "0",
+        "tipo": "boolean",
+        "grupo": "facturacion",
+        "descripcion": "Mostrar precio de compra por producto en facturación (1|0)"
+    },
+    {
+        "clave": "factura_buscar_cliente_nombre",
+        "valor": "0",
+        "tipo": "boolean",
+        "grupo": "facturacion",
+        "descripcion": "Buscar cliente por nombre con doble Enter en el campo Nombre Fiscal (1|0)"
+    },
+    {
+        "clave": "ventas_catalogo_tabla_resize",
+        "valor": "1",
+        "tipo": "boolean",
+        "grupo": "facturacion",
+        "descripcion": "Habilitar resize y drag de columnas en el catálogo de ventas\/facturación (1 = jspreadsheet interactivo, 0 = tabla HTML simple)"
+    },
+    {
+        "clave": "ui_guardar_resize_columnas",
+        "valor": "1",
+        "tipo": "boolean",
+        "grupo": "interfaz",
+        "descripcion": "Guardar tamaño de columnas en tablas (1|0)"
+    },
+    {
+        "clave": "printer_connection_type",
+        "valor": "usb",
+        "tipo": "texto",
+        "grupo": "impresoras",
+        "descripcion": "Tipo de conexión: usb | network"
+    },
+    {
+        "clave": "printer_name",
+        "valor": "",
+        "tipo": "texto",
+        "grupo": "impresoras",
+        "descripcion": "Nombre de impresora USB instalada en el sistema"
+    },
+    {
+        "clave": "printer_default_name",
+        "valor": "",
+        "tipo": "texto",
+        "grupo": "impresoras",
+        "descripcion": "Nombre de impresora (para Electron\/CUPS)"
+    },
+    {
+        "clave": "printer_output_method",
+        "valor": "electron",
+        "tipo": "texto",
+        "grupo": "impresoras",
+        "descripcion": "Método de salida (electron|tcp|cups|file)"
+    },
+    {
+        "clave": "printer_host",
+        "valor": "",
+        "tipo": "texto",
+        "grupo": "impresoras",
+        "descripcion": "IP de impresora térmica de red (ej: 192.168.1.100)"
+    },
+    {
+        "clave": "printer_port",
+        "valor": "9100",
+        "tipo": "numero",
+        "grupo": "impresoras",
+        "descripcion": "Puerto TCP de impresora (estándar: 9100)"
+    }
+]

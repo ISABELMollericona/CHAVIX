@@ -1,0 +1,95 @@
+/* ===== CUSTOM SCROLLBAR STYLES ===== */
+
+/* Scrollbar Chrome/Edge/Safari */
+::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+}
+
+::-webkit-scrollbar-track {
+    background: #f5f5f5;
+    border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: linear-gradient(to bottom, #0d6e8a, #06b6d4);
+    border-radius: 10px;
+    border: 2px solid #f5f5f5;
+    min-height: 40px;
+    box-shadow: inset 0 0 2px rgba(0,0,0,0.1);
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(to bottom, #0a5c73, #0891b2);
+    border-color: #e0e0e0;
+    box-shadow: inset 0 0 4px rgba(0,0,0,0.2);
+}
+
+::-webkit-scrollbar-thumb:active {
+    background: linear-gradient(to bottom, #084860, #0584a6);
+}
+
+/* Firefox */
+* {
+    scrollbar-color: #06b6d4 #f5f5f5;
+    scrollbar-width: thin;
+}
+
+/* ===== TABLE & CONTENT BACKGROUNDS ===== */
+
+/* Usuarios y Roles */
+.ur-table-wrap {
+    background-color: #ffffff !important;
+}
+
+/* Compras */
+[style*="flex:1"][style*="overflow"] {
+    background-color: #ffffff;
+}
+
+/* jspreadsheet containers */
+#jspread-usuarios,
+#jspread-roles,
+#jspread-compra,
+#jspread-registro,
+#jspread-informe,
+#jspread-cuentas,
+#jspread-movimientos,
+#jspread-balance,
+#jspread-panelProductosCompra,
+#registroSIATContenido,
+#infGenContenido,
+#infDetContenido,
+#recVentasContenido,
+#arqueoCierreContenido,
+#notaDebitoCreditoContenido {
+    background-color: #ffffff;
+}
+
+/* Panels and containers */
+.permisos-body,
+.ur-modal-body,
+.modal-body,
+.panel-content {
+    background-color: #ffffff;
+}
+
+/* Ensure jspreadsheet cells are visible */
+.jexcel {
+    background-color: #ffffff;
+}
+
+.jexcel td {
+    background-color: #ffffff;
+}
+
+.jexcel tbody tr:hover {
+    background-color: #f5f8fb;
+}
+
+
+
+/* ===== RESPONSIVE: scrollbars mas delgadas en tactil (solo < 1024px) ===== */
+@media screen and (max-width: 1023.98px) {
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+}

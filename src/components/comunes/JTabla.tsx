@@ -27,6 +27,7 @@ function aHtml(n: React.ReactNode, reg: (f: () => void) => number): string {
   if (p.style) attrs += ` style="${esc(Object.entries(p.style).map(([k, v]) => `${kebab(k)}:${typeof v === "number" && k !== "fontWeight" ? v + "px" : v}`).join(";"))}"`;
   if (p.title) attrs += ` title="${esc(p.title)}"`;
   if (p.href) attrs += ` href="${esc(p.href)}"`;
+  if (p.target) attrs += ` target="${esc(p.target)}"`;
   if (typeof p.onClick === "function") { const h = p.onClick; attrs += ` data-jx-h="${reg(() => h({ stopPropagation() {}, preventDefault() {} }))}"`; }
   return VOID.has(tag) ? `<${tag}${attrs}>` : `<${tag}${attrs}>${aHtml(p.children, reg)}</${tag}>`;
 }

@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import JTabla from "@/components/comunes/JTabla";
 import { useCallback, useEffect, useState } from "react";
 import { Alertas, Modal, api, fmt, hoy, inicioMes, msgErr, trunc, useAlerta } from "../ui";
 
@@ -80,19 +81,9 @@ function Inner() {
         <input className="fz-in" style={{ flex: 1 }} placeholder="Buscar..." value={txt} onChange={(e) => setTxt(e.target.value)} />
       </div>
       <div className="fz-tablewrap">
-        <table className="fz-table" style={{ minWidth: 1000 }}>
-          <thead><tr><th>Fecha</th><th>Tipo<br />Documento</th><th>Nro.<br />Documento</th><th>Nro.<br />Factura</th><th>Deudor/Acreedor</th><th>Glosa</th><th>Método<br />Pago</th>
-            <th className="fz-r">Ingreso</th><th className="fz-r">Salida</th><th>Responsable de<br />Cobro/Pago</th><th>Estado</th></tr></thead>
-          <tbody>
-            {cargando ? <tr><td colSpan={11} className="fz-empty"><i className="fas fa-spinner fa-spin" /> Cargando...</td></tr>
-              : !filas.length ? <tr><td colSpan={11} className="fz-empty"><i className="fas fa-inbox" /> Sin registros para el período seleccionado</td></tr>
-              : filas.map((m, i) => (
-                <tr key={i} className={sel === m ? "sel" : ""} style={{ cursor: "pointer" }} onClick={() => setSel(m)}>
-                  <td>{m.fecha || "—"}</td><td>{m.tipo_documento || "—"}</td><td>{m.nro_documento ?? "—"}</td><td>{m.nro_factura ?? "—"}</td>
-                  <td>{trunc(m.deudor_acreedor, 22)}</td><td>{trunc(m.glosa, 20)}</td><td>{trunc(m.metodo_pago, 8)}</td>
-                  <td className="fz-r"><b>{fmt(m.ingreso)}</b></td><td className="fz-r"><b>{fmt(m.salida)}</b></td><td>{trunc(m.responsable, 14)}</td><td>{m.estado || "—"}</td></tr>))}
-          </tbody>
-        </table>
+        <JTabla clave="finanzas_flujo_caja" alto={420} vacio={cargando ? "CARGANDO..." : "SIN REGISTROS PARA EL PERÍODO SELECCIONADO"} onRow={(i) => setSel(filas[i])}
+          cols={[{ titulo: "Fecha", w: 100 }, { titulo: "Tipo Documento", w: 110 }, { titulo: "Nro. Documento", w: 110 }, { titulo: "Nro. Factura", w: 100 }, { titulo: "Deudor/Acreedor", w: 170 }, { titulo: "Glosa", w: 150 }, { titulo: "Método Pago", w: 90 }, { titulo: "Ingreso", w: 90, align: "right" }, { titulo: "Salida", w: 90, align: "right" }, { titulo: "Responsable de Cobro/Pago", w: 130 }, { titulo: "Estado", w: 90 }]}
+          rows={cargando ? [] : filas.map((m: any) => [m.fecha || "—", m.tipo_documento || "—", m.nro_documento ?? "—", m.nro_factura ?? "—", trunc(m.deudor_acreedor, 22), trunc(m.glosa, 20), trunc(m.metodo_pago, 8), <b key="i">{fmt(m.ingreso)}</b>, <b key="s">{fmt(m.salida)}</b>, trunc(m.responsable, 14), m.estado || "—"])} />
       </div>
       <div className="fz-totales">
         <span><span className="l">Saldo anterior:</span><span className={cls(res.saldo_anterior)}>{fmt(res.saldo_anterior)}</span></span>

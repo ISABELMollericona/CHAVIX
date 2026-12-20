@@ -1,4 +1,5 @@
 "use client";
+import JTabla from "@/components/comunes/JTabla";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useState } from "react";
 import { Alertas, Badge, Modal, api, fmt, hoy, inicioMes, msgErr, useAlerta } from "../ui";
@@ -39,13 +40,10 @@ function Inner() {
         <div className="fz-fld"><label>Desde</label><input type="date" value={f.desde} onChange={(e) => setF({ ...f, desde: e.target.value })} /></div>
         <div className="fz-fld"><label>Hasta</label><input type="date" value={f.hasta} onChange={(e) => setF({ ...f, hasta: e.target.value })} /></div>
         <button className="fz-btn" onClick={cargar}>Buscar</button><button className="fz-btn sec" onClick={reporte}>Reporte</button></div>
-        <div style={{ overflowX: "auto" }}><table className="fz-table"><thead><tr><th>#</th><th>Comprobante</th><th>Usuario</th><th>Beneficiario</th><th>Concepto</th><th className="fz-r">Fondo</th><th className="fz-r">Gasto</th><th>Estado</th><th>Acciones</th></tr></thead>
-          <tbody>{!rows.length ? <tr><td colSpan={9} className="fz-empty"><i className="fas fa-inbox" /> Sin registros</td></tr> : rows.map((c) => <tr key={c.id}>
-            <td>{c.id}</td><td>{c.numero_comprobante || "—"}</td><td>{c.usuario?.nombre || "—"}</td><td>{c.beneficiario}</td><td>{c.concepto}</td><td className="fz-r">${fmt(c.monto_fondo)}</td>
-            <td className="fz-r">{c.monto_gasto != null ? "$" + fmt(c.monto_gasto) : "—"}</td><td><Badge v={c.estado} /></td>
-            <td style={{ display: "flex", gap: 4 }}>
-              {c.estado === "PENDIENTE" && <><button className="fz-btn ok sm" onClick={() => setAccion({ tipo: "aprobar", c, v: "", obs: "" })}>Aprobar</button><button className="fz-btn bad sm" onClick={() => setAccion({ tipo: "rechazar", c, v: "", obs: "" })}>Rechazar</button></>}
-              <a className="fz-btn sec sm" style={{ textDecoration: "none" }} target="_blank" href={`/finanzas/imprimir/caja-chica/${c.id}`}>Imprimir</a>{c.estado === "APROBADO" && <button className="fz-btn sm" onClick={() => setAccion({ tipo: "gasto", c, v: "", obs: "" })}>Registrar gasto</button>}</td></tr>)}</tbody></table></div></div>
+        <div style={{ overflowX: "auto" }}><JTabla clave="finanzas_caja_chica" cols={[{ titulo: "#", w: 50 }, { titulo: "Comprobante", w: 120 }, { titulo: "Usuario" }, { titulo: "Beneficiario" }, { titulo: "Concepto" }, { titulo: "Fondo", w: 100, align: "right" }, { titulo: "Gasto", w: 100, align: "right" }, { titulo: "Estado", w: 110 }, { titulo: "Acciones", w: 300 }]}
+          rows={rows.map((c) => [c.id, c.numero_comprobante || "—", c.usuario?.nombre || "—", c.beneficiario, c.concepto, "$" + fmt(c.monto_fondo), c.monto_gasto != null ? "$" + fmt(c.monto_gasto) : "—", <Badge key="e" v={c.estado} />,
+            <>{c.estado === "PENDIENTE" && <><button className="fz-btn ok sm" onClick={() => setAccion({ tipo: "aprobar", c, v: "", obs: "" })}>Aprobar</button><button className="fz-btn bad sm" onClick={() => setAccion({ tipo: "rechazar", c, v: "", obs: "" })}>Rechazar</button></>}
+              <a className="fz-btn sec sm" style={{ textDecoration: "none" }} target="_blank" href={`/finanzas/imprimir/caja-chica/${c.id}`}>Imprimir</a>{c.estado === "APROBADO" && <button className="fz-btn sm" onClick={() => setAccion({ tipo: "gasto", c, v: "", obs: "" })}>Registrar gasto</button>}</>])} /></div></div>
       {nuevo && <Modal titulo="Solicitar Caja Chica" icono="fa-wallet" clase="prim" onClose={() => setNuevo(null)} pie={<><button className="fz-btn sec" onClick={() => setNuevo(null)}>Cancelar</button><button className="fz-btn" onClick={solicitar}>Solicitar</button></>}>
         <div className="f"><label>Número de Comprobante</label><input value={nuevo.numero_comprobante} onChange={sn("numero_comprobante")} /></div>
         <div className="f"><label>Monto del fondo *</label><input type="number" min="1" step="0.01" value={nuevo.monto_fondo} onChange={sn("monto_fondo")} /></div>
@@ -56,8 +54,10 @@ function Inner() {
         {accion.tipo === "gasto" && <div className="f"><label>Monto del gasto (fondo ${fmt(accion.c.monto_fondo)})</label><input type="number" min="0.01" step="0.01" value={accion.v} onChange={(e) => setAccion({ ...accion, v: e.target.value })} /></div>}
         <div className="f"><label>{accion.tipo === "gasto" ? "Observaciones del Gasto" : "Observaciones"}{accion.tipo === "rechazar" ? " *" : ""}</label><textarea rows={3} value={accion.obs} onChange={(e) => setAccion({ ...accion, obs: e.target.value })} /></div></Modal>}
       {rep && <Modal titulo="Reporte de Caja Chica" clase="prim" ancho={700} onClose={() => setRep(null)}>
-        <h4>Resumen por estado</h4><table className="fz-table"><thead><tr><th>Estado</th><th>Cantidad</th><th>Solicitado</th><th>Gastado</th></tr></thead><tbody>{(rep.resumen_por_estado || []).map((r: any) => <tr key={r.estado}><td>{r.estado}</td><td>{r.cantidad}</td><td>${fmt(r.solicitado)}</td><td>${fmt(r.gastado)}</td></tr>)}</tbody></table>
-        <h4>Resumen por usuario</h4><table className="fz-table"><thead><tr><th>Usuario</th><th>Solicitudes</th><th>Solicitado</th><th>Gastado</th></tr></thead><tbody>{(rep.resumen_por_usuario || []).map((r: any) => <tr key={r.name}><td>{r.name}</td><td>{r.solicitudes}</td><td>${fmt(r.total_solicitado)}</td><td>${fmt(r.total_gastado)}</td></tr>)}</tbody></table></Modal>}
+        <h4>Resumen por estado</h4><JTabla clave="finanzas_cc_res_estado" alto={200} cols={[{ titulo: "Estado" }, { titulo: "Cantidad", w: 90, align: "right" }, { titulo: "Solicitado", w: 110, align: "right" }, { titulo: "Gastado", w: 110, align: "right" }]}
+          rows={(rep.resumen_por_estado || []).map((r: any) => [r.estado, r.cantidad, "$" + fmt(r.solicitado), "$" + fmt(r.gastado)])} />
+        <h4>Resumen por usuario</h4><JTabla clave="finanzas_cc_res_usuario" alto={200} cols={[{ titulo: "Usuario" }, { titulo: "Solicitudes", w: 90, align: "right" }, { titulo: "Solicitado", w: 110, align: "right" }, { titulo: "Gastado", w: 110, align: "right" }]}
+          rows={(rep.resumen_por_usuario || []).map((r: any) => [r.name, r.solicitudes, "$" + fmt(r.total_solicitado), "$" + fmt(r.total_gastado)])} /></Modal>}
     </div>);
 }
 export default function CajaChica() { return <Alertas><Inner /></Alertas>; }

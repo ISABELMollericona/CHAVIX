@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import JTabla from "@/components/comunes/JTabla";
 import AccesoAvanzadoGate from "@/components/comunes/AccesoAvanzadoGate";
 
 type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -172,8 +173,8 @@ function Detalle({ r }: { r: J }) {
       {kv("Cliente", c?.nombre)}{kv("Documento", c?.documento)}{kv("Vendedor", f.usuario)}{kv("Recepción SIN", f.recepcion)}{f.motivo_anulacion && kv("Motivo anulación", f.motivo_anulacion)}
     </div>
     <div style={{ margin: "6px 0", wordBreak: "break-all" }}><span style={{ color: "#64748b" }}>CUF:</span> <code>{f.cuf || "—"}</code></div>
-    <table className="nf-tbl" style={{ marginTop: 8 }}><thead><tr><th>Código</th><th>Producto</th><th>Lote</th><th style={{ textAlign: "right" }}>Cant.</th><th style={{ textAlign: "right" }}>Precio</th><th>Desc.</th><th style={{ textAlign: "right" }}>Subtotal</th></tr></thead>
-      <tbody>{r.lineas.map((l: J, i: number) => <tr key={i}><td>{l.codigo}</td><td>{l.producto}</td><td>{l.lote}</td><td style={{ textAlign: "right" }}>{l.cantidad}</td><td style={{ textAlign: "right" }}>{m(l.precio)}</td><td>{l.descuento}</td><td style={{ textAlign: "right" }}>{m(l.subtotal)}</td></tr>)}</tbody></table>
+    <div style={{ marginTop: 8 }}><JTabla clave="admin_numeracion_detalle" alto={220} vacio="SIN LÍNEAS" cols={[{ titulo: "Código", w: 90 }, { titulo: "Producto", w: 220 }, { titulo: "Lote", w: 90 }, { titulo: "Cant.", w: 70, align: "right" }, { titulo: "Precio", w: 90, align: "right" }, { titulo: "Desc.", w: 80 }, { titulo: "Subtotal", w: 100, align: "right" }]}
+      rows={r.lineas.map((l: J) => [l.codigo, l.producto, l.lote, l.cantidad, m(l.precio), l.descuento, m(l.subtotal)])} /></div>
     {s && <div style={{ marginTop: 10 }}><strong>Registro SIAT</strong>: estado {s.estado} · general {s.general} · ambiente {s.ambiente} · recepción {s.recepcion ?? "—"} · reintentable {s.reintentable ? "sí" : "no"} · intentos {s.intentos ?? 0}{s.error ? ` · error: ${s.error}` : ""}</div>}
     <div style={{ marginTop: 8 }}>{r.renumerable ? <span className="nf-est ok">Se puede renumerar</span> : <><span className="nf-est mal">No se puede renumerar</span> {r.motivo_bloqueo}</>}</div>
     {r.renumeraciones.length > 0 && <div style={{ marginTop: 8 }}><strong>Renumeraciones</strong><ul style={{ margin: "4px 0 0 18px" }}>{r.renumeraciones.map((h: J, i: number) => <li key={i}>{h.fecha} — {h.usuario}: {h.anterior} → {h.nuevo} ({h.motivo})</li>)}</ul></div>}

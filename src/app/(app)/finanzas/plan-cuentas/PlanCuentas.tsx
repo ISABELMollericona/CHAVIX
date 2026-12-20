@@ -1,4 +1,5 @@
 "use client";
+import JTabla from "@/components/comunes/JTabla";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useState } from "react";
 import { Alertas, Badge, Modal, api, msgErr, useAlerta } from "../ui";
@@ -25,10 +26,9 @@ function Inner() {
       <div className="fz-head"><h2><i className="fas fa-sitemap" /> Plan de Cuentas</h2><button className="fz-btn" onClick={() => setForm(VACIA)}><i className="fas fa-plus" /> Nueva Cuenta</button></div>
       <div className="fz-card"><div className="fz-filters"><input className="fz-in" style={{ flex: 1 }} placeholder="Buscar en Plan de Cuentas" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
         <select className="fz-in" value={tipo} onChange={(e) => setTipo(e.target.value)}><option value="">Todos los tipos</option>{TIPOS.map((t) => <option key={t} value={t}>{t[0] + t.slice(1).toLowerCase()}</option>)}</select></div>
-        <table className="fz-table"><thead><tr><th>Código</th><th>Nombre</th><th>Tipo</th><th>Naturaleza</th><th>Nivel</th><th>Detalle</th><th>Estado</th><th>Acciones</th></tr></thead>
-          <tbody>{cuentas.map((c) => <tr key={c.id}><td style={{ paddingLeft: 10 + (c.nivel - 1) * 14 }}><b>{c.codigo}</b></td><td style={{ fontWeight: c.es_detalle ? 400 : 700 }}>{c.nombre}</td><td>{c.tipo}</td><td>{c.naturaleza}</td><td>{c.nivel}</td><td>{c.es_detalle ? "Sí" : "No"}</td><td><Badge v={c.estado} /></td>
-            <td style={{ display: "flex", gap: 4 }}><button className="fz-btn sm" onClick={() => setForm({ ...c, id_padre: c.id_padre ?? "", es_detalle: c.es_detalle ? "1" : "0", nivel: String(c.nivel) })}>Editar</button>
-              <button className="fz-btn warn sm" onClick={() => alternar(c)}>{c.estado === "ACTIVO" ? "Desactivar" : "Activar"}</button></td></tr>)}</tbody></table></div>
+        <JTabla clave="finanzas_plan_cuentas" cols={[{ titulo: "Código", w: 120 }, { titulo: "Nombre" }, { titulo: "Tipo", w: 100 }, { titulo: "Naturaleza", w: 110 }, { titulo: "Nivel", w: 60 }, { titulo: "Detalle", w: 70 }, { titulo: "Estado", w: 110 }, { titulo: "Acciones", w: 200 }]}
+          rows={cuentas.map((c) => [<span key="c" style={{ paddingLeft: (c.nivel - 1) * 14, fontWeight: 700 }}>{c.codigo}</span>, <span key="n" style={{ fontWeight: c.es_detalle ? 400 : 700 }}>{c.nombre}</span>, c.tipo, c.naturaleza, c.nivel, c.es_detalle ? "Sí" : "No", <Badge key="e" v={c.estado} />,
+            <><button className="fz-btn sm" onClick={() => setForm({ ...c, id_padre: c.id_padre ?? "", es_detalle: c.es_detalle ? "1" : "0", nivel: String(c.nivel) })}>Editar</button><button className="fz-btn warn sm" onClick={() => alternar(c)}>{c.estado === "ACTIVO" ? "Desactivar" : "Activar"}</button></>])} /></div>
       {form && <Modal titulo={form.id ? "Editar Cuenta" : "Nueva Cuenta"} clase="prim" ancho={620} onClose={() => setForm(null)} pie={<><button className="fz-btn sec" onClick={() => setForm(null)}>Cancelar</button><button className="fz-btn" onClick={guardar}>Guardar</button></>}>
         <div className="fz-row"><div className="f"><label>Código *</label><input value={form.codigo} onChange={set("codigo")} /></div>
           <div className="f"><label>Nivel</label><select value={form.nivel} onChange={set("nivel")}><option value="1">1 - Grupo</option><option value="2">2 - Subgrupo</option><option value="3">3 - Cuenta</option><option value="4">4 - Subcuenta</option></select></div></div>

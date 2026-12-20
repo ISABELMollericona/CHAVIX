@@ -1,4 +1,5 @@
 "use client";
+import JTabla from "@/components/comunes/JTabla";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useState } from "react";
 import { Alertas, Modal, api, fmt, hoy, msgErr, useAlerta } from "../ui";
@@ -39,10 +40,9 @@ function Inner() {
         <div style={{ display: "flex", gap: 8 }}><input className="fz-in" placeholder="Buscar..." value={buscar} onChange={(e) => setBuscar(e.target.value)} onKeyDown={(e) => e.key === "Enter" && cargar()} />
           <button className="fz-btn" onClick={() => { setForm({ ...VACIO, fecha: hoy() }); setOpen(true); }}><i className="fas fa-plus-circle" /> Nuevo Pago</button></div></div>
       <div className="fz-card"><div className="fz-card-head"><span>Pagos registrados</span><span>Total Bs {fmt(tot.bs)} · $us {fmt(tot.sus)}</span></div>
-        <div style={{ overflowX: "auto" }}><table className="fz-table"><thead><tr><th>#</th><th>Fecha</th><th>Nro. Doc.</th><th>Pagar a</th><th>Concepto</th><th>Glosa</th><th>Responsable</th><th className="fz-r">Total Bs</th><th className="fz-r">Total $us</th><th /></tr></thead>
-          <tbody>{rows === null ? <tr><td colSpan={9} className="fz-empty">Cargando...</td></tr> : !rows.length ? <tr><td colSpan={9} className="fz-empty"><i className="fas fa-inbox" /> Sin registros</td></tr>
-            : rows.map((p, i) => <tr key={p.id}><td>{i + 1}</td><td>{p.fecha}</td><td>{p.nro_documento || "—"}</td><td>{p.pagar_a}</td><td>{p.concepto?.nombre || "—"}</td><td>{p.glosa || "—"}</td><td>{p.responsable || "—"}</td>
-              <td className="fz-r"><b>{fmt(p.total_bs)}</b></td><td className="fz-r">{fmt(p.total_sus)}</td><td><a className="fz-btn sm" style={{ textDecoration: "none" }} target="_blank" href={`/finanzas/imprimir/pago/${p.id}`}>Imprimir</a></td></tr>)}</tbody></table></div></div>
+        <div style={{ overflowX: "auto" }}><JTabla clave="finanzas_pagos" vacio={rows === null ? "CARGANDO..." : "SIN REGISTROS"} cols={[{ titulo: "#", w: 50 }, { titulo: "Fecha", w: 100 }, { titulo: "Nro. Doc.", w: 110 }, { titulo: "Pagar a" }, { titulo: "Concepto" }, { titulo: "Glosa" }, { titulo: "Responsable" }, { titulo: "Total Bs", w: 100, align: "right" }, { titulo: "Total $us", w: 100, align: "right" }, { titulo: "", w: 100 }]}
+          rows={(rows ?? []).map((p, i) => [i + 1, p.fecha, p.nro_documento || "—", p.pagar_a, p.concepto?.nombre || "—", p.glosa || "—", p.responsable || "—", <b key="b">{fmt(p.total_bs)}</b>, fmt(p.total_sus),
+            <a key="p" className="fz-btn sm" style={{ textDecoration: "none" }} target="_blank" href={`/finanzas/imprimir/pago/${p.id}`}>Imprimir</a>])} /></div></div>
       {open && <Modal titulo="Registrar Pago" icono="fa-file-invoice-dollar" clase="prim" ancho={680} onClose={() => setOpen(false)}
         pie={<><button className="fz-btn sec" onClick={() => setOpen(false)}>Cancelar</button><button className="fz-btn" disabled={busy} onClick={guardar}>{busy ? "Guardando..." : "Aceptar"}</button></>}>
         <div className="fz-row"><div className="f"><label>Fecha:</label><input type="date" value={form.fecha} onChange={set("fecha")} /></div><div className="f"><label>Nro. Documento:</label><input value={form.nro_documento} onChange={set("nro_documento")} /></div></div>

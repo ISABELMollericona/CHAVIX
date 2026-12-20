@@ -1,4 +1,5 @@
 "use client";
+import JTabla from "@/components/comunes/JTabla";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -42,11 +43,10 @@ function Inner() {
         <div className="fz-fld"><label>Fecha Inicio</label><input type="date" value={f.ini} onChange={(e) => setF({ ...f, ini: e.target.value })} /></div>
         <div className="fz-fld"><label>Fecha Fin</label><input type="date" value={f.fin} onChange={(e) => setF({ ...f, fin: e.target.value })} /></div>
         <div className="fz-fld"><label>Tipo</label><select value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value })}><option value="">Todos</option><option value="DEPOSITO">Depósitos</option><option value="RETIRO">Retiros</option></select></div></div></div>
-      <div className="fz-card"><div className="fz-card-head">Movimientos Bancarios</div><div style={{ overflowX: "auto" }}><table className="fz-table"><thead><tr><th>Fecha</th><th>Tipo</th><th>Número Transacción</th><th>Descripción</th><th className="fz-r">Monto</th><th>Documento</th><th>Estado</th><th>Acciones</th></tr></thead>
-        <tbody>{!movs.length ? <tr><td colSpan={8} className="fz-empty">Sin movimientos</td></tr> : movs.map((m) => { const c = m.conciliaciones?.[0]; return (
-          <tr key={m.id}><td>{m.fecha_movimiento}</td><td>{m.tipo}</td><td>{m.numero_transaccion}</td><td>{m.descripcion}</td><td className="fz-r">{fmt(m.monto)}</td>
-            <td>{c ? (c.id_factura ? "Fact#" + c.id_factura : c.id_compra ? "Comp#" + c.id_compra : "—") : "—"}</td><td><Badge v={c?.estado || "PENDIENTE"} /></td>
-            <td>{c && <a className="fz-btn sec sm" style={{ textDecoration: "none", marginRight: 4 }} target="_blank" href={`/finanzas/imprimir/conciliacion/${c.id}`}>Imprimir</a>}<button className="fz-btn sm" onClick={() => setVinc({ m, tipo: m.tipo === "DEPOSITO" ? "factura" : "compra", doc: "" })}>Vincular</button></td></tr>); })}</tbody></table></div></div>
+      <div className="fz-card"><div className="fz-card-head">Movimientos Bancarios</div><div style={{ overflowX: "auto" }}><JTabla clave="finanzas_conciliacion" vacio="SIN MOVIMIENTOS" cols={[{ titulo: "Fecha", w: 110 }, { titulo: "Tipo", w: 110 }, { titulo: "Número Transacción", w: 150 }, { titulo: "Descripción" }, { titulo: "Monto", w: 100, align: "right" }, { titulo: "Documento", w: 110 }, { titulo: "Estado", w: 110 }, { titulo: "Acciones", w: 200 }]}
+          rows={movs.map((m) => { const c = m.conciliaciones?.[0]; return [m.fecha_movimiento, m.tipo, m.numero_transaccion, m.descripcion, fmt(m.monto),
+            c ? (c.id_factura ? "Fact#" + c.id_factura : c.id_compra ? "Comp#" + c.id_compra : "—") : "—", <Badge key="e" v={c?.estado || "PENDIENTE"} />,
+            <>{c && <a className="fz-btn sec sm" style={{ textDecoration: "none", marginRight: 4 }} target="_blank" href={`/finanzas/imprimir/conciliacion/${c.id}`}>Imprimir</a>}<button className="fz-btn sm" onClick={() => setVinc({ m, tipo: m.tipo === "DEPOSITO" ? "factura" : "compra", doc: "" })}>Vincular</button></>]; })} /></div></div>
       {imp && <Modal titulo="Importar Movimientos Bancarios" clase="prim" onClose={() => setImp(false)} pie={<><button className="fz-btn sec" onClick={() => setImp(false)}>Cancelar</button><button className="fz-btn" onClick={importar}>Importar</button></>}>
         <div className="f"><label>Número de Cuenta</label><input value={cuenta} onChange={(e) => setCuenta(e.target.value)} /></div>
         <div className="f"><label>Archivo CSV</label><input type="file" accept=".csv,.txt" onChange={(e) => setArchivo(e.target.files?.[0] ?? null)} /></div>

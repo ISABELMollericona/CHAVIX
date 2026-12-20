@@ -1,4 +1,5 @@
 "use client";
+import JTabla from "@/components/comunes/JTabla";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useState } from "react";
 import { Alertas, Badge, Modal, api, fmt, hoy, msgErr, useAlerta } from "../ui";
@@ -36,9 +37,8 @@ function Inner() {
         <div className="fz-fld"><label>Tipo</label><select value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value })}><option value="">Todos</option><option value="APERTURA">Apertura</option><option value="DIARIO">Diario</option><option value="AJUSTE">Ajuste</option><option value="CIERRE">Cierre</option></select></div>
         <div className="fz-fld"><label>Estado</label><select value={f.estado} onChange={(e) => setF({ ...f, estado: e.target.value })}><option value="">Todos</option><option value="BORRADOR">Borrador</option><option value="APROBADO">Aprobado</option><option value="ANULADO">Anulado</option></select></div>
         <button className="fz-btn" onClick={cargar}>Filtrar</button></div>
-        <table className="fz-table"><thead><tr><th>Nro. Asiento</th><th>Fecha</th><th>Tipo</th><th>Glosa</th><th>Referencia</th><th className="fz-r">Debe</th><th className="fz-r">Haber</th><th>Estado</th><th /></tr></thead>
-          <tbody>{!asientos.length ? <tr><td colSpan={9} className="fz-empty">Sin asientos</td></tr> : asientos.map((a) => <tr key={a.id}><td><b>{a.numero_asiento}</b></td><td>{String(a.fecha).slice(0, 10)}</td><td>{a.tipo_asiento}</td><td>{a.glosa}</td><td>{a.documento_referencia || "—"}</td>
-            <td className="fz-r">{fmt(a.total_debe)}</td><td className="fz-r">{fmt(a.total_haber)}</td><td><Badge v={a.estado} /></td><td><button className="fz-btn sm" onClick={() => abrir(a)}>Ver</button></td></tr>)}</tbody></table></div>
+        <JTabla clave="finanzas_libro_diario" vacio="SIN ASIENTOS" cols={[{ titulo: "Nro. Asiento", w: 120 }, { titulo: "Fecha", w: 100 }, { titulo: "Tipo", w: 100 }, { titulo: "Glosa" }, { titulo: "Referencia" }, { titulo: "Debe", w: 100, align: "right" }, { titulo: "Haber", w: 100, align: "right" }, { titulo: "Estado", w: 110 }, { titulo: "", w: 70 }]}
+          rows={asientos.map((a) => [<b key="n">{a.numero_asiento}</b>, String(a.fecha).slice(0, 10), a.tipo_asiento, a.glosa, a.documento_referencia || "—", fmt(a.total_debe), fmt(a.total_haber), <Badge key="e" v={a.estado} />, <button key="v" className="fz-btn sm" onClick={() => abrir(a)}>Ver</button>])} /></div>
       {ed && <Modal titulo={ed.id ? "Asiento" : "Nuevo Asiento"} clase="prim" ancho={900} onClose={() => setEd(null)}
         pie={<>{ed.id && ed.estado === "BORRADOR" && <button className="fz-btn ok" onClick={() => accion("aprobar", ed.id)}>Aprobar</button>}{ed.id && ed.estado !== "ANULADO" && <button className="fz-btn bad" onClick={() => accion("anular", ed.id)}>Anular</button>}
           {!bloqueado && <button className="fz-btn" onClick={() => guardar()}>Guardar</button>}</>}>

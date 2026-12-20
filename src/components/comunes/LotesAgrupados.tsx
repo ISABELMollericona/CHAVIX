@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import JTabla from "@/components/comunes/JTabla";
 
 // Reemplazo en React de frontend/src/app/components/lotes-agrupados (carpeta Angular vacía en el origen):
 // lotes agrupados por producto, con total, vencimiento más próximo y filas expandibles por lote.
@@ -41,14 +42,12 @@ export default function LotesAgrupados({ lotes, onSeleccionar, vacio = "Sin lote
               <span style={{ background: bg, color: fg, borderRadius: 10, padding: "1px 8px", fontSize: 11, fontWeight: 700 }}>Vence {fmt(prox.fechaVencimiento)}</span>
             </button>
             {abierto && (
-              <table className="chx-lotes-tabla" style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5 }}>
-                <thead><tr style={{ background: "#f3f6fa", textAlign: "left" }}><th style={{ padding: "5px 12px" }}>Lote</th><th>Vencimiento</th><th style={{ textAlign: "right" }}>Cantidad</th><th>Estado</th></tr></thead>
-                <tbody>{g.lotes.map((l) => { const [b, f] = color(l.fechaVencimiento); return (
-                  <tr key={l.id} onClick={() => onSeleccionar?.(l)} style={{ cursor: onSeleccionar ? "pointer" : "default", borderTop: "1px solid #eef1f5" }}>
-                    <td style={{ padding: "5px 12px" }}>{l.numeroLote}</td>
-                    <td><span style={{ background: b, color: f, borderRadius: 10, padding: "1px 8px", fontSize: 11, fontWeight: 700 }}>{fmt(l.fechaVencimiento)}</span></td>
-                    <td style={{ textAlign: "right" }}>{l.cantidadActual}</td><td>{l.estado ?? ""}</td></tr>); })}</tbody>
-              </table>)}
+              <JTabla clave={`lotes_agrupados_${g.id}`} alto={Math.min(300, 40 + g.lotes.length * 26)}
+                cols={[{ titulo: "Lote", w: 160 }, { titulo: "Vencimiento", w: 120 }, { titulo: "Cantidad", w: 100, align: "right" }, { titulo: "Estado", w: 140 }]}
+                onRow={(i) => onSeleccionar?.(g.lotes[i])}
+                rows={g.lotes.map((l) => { const [b, f] = color(l.fechaVencimiento); return [l.numeroLote,
+                  <span key="v" style={{ background: b, color: f, borderRadius: 10, padding: "1px 8px", fontSize: 11, fontWeight: 700 }}>{fmt(l.fechaVencimiento)}</span>,
+                  l.cantidadActual, l.estado ?? ""]; })} />)}
           </div>);
       })}
     </div>

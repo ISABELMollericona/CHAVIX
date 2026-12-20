@@ -1,4 +1,5 @@
 "use client";
+import JTabla from "@/components/comunes/JTabla";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from "react";
 import { Badge, api, fecha, fmt } from "../../ui";
@@ -8,7 +9,6 @@ export default function Historial() {
   useEffect(() => { api("/api/conciliacion-bancaria/historial").then((d) => setRows(d.data || [])); }, []);
   return (
     <div className="fz-page"><div className="fz-head"><h2><i className="fas fa-history" /> Historial de Conciliaciones</h2></div>
-      <div className="fz-card"><div style={{ overflowX: "auto" }}><table className="fz-table"><thead><tr><th>#</th><th>Fecha Conciliación</th><th>Movimiento Bancario</th><th className="fz-r">Monto</th><th>Documento</th><th>Estado</th><th className="fz-r">Diferencia</th><th>Usuario</th><th>Observación</th></tr></thead>
-        <tbody>{!rows.length ? <tr><td colSpan={9} className="fz-empty">Sin registros</td></tr> : rows.map((c) => <tr key={c.id}><td>{c.id}</td><td>{fecha(c.fecha_conciliacion)}</td><td>{c.movimiento_bancario?.descripcion || "—"}</td>
-          <td className="fz-r">{fmt(c.movimiento_bancario?.monto)}</td><td>{c.factura?.numero_factura || (c.id_compra ? "Comp#" + c.id_compra : "—")}</td><td><Badge v={c.estado} /></td><td className="fz-r">{fmt(c.diferencia)}</td><td>{c.usuario?.nombre || "—"}</td><td>{c.observacion_problema || "—"}</td></tr>)}</tbody></table></div></div></div>);
+      <div className="fz-card"><div style={{ overflowX: "auto" }}><JTabla clave="finanzas_conciliacion_historial" cols={[{ titulo: "#", w: 50 }, { titulo: "Fecha Conciliación", w: 150 }, { titulo: "Movimiento Bancario" }, { titulo: "Monto", w: 100, align: "right" }, { titulo: "Documento", w: 120 }, { titulo: "Estado", w: 110 }, { titulo: "Diferencia", w: 100, align: "right" }, { titulo: "Usuario" }, { titulo: "Observación" }]}
+          rows={rows.map((c) => [c.id, fecha(c.fecha_conciliacion), c.movimiento_bancario?.descripcion || "—", fmt(c.movimiento_bancario?.monto), c.factura?.numero_factura || (c.id_compra ? "Comp#" + c.id_compra : "—"), <Badge key="e" v={c.estado} />, fmt(c.diferencia), c.usuario?.nombre || "—", c.observacion_problema || "—"])} /></div></div></div>);
 }

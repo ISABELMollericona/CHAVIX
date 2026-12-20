@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
+import JTabla from "@/components/comunes/JTabla";
 
 // Port de partials/pos_disponibilidad_sucursales.blade.php: stock, vencimiento y precio de un producto por sucursal.
 // Uso: <PosDisponibilidadModal productoId={id} onCerrar={…} />  (GET /api/sucursales/disponibilidad/{id}).
@@ -24,7 +25,17 @@ export default function PosDisponibilidadModal({ productoId, onCerrar }: { produ
     document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k);
   }, [onCerrar]);
   if (!productoId) return null;
-  const th = (t: string, a: "left" | "center" | "right") => <th style={{ padding: "4px 10px", textAlign: a, fontWeight: 600 }}>{t}</th>;
+  const filas: React.ReactNode[][] = (r?.ubicaciones ?? []).flatMap((u, ui) => {
+    const sin = !(u.stock > 0); const det = u.detalle?.length ? u.detalle : [{ cantidad: 0, vence: null, vencido: false }];
+    return det.map((d, i) => [
+      i === 0 ? <span key={`u${ui}`}><span style={{ fontWeight: 600, color: sin ? "#94a3b8" : "#1e293b" }}>{u.nombre}</span>
+        {u.tipo === "ALMACEN" ? <Chip t="Almacén" bg="#fef3c7" fg="#92400e" /> : <Chip t={`Suc ${u.codigo_sin}`} bg="#e2e8f0" fg="#334155" />}
+        {u.es_actual && <Chip t="Actual" bg="#0d6e8a" fg="#fff" />}</span> : "",
+      d.cantidad > 0 ? <span key="c" style={{ fontWeight: 600, color: "#047857" }}>{d.cantidad}</span> : <span key="c" style={{ color: "#cbd5e1" }}>0</span>,
+      i !== 0 ? "" : u.precio === null ? <span key="p" style={{ color: "#94a3b8" }}>no vende</span> : <span key="p"><span style={{ fontWeight: 600, color: sin ? "#94a3b8" : "#1e293b" }}>Bs {u.precio}</span>{u.precio_propio && <Chip t="propio" bg="#fef3c7" fg="#92400e" />}</span>,
+      d.cantidad <= 0 ? <span key="v" style={{ color: "#cbd5e1" }}>—</span> : d.vence === null ? <span key="v" style={{ color: "#94a3b8" }}>sin lote</span> : <span key="v">{fecha(d.vence)}{d.vencido && <Chip t="vencido" bg="#fee2e2" fg="#b91c1c" />}</span>,
+    ]);
+  });
   return (
     <div role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) onCerrar(); }}
       style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", zIndex: 100001, display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -36,27 +47,9 @@ export default function PosDisponibilidadModal({ productoId, onCerrar }: { produ
         <div style={{ fontSize: 12, color: "#64748b", marginBottom: 8 }}>{r ? `Precio general: Bs ${r.producto.precio_general} · Stock total: ${r.stock_total}` : ""}</div>
         <div style={{ fontSize: 12.5 }}>
           {error ? <div style={{ color: "#922b21" }}>{error}</div> : !r ? <div style={{ color: "#64748b" }}>Cargando…</div> : (<>
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
-              <thead><tr style={{ color: "#64748b", fontSize: 10.5, letterSpacing: ".4px", textTransform: "uppercase", borderBottom: "1.5px solid #cbd5e1" }}>{th("Ubicación", "left")}{th("Stock", "center")}{th("Precio", "right")}{th("Vencimiento", "center")}</tr></thead>
-              <tbody>{r.ubicaciones.map((u, ui) => {
-                const sin = !(u.stock > 0); const det = u.detalle?.length ? u.detalle : [{ cantidad: 0, vence: null, vencido: false }];
-                const celda = { padding: "5px 10px", lineHeight: 1.35 } as const; const fin = "1px solid #e2e8f0";
-                return det.map((d, i) => {
-                  const bb = i === det.length - 1 ? { borderBottom: fin } : {};
-                  return (
-                    <tr key={`${ui}-${i}`} style={u.es_actual ? { background: "#f0f9ff" } : undefined}>
-                      {i === 0 && <td rowSpan={det.length} style={{ ...celda, verticalAlign: "middle", borderBottom: fin }}>
-                        <span style={{ fontWeight: 600, color: sin ? "#94a3b8" : "#1e293b" }}>{u.nombre}</span>
-                        {u.tipo === "ALMACEN" ? <Chip t="Almacén" bg="#fef3c7" fg="#92400e" /> : <Chip t={`Suc ${u.codigo_sin}`} bg="#e2e8f0" fg="#334155" />}
-                        {u.es_actual && <Chip t="Actual" bg="#0d6e8a" fg="#fff" />}</td>}
-                      <td style={{ ...celda, textAlign: "center", ...bb }}>{d.cantidad > 0 ? <span style={{ fontWeight: 600, color: "#047857" }}>{d.cantidad}</span> : <span style={{ color: "#cbd5e1" }}>0</span>}</td>
-                      {i === 0 && <td rowSpan={det.length} style={{ ...celda, verticalAlign: "middle", textAlign: "right", borderBottom: fin }}>
-                        {u.precio === null ? <span style={{ color: "#94a3b8" }}>no vende</span> : <><span style={{ fontWeight: 600, color: sin ? "#94a3b8" : "#1e293b" }}>Bs {u.precio}</span>{u.precio_propio && <Chip t="propio" bg="#fef3c7" fg="#92400e" />}</>}</td>}
-                      <td style={{ ...celda, textAlign: "center", color: "#334155", ...bb }}>{d.cantidad <= 0 ? <span style={{ color: "#cbd5e1" }}>—</span> : d.vence === null ? <span style={{ color: "#94a3b8" }}>sin lote</span> : <>{fecha(d.vence)}{d.vencido && <Chip t="vencido" bg="#fee2e2" fg="#b91c1c" />}</>}</td>
-                    </tr>);
-                });
-              })}</tbody>
-            </table>
+            <JTabla clave="pos_disponibilidad_sucursales" alto={Math.min(360, 40 + filas.length * 26)}
+              cols={[{ titulo: "Ubicación", w: 230 }, { titulo: "Stock", w: 70, align: "center" }, { titulo: "Precio", w: 120, align: "right" }, { titulo: "Vencimiento", w: 140, align: "center" }]}
+              rows={filas} />
             <div style={{ fontSize: 11.5, color: "#64748b", marginTop: 8 }}>Para vender stock de otra sucursal, pídalo con un traspaso.</div></>)}
         </div>
       </div>

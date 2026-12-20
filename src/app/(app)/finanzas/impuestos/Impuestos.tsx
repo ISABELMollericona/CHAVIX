@@ -1,4 +1,5 @@
 "use client";
+import JTabla from "@/components/comunes/JTabla";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useState } from "react";
 import { Alertas, api, fmt, hoy, inicioMes } from "../ui";
@@ -15,10 +16,10 @@ function Inner() {
         <div className="fz-fld"><label>Hasta</label><input type="date" value={f.hasta} onChange={(e) => setF({ ...f, hasta: e.target.value })} /></div><button className="fz-btn" onClick={cargar}>Consultar</button></div></div>
       {r && <><div className="fz-kpis">{[["Débito fiscal", r.debito_fiscal], ["Crédito fiscal", r.credito_fiscal], ["IVA a pagar", r.iva_a_pagar], ["Crédito a favor", r.credito_favor], ["IT a pagar", r.it_a_pagar]].map(([t, v]) =>
         <div className="fz-kpi" key={String(t)}><div className="t">{t}</div><div className="v">Bs {fmt(v)}</div></div>)}</div>
-        <div className="fz-card"><table className="fz-table"><thead><tr><th>Código</th><th>Cuenta</th><th className="fz-r">Debe</th><th className="fz-r">Haber</th><th className="fz-r">Saldo</th><th /></tr></thead><tbody>
-          {(r.cuentas || []).map((c: any) => <tr key={c.codigo}><td>{c.codigo}</td><td>{c.nombre}{!c.existe && " (no existe)"}</td><td className="fz-r">{fmt(c.total_debe)}</td><td className="fz-r">{fmt(c.total_haber)}</td><td className="fz-r"><b>{fmt(c.saldo)}</b></td><td>{c.existe && <button className="fz-btn sm" onClick={() => ver(c.codigo)}>Movimientos</button>}</td></tr>)}</tbody></table></div></>}
-      {mov?.movimientos && <div className="fz-card"><div className="fz-card-head">Movimientos — {mov.cuenta?.codigo} {mov.cuenta?.nombre}</div><table className="fz-table"><thead><tr><th>Fecha</th><th>Asiento</th><th>Glosa</th><th>Referencia</th><th className="fz-r">Debe</th><th className="fz-r">Haber</th></tr></thead><tbody>
-        {mov.movimientos.map((m: any, i: number) => <tr key={i}><td>{m.fecha}</td><td>{m.asiento}</td><td>{m.glosa}</td><td>{m.referencia || "—"}</td><td className="fz-r">{fmt(m.debe)}</td><td className="fz-r">{fmt(m.haber)}</td></tr>)}</tbody></table></div>}
+        <div className="fz-card"><JTabla clave="finanzas_impuestos" cols={[{ titulo: "Código", w: 100 }, { titulo: "Cuenta" }, { titulo: "Debe", w: 110, align: "right" }, { titulo: "Haber", w: 110, align: "right" }, { titulo: "Saldo", w: 110, align: "right" }, { titulo: "", w: 120 }]}
+          rows={(r.cuentas || []).map((c: any) => [c.codigo, c.nombre + (!c.existe ? " (no existe)" : ""), fmt(c.total_debe), fmt(c.total_haber), <b key="s">{fmt(c.saldo)}</b>, c.existe && <button key="m" className="fz-btn sm" onClick={() => ver(c.codigo)}>Movimientos</button>])} /></div></>}
+      {mov?.movimientos && <div className="fz-card"><div className="fz-card-head">Movimientos — {mov.cuenta?.codigo} {mov.cuenta?.nombre}</div><JTabla clave="finanzas_impuestos_mov" cols={[{ titulo: "Fecha", w: 110 }, { titulo: "Asiento", w: 110 }, { titulo: "Glosa" }, { titulo: "Referencia" }, { titulo: "Debe", w: 110, align: "right" }, { titulo: "Haber", w: 110, align: "right" }]}
+          rows={mov.movimientos.map((m: any) => [m.fecha, m.asiento, m.glosa, m.referencia || "—", fmt(m.debe), fmt(m.haber)])} /></div>}
     </div>);
 }
 export default function Impuestos() { return <Alertas><Inner /></Alertas>; }

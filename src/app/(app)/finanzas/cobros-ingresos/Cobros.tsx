@@ -1,4 +1,5 @@
 "use client";
+import JTabla from "@/components/comunes/JTabla";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useState } from "react";
 import { Alertas, Modal, api, fecha, msgErr, useAlerta } from "../ui";
@@ -26,12 +27,10 @@ function Inner() {
       <div className="fz-head"><div><h2><i className="fas fa-hand-holding-usd" /> Cobros e Ingresos</h2><p>Registro de pagos recibidos de clientes</p></div>
         <button className="fz-btn" onClick={() => setOpen(true)}><i className="fas fa-plus-circle" /> Registrar Cobro</button></div>
       <div className="fz-card"><div className="fz-card-head"><span><i className="fas fa-list" /> Cobros Registrados</span><span>Total: Bs. {parseFloat(String(total)).toFixed(2)}</span></div>
-        <div style={{ overflowX: "auto" }}><table className="fz-table"><thead><tr><th>#</th><th>Factura</th><th>Cliente</th><th className="fz-r">Monto</th><th>Medio de Pago</th><th>Referencia</th><th>Fecha</th><th>Observaciones</th><th /></tr></thead>
-          <tbody>{rows === null ? <tr><td colSpan={9} className="fz-empty">Cargando...</td></tr> : !rows.length ? <tr><td colSpan={8} className="fz-empty"><i className="fas fa-inbox" /> Sin registros</td></tr>
-            : rows.map((c, i) => <tr key={c.id}><td style={{ color: "#aaa" }}>{i + 1}</td><td><b>{c.numero_factura}</b></td><td>{c.cliente}</td>
-              <td className="fz-r" style={{ fontWeight: 700, color: "var(--primary)" }}>Bs. {parseFloat(c.monto).toFixed(2)}</td>
-              <td><span className="fz-badge"><i className={"fa-solid " + (ICONOS[c.medio_pago] || "")} /> {c.medio_pago}</span></td>
-              <td style={{ color: "#888" }}>{c.referencia || "—"}</td><td style={{ color: "#888" }}>{fecha(c.created_at)}</td><td style={{ color: "#aaa" }}>{c.observaciones || "—"}</td><td><a className="fz-btn sm" style={{ textDecoration: "none" }} target="_blank" href={`/finanzas/imprimir/cobro/${c.id}`}>Imprimir</a></td></tr>)}</tbody></table></div></div>
+        <div style={{ overflowX: "auto" }}><JTabla clave="finanzas_cobros" vacio={rows === null ? "CARGANDO..." : "SIN REGISTROS"} cols={[{ titulo: "#", w: 50 }, { titulo: "Factura", w: 110 }, { titulo: "Cliente" }, { titulo: "Monto", w: 110, align: "right" }, { titulo: "Medio de Pago", w: 140 }, { titulo: "Referencia" }, { titulo: "Fecha", w: 140 }, { titulo: "Observaciones" }, { titulo: "", w: 100 }]}
+          rows={(rows ?? []).map((c, i) => [i + 1, <b key="f">{c.numero_factura}</b>, c.cliente, "Bs. " + parseFloat(c.monto).toFixed(2),
+            <span key="m"><i className={"fa-solid " + (ICONOS[c.medio_pago] || "")} /> {c.medio_pago}</span>, c.referencia || "—", fecha(c.created_at), c.observaciones || "—",
+            <a key="p" className="fz-btn sm" style={{ textDecoration: "none" }} target="_blank" href={`/finanzas/imprimir/cobro/${c.id}`}>Imprimir</a>])} /></div></div>
       {open && <Modal titulo="Registrar Cobro" icono="fa-money-bill-wave" clase="prim" ancho={720} onClose={() => setOpen(false)}
         pie={<><button className="fz-btn sec" onClick={() => setOpen(false)}>Cancelar</button><button className="fz-btn" disabled={busy} onClick={guardar}><i className="fas fa-save" /> {busy ? "Guardando..." : "Registrar Cobro"}</button></>}>
         <div className="fz-row"><div className="f"><label>Factura *</label><input placeholder="Ej: FV-001" value={form.numero_factura} onChange={set("numero_factura")} /></div>

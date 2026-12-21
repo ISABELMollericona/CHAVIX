@@ -1159,13 +1159,16 @@ a {
     #chavix-btn-min, #chavix-btn-max, #chavix-btn-close { width: 34px !important; }
     .CHAVIX-header-right > div[style*="margin-left:12px"] { margin-left: 0 !important; }
 
-    /* Evitar zoom automatico de iOS al enfocar campos */
-    .CHAVIX-content input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
-    .CHAVIX-content select,
-    .CHAVIX-content textarea,
-    .modal-CHAVIX input,
-    .modal-CHAVIX select,
-    .modal-CHAVIX textarea { font-size: 16px; }
+    /* Evitar zoom automatico de iOS al enfocar campos. Solo iOS: en el resto la letra
+       queda igual que en el sistema Laravel. */
+    @supports (-webkit-touch-callout: none) {
+        .CHAVIX-content input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+        .CHAVIX-content select,
+        .CHAVIX-content textarea,
+        .modal-CHAVIX input,
+        .modal-CHAVIX select,
+        .modal-CHAVIX textarea { font-size: 16px; }
+    }
 
     /* Objetivos tactiles */
     .sidebar-nav-item,
@@ -1316,3 +1319,6 @@ a {
 @media (max-width: 1100px) {
     .CHAVIX-header .header-breadcrumb { display: none; }
 }
+
+/* Campos a 16px solo en iOS (evita el zoom al enfocar); en el resto, 13px como en Laravel. */
+@supports (-webkit-touch-callout: none) { :root { --letra-campo: 16px; } }

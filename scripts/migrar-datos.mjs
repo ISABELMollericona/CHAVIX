@@ -31,6 +31,8 @@ function convertir(v, tipo) {
   if (tipo === "boolean") return v === true || v === 1 || v === "1";
   if (tipo.startsWith("timestamp") || tipo === "date") {
     if (typeof v === "string" && /^0000-00-00/.test(v)) return null;
+    // MySQL guarda hora de La Paz (UTC-4); la web lee los timestamp como UTC.
+    if (tipo.startsWith("timestamp") && typeof v === "string") return new Date(v.replace(" ", "T") + "-04:00").toISOString().slice(0, 23).replace("T", " ");
     return v;
   }
   if (tipo === "json" || tipo === "jsonb") {

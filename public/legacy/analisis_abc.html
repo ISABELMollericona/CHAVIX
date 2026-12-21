@@ -232,21 +232,7 @@
 
     <!-- Tabla -->
     <div class="table-container">
-        <table id="tablaClasificacion">
-            <thead>
-                <tr>
-                    <th>Producto</th>
-                    <th>Clasificación</th>
-                    <th>Cantidad Vendida</th>
-                    <th>Monto Vendido</th>
-                    <th>% Ventas</th>
-                    <th>Valor Inventario</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr><td colspan="6" style="text-align: center; padding: 20px; color: var(--text-muted, #95a5a6);">Cargando...</td></tr>
-            </tbody>
-        </table>
+        <div id="jxClasificacion"></div>
     </div>
 
     <!-- Footer -->
@@ -267,7 +253,7 @@
 
             // Accept JSON: sin esta cabecera el controlador devuelve la vista HTML y JSON.parse falla.
             const response = await fetch(`/api/clasificacion-abc?${params}`, {
-                headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content, 'Accept': 'application/json' }
+                headers: { 'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]')?.content || ''), 'Accept': 'application/json' }
             });
             const data = await response.json();
 
@@ -279,26 +265,36 @@
     }
 
     function renderizarTabla(clasificaciones) {
-        const tbody = document.querySelector('#tablaClasificacion tbody');
-
-        if (clasificaciones.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 20px; color: var(--text-muted, #95a5a6);">No hay datos</td></tr>';
-            return;
-        }
-
-        tbody.innerHTML = clasificaciones.map(c => {
-            const badgeClass = `badge-${c.clasificacion.toLowerCase()}`;
-            return `
-                <tr>
-                    <td><strong>${c.producto?.nombre_comercial || 'N/A'}</strong></td>
-                    <td><span class="${badgeClass}">${c.clasificacion}</span></td>
-                    <td style="text-align: center;">${c.cantidad_vendida}</td>
-                    <td class="precio">$${parseFloat(c.monto_total_vendido).toFixed(2)}</td>
-                    <td style="text-align: center;">${parseFloat(c.porcentaje_ventas).toFixed(2)}%</td>
-                    <td class="precio">$${parseFloat(c.valor_inventario).toFixed(2)}</td>
-                </tr>
-            `;
-        }).join('');
+        if (typeof CHAVIXTable === 'undefined') return;
+        const colores = { A: ['#d4edda', '#155724'], B: ['#fff3cd', '#856404'], C: ['#f8d7da', '#721c24'] };
+        const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const rows = (clasificaciones || []).map(c => {
+            const k = String(c.clasificacion || '').toUpperCase(); const col = colores[k] || ['#eee', '#333'];
+            return [
+                '<strong>' + esc(c.producto?.nombre_comercial || 'N/A') + '</strong>',
+                '<span style="background:' + col[0] + ';color:' + col[1] + ';padding:1px 10px;border-radius:10px;font-weight:700;font-size:11px;">' + esc(c.clasificacion) + '</span>',
+                String(c.cantidad_vendida ?? 0),
+                '$' + parseFloat(c.monto_total_vendido || 0).toFixed(2),
+                parseFloat(c.porcentaje_ventas || 0).toFixed(2) + '%',
+                '$' + parseFloat(c.valor_inventario || 0).toFixed(2)
+            ];
+        });
+        CHAVIXTable.destroy('#jxClasificacion');
+        CHAVIXTable.create('#jxClasificacion', {
+            columns: [
+                { title: 'PRODUCTO', type: 'html', width: 320, readOnly: true },
+                { title: 'CLASIFICACIÓN', type: 'html', width: 120, align: 'center', readOnly: true },
+                { title: 'CANTIDAD VENDIDA', type: 'html', width: 140, align: 'center', readOnly: true },
+                { title: 'MONTO VENDIDO', type: 'html', width: 130, align: 'right', readOnly: true },
+                { title: '% VENTAS', type: 'html', width: 100, align: 'center', readOnly: true },
+                { title: 'VALOR INVENTARIO', type: 'html', width: 150, align: 'right', readOnly: true }
+            ],
+            data: rows,
+            persistColumnWidthsKey: 'reportes_analisis_abc',
+            tableHeight: '420px',
+            emptyText: 'NO HAY DATOS',
+            editable: false
+        });
     }
 
     async function cargarEstadisticas() {
@@ -330,7 +326,7 @@
         try {
             const response = await fetch('/api/clasificacion-abc/generar', {
                 method: 'POST',
-                headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content }
+                headers: { 'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]')?.content || '') }
             });
             const data = await response.json();
 

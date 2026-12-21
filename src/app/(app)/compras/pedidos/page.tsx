@@ -54,7 +54,13 @@ export default function Pedidos() {
         </div>
         <div style={{ marginTop: 8, height: 220, display: "flex" }}>
           <Tabla cols={["PRODUCTO", "CANT.", "P.UNIT.", "SUBTOTAL", ""]} rows={arts.map((a, i) => [a.nombre,
-            <input key="c" type="number" min={1} style={{ ...box, width: 60 }} value={a.cantidad} onChange={(e) => setArts(arts.map((x, j) => j === i ? { ...x, cantidad: Math.max(1, parseInt(e.target.value) || 1) } : x))} />,
+            // La tabla jspreadsheet convierte las celdas a HTML estático: un <input> controlado no funciona ahí,
+            // así que la cantidad se edita con botones −/+ (los onClick sí se re-enlazan).
+            <span key="c" style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+              <button onClick={() => setArts(arts.map((x, j) => j === i ? { ...x, cantidad: Math.max(1, x.cantidad - 1) } : x))}>−</button>
+              <b>{a.cantidad}</b>
+              <button onClick={() => setArts(arts.map((x, j) => j === i ? { ...x, cantidad: x.cantidad + 1 } : x))}>+</button>
+            </span>,
             `Bs ${money(a.precioUnit)}`, `Bs ${money(a.cantidad * a.precioUnit)}`, <button key="x" onClick={() => setArts(arts.filter((_, j) => j !== i))}>✕</button>])} />
         </div>
         <div style={{ textAlign: "right", fontWeight: 700 }}>Total: Bs {money(total)}</div>

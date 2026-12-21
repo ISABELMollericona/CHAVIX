@@ -1189,33 +1189,29 @@
             el.innerHTML = '<div style="padding:20px; text-align:center; color:#bbb; font-size:0.83rem;">Sin resultados</div>';
             return;
         }
-        var html = '<table style="width:100%; border-collapse:collapse; font-size:0.8rem;">';
-        html += '<thead><tr style="background:var(--primary); color:#fff;">';
-        html += '<th style="padding:5px 7px; font-weight:600; text-align:left; position:sticky; top:0;">Nombre Comercial</th>';
-        html += '<th style="padding:5px 5px; font-weight:600; text-align:left; position:sticky; top:0; white-space:nowrap;">Marca</th>';
-        html += '<th style="padding:5px 6px; font-weight:600; text-align:right; position:sticky; top:0; white-space:nowrap;">P.Venta</th>';
-        html += '</tr></thead><tbody>';
-        lista.forEach(function(p) {
-            var nombre = (p.nombre || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-            var marca  = (p.marca  || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-            var precio = parseFloat(p.precio_venta || 0).toFixed(2);
-            html += '<tr data-nombre="' + (p.nombre || '').replace(/"/g,'&quot;') + '" class="kar-panel-row"'
-                + ' style="cursor:pointer; border-bottom:1px solid #eee;">'
-                + '<td style="padding:4px 7px;">' + nombre + '</td>'
-                + '<td style="padding:4px 5px; color:#777; font-size:0.75rem;">' + marca + '</td>'
-                + '<td style="padding:4px 6px; text-align:right; color:#2b6cb0; font-weight:600;">' + precio + '</td>'
-                + '</tr>';
+        var esc = function(v) { return String(v || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+        var data = lista.map(function(p) {
+            return [esc(p.nombre), '<span style="color:#777; font-size:0.75rem;">' + esc(p.marca) + '</span>',
+                    '<span style="color:#2b6cb0; font-weight:600;">' + parseFloat(p.precio_venta || 0).toFixed(2) + '</span>', p.nombre || ''];
         });
-        html += '</tbody></table>';
-        el.innerHTML = html;
-        el.querySelectorAll('.kar-panel-row').forEach(function(row) {
-            row.addEventListener('click', function() {
-                el.querySelectorAll('.kar-panel-row').forEach(function(r) { r.style.background = ''; });
-                this.style.background = '#e8f6f6';
-                seleccionarProductoKardex(this.getAttribute('data-nombre'));
-            });
-            row.addEventListener('mouseover', function() { if (this.style.background !== '#e8f6f6') this.style.background = '#f5f5f5'; });
-            row.addEventListener('mouseout',  function() { if (this.style.background !== '#e8f6f6') this.style.background = ''; });
+        if (typeof CHAVIXTable === 'undefined') return;
+        CHAVIXTable.create(el, {
+            columns: [
+                { title: 'NOMBRE COMERCIAL', type: 'html', width: 190, readOnly: true },
+                { title: 'MARCA', type: 'html', width: 80, readOnly: true },
+                { title: 'P.VENTA', type: 'html', width: 70, align: 'right', readOnly: true },
+                { title: 'NOMBRE', type: 'hidden' }
+            ],
+            data: data,
+            persistColumnWidthsKey: 'reportes_kardex_panel_productos',
+            tableHeight: (el.clientHeight > 100 ? el.clientHeight - 4 : 400) + 'px',
+            search: false,
+            editable: false,
+            emptyText: 'SIN RESULTADOS',
+            onSelection: function(inst, x1, y1) {
+                var nombre = el._jspreadsheet && el._jspreadsheet.getValueFromCoords(3, y1);
+                if (nombre) seleccionarProductoKardex(nombre);
+            }
         });
     }
 

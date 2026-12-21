@@ -51,7 +51,7 @@ export default function JTabla({ cols, rows, onRow, onDbl, buscar = false, clave
     const el = ref.current;
     if (!el) return;
     let vivo = true, tries = 0, timer: ReturnType<typeof setTimeout>;
-    const filaDe = (y: number) => { const inst = (el as any)._jspreadsheet; const v = inst?.getValueFromCoords?.(0, y); return v === undefined ? -1 : Number(v); };
+    const filaDe = (y: number) => { const inst = (el as any)._jspreadsheet; const v = inst?.getValueFromCoords?.(0, y); return v === undefined || v === null || v === "" ? -1 : Number(v); };
     const montar = () => {
       const T = (window as any).CHAVIXTable;
       if (!vivo) return;
@@ -79,10 +79,19 @@ export default function JTabla({ cols, rows, onRow, onDbl, buscar = false, clave
       const i = filaDe(Number(td.dataset.y));
       if (i >= 0) cb.current.onDbl?.(i);
     };
+    // La fila sobre la que se pulsa queda seleccionada siempre, aunque la hoja no emita onselection.
+    const pulsar = (e: MouseEvent) => {
+      const td = (e.target as HTMLElement).closest?.("tbody td[data-y]") as HTMLElement | null;
+      if (!td) return;
+      const i = filaDe(Number(td.dataset.y));
+      if (i >= 0) cb.current.onRow?.(i);
+    };
+    el.addEventListener("mousedown", pulsar, true);
     el.addEventListener("click", click, true);
     el.addEventListener("dblclick", dbl);
     return () => {
       vivo = false; clearTimeout(timer);
+      el.removeEventListener("mousedown", pulsar, true);
       el.removeEventListener("click", click, true);
       el.removeEventListener("dblclick", dbl);
       try { (window as any).CHAVIXTable?.destroy(el); } catch {}

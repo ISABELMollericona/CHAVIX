@@ -45,7 +45,7 @@ export default function CatalogoCrud({ cfg }: { cfg: Cfg }) {
         <button style={btn("#e67700")} onClick={alternar}>{cfg.elimina ? "Eliminar" : "Activar/Desactivar"}</button>
       </div>
       {form && (
-        <Modal titulo={form.id ? `Editar ${cfg.singular}` : `Nueva ${cfg.singular}`} onClose={() => setForm(null)}>
+        <Modal titulo={form.id ? `Editar ${cfg.singular}` : `${cfg.singular.startsWith("el ") ? "Nuevo" : "Nueva"} ${cfg.singular.replace(/^(el|la) /, "")}`} onClose={() => setForm(null)}>
           <form onSubmit={guardar}>
             {cfg.categoria && <Campo label="Categoría" req><select style={input} required value={form.idCategoria ?? ""} onChange={(e) => setForm({ ...form, idCategoria: Number(e.target.value) })}><option value="">-- Seleccionar --</option>{cats.datos.filter((c) => c.estado === "ACTIVO" || c.id === form.idCategoria).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></Campo>}
             <Campo label="Nombre" req><input style={input} required value={form.nombre ?? ""} onChange={(e) => setForm({ ...form, nombre: e.target.value })} /></Campo>

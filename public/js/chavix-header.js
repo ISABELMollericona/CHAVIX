@@ -221,12 +221,7 @@ window.chavixVista = (function () {
 })();
 
 // Constructor genérico de listados/informes (carta u 80 mm) con el mismo estilo que el resto del sistema
-window.chavixEmpresa = {!! json_encode([
-    'nombre'    => \App\Models\Configuracion::obtener('empresa_nombre', 'CHAVIX'),
-    'nit'       => \App\Models\Configuracion::obtener('empresa_nit', ''),
-    'direccion' => \App\Models\Configuracion::obtener('empresa_direccion', ''),
-    'telefono'  => \App\Models\Configuracion::obtener('empresa_telefono', ''),
-], JSON_UNESCAPED_UNICODE) !!};
+window.chavixEmpresa = window.chavixEmpresa || { nombre: 'CHAVIX', nit: '', direccion: '', telefono: '' };
 chavixVista.lista = function (o) {
     var esc = function (v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
     var E = window.chavixEmpresa || {};

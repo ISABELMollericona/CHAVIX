@@ -4,8 +4,16 @@ export type DatosProv = { tipo_documento?: string; numero_documento?: string; no
 export function validarDocumento(tipo: string, num: string): string[] {
   const e: string[] = [];
   if (!num.trim()) return ["El número de documento es obligatorio."];
-  if (tipo === "NIT" && !/^\d{5,15}$/.test(num.trim())) e.push("El NIT debe tener solo dígitos (5 a 15).");
-  if (tipo === "CI" && !/^[0-9A-Za-z-]{4,15}$/.test(num.trim())) e.push("El CI no tiene un formato válido.");
+  // Mismas reglas que TipoDocumentoService del sistema original (Laravel).
+  const reglas: Record<string, [RegExp, string]> = {
+    NIT: [/^\d{7,13}$/, "El NIT debe tener solo dígitos (7 a 13)."],
+    CI: [/^\d{7,10}$/, "El CI debe tener solo dígitos (7 a 10)."],
+    CEX: [/^[A-Za-z0-9-]{3,20}$/, "El CEX no tiene un formato válido (3 a 20)."],
+    PASAPORTE: [/^[A-Za-z0-9]{5,20}$/, "El pasaporte no tiene un formato válido (5 a 20)."],
+    OD: [/^[A-Za-z0-9-]{1,15}$/, "El documento no tiene un formato válido (hasta 15)."],
+  };
+  const r = reglas[tipo];
+  if (r && !r[0].test(num.trim())) e.push(r[1]);
   return e;
 }
 /** null = válido; si no, respuesta 422 en el formato del original. */

@@ -11,7 +11,7 @@ export const GET = (req: Request) => conAcceso("finanzas", "ver", async () => {
     FROM caja_chica c ${w} ORDER BY c.fecha_solicitud DESC LIMIT ${limit} OFFSET ${offset}`);
   const s = async (query: ReturnType<typeof sql>) => Number(((await db.execute(query)).rows[0] as { s: string }).s);
   const totales = {
-    solicitado: await s(sql`SELECT COALESCE(SUM(monto_fondo),0) AS s FROM caja_chica WHERE fecha_solicitud::date BETWEEN ${desde} AND ${hasta}`),
+    solicitado: await s(sql`SELECT COALESCE(SUM(monto_fondo),0) AS s FROM caja_chica WHERE estado NOT ILIKE 'RECHAZAD%' AND fecha_solicitud::date BETWEEN ${desde} AND ${hasta}`),
     aprobado: await s(sql`SELECT COALESCE(SUM(monto_fondo),0) AS s FROM caja_chica WHERE estado='APROBADO' AND fecha_solicitud::date BETWEEN ${desde} AND ${hasta}`),
     pagado: await s(sql`SELECT COALESCE(SUM(monto_gasto),0) AS s FROM caja_chica WHERE estado='PAGADO' AND fecha_pago::date BETWEEN ${desde} AND ${hasta}`),
   };

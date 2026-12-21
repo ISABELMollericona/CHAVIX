@@ -1,7 +1,7 @@
 // Rutas del menú original (Laravel) → rutas reales de la app web. Cada módulo migrado eligió su propia URL.
 export const RUTAS: Record<string, string> = {
   "/productos": "/inventario/productos", "/marca": "/inventario/marca", "/categoria": "/inventario/categoria",
-  "/subcategoria": "/inventario/subcategoria", "/unidadmedida": "/inventario/unidadmedida",
+  "/subcategoria": "/inventario/subcategoria", "/unidadmedida": "/inventario/unidadmedida", "/laboratorio": "/inventario/laboratorio",
   "/modulo/compras_pedidos": "/compras/pedidos", "/modulo/compras_registrodecompra": "/compras/registro",
   "/modulo/compras_proveedores": "/compras/proveedores", "/modulo/compras_informes_reportes": "/compras/informes",
   "/modulo/ventas_informes": "/reportes/informes-ventas",

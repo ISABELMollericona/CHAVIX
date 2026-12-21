@@ -52,6 +52,18 @@
             }
         });
 
+        // ===== CERRAR SIDEBAR CON OVERLAY O ESCAPE (< 1024px) =====
+        document.addEventListener('click', function(e) {
+            if (window.innerWidth < 1024 && e.target.id === 'sidebarOverlay') {
+                closeMobileSidebar();
+            }
+        });
+        document.addEventListener('keydown', function(e) {
+            if (window.innerWidth < 1024 && e.key === 'Escape' && document.querySelector('#sidebarWrapper.mobile-open')) {
+                closeMobileSidebar();
+            }
+        });
+
         // ===== HANDLE RESIZE =====
         window.addEventListener('resize', function() {
             if (window.innerWidth > 1023) {

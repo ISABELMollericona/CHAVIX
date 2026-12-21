@@ -5,6 +5,7 @@ import { getUsuarioActual } from "@/lib/auth/usuario";
 import { contextoPlantilla } from "@/lib/nucleo/ctx";
 import { reescribirHrefs, rutaOriginal } from "@/lib/nucleo/rutas";
 import { renderPlantilla } from "@/lib/nucleo/plantilla";
+import { obtenerConfig } from "@/lib/nucleo/configuraciones";
 import { ASIDE, HEADER, TITULOS } from "@/legacy/nucleo/layout";
 import SHELL_CSS from "@/legacy/nucleo/shell-css";
 
@@ -32,7 +33,10 @@ async function Shell({ children }: { children: ReactNode }) {
   const rep = { __TITULO__: titulo(ctx.pathname ?? ""), __INICIAL__: usuario.nombre.charAt(0).toUpperCase(), __NOMBRE__: usuario.nombre };
   const aside = reescribirHrefs(renderPlantilla(ASIDE, ctx));
   const header = renderPlantilla(HEADER, { ...ctx, reemplazos: rep });
-  const globales = `window.USER_ID=${usuario.id};window.USER_NAME=${JSON.stringify(usuario.nombre)};window.SUCURSAL_ID=1;window._ID=null;window._NOMBRE="";`;
+  const [nombre, nit, direccion, telefono] = await Promise.all([obtenerConfig("empresa_nombre", "CHAVIX"), obtenerConfig("empresa_nit", ""), obtenerConfig("empresa_direccion", ""), obtenerConfig("empresa_telefono", "")]);
+  const empresa = { nombre, nit, direccion, telefono };
+  const empresaJs = JSON.stringify(empresa).replace(/</g, "\\u003c");
+  const globales = `window.USER_ID=${usuario.id};window.USER_NAME=${JSON.stringify(usuario.nombre)};window.SUCURSAL_ID=1;window._ID=null;window._NOMBRE="";window.chavixEmpresa=${empresaJs};`;
   const tema = "(function(){var t=localStorage.getItem('CHAVIX-theme');if(t)document.documentElement.setAttribute('data-theme',t);var f=localStorage.getItem('CHAVIX-font-size');if(f)document.documentElement.setAttribute('data-font-size',f);})();";
   return (
     <>
@@ -40,6 +44,7 @@ async function Shell({ children }: { children: ReactNode }) {
       <style dangerouslySetInnerHTML={{ __html: SHELL_CSS }} />
       <script dangerouslySetInnerHTML={{ __html: tema + globales }} />
       <div className="sidebar-overlay" id="sidebarOverlay" />
+      <div id="CHAVIX-toast-container" style={{ position: "fixed", top: 64, right: 16, zIndex: 99999, display: "flex", flexDirection: "column", gap: 8, pointerEvents: "none", maxWidth: 380, width: "100%" }} />
       <div className="CHAVIX-layout">
         <aside className="CHAVIX-sidebar-wrapper" id="sidebarWrapper" dangerouslySetInnerHTML={{ __html: aside }} />
         <div className="CHAVIX-main-wrapper" id="mainWrapper">

@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { registrarAuditoria } from "@/lib/audit";
 import { HttpError, requerir, type UsuarioSesion } from "./acceso";
+import { cantidadDisponibleDevolver } from "@/lib/ventas/devoluciones";
 import { descarteTx, devolucionTx, enTransaccion, ingresoTx, resumenStock, salidaTx, StockException, type ResultadoMov } from "./stock";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -107,13 +108,36 @@ export async function registrarSalida(u: UsuarioSesion, b: Record<string, unknow
 export async function registrarDevolucionCliente(u: UsuarioSesion, b: Record<string, unknown>, req: Request) {
   const pid = Number(b.id_producto);
   if (!pid || !/^\d+$/.test(String(b.cantidad ?? "")) || Number(b.cantidad) < 1) throw new HttpError(422, "Datos inválidos: producto y cantidad (≥1) son obligatorios.");
-  // El original restaba stock aquí (bug: usaba columnas inexistentes y decrement). Una devolución de cliente REPONE stock: se usa StockService::devolucion.
-  const r = await enTransaccion((tx) => devolucionTx(tx, pid, Number(b.cantidad), {
-    idUsuario: u.id, sucursalId: u.sucursalId, subtipo: "DEVOLUCION_CLIENTE", motivo: "devolucion cliente", permitirInactivo: true,
-    documentoReferencia: s(b.numero_factura, 255), observacion: [b.motivo_devolucion, b.observacion].filter(Boolean).join(" | ") || null,
-  }));
+  const cantidad = Number(b.cantidad);
+  const idFactura = Number(b.id_factura) || null;
+  const numero = s(b.numero_factura, 255);
+  if (!idFactura && !numero) throw new HttpError(422, "Indique la factura de la venta que se devuelve.");
+  const motivo = s(b.motivo_devolucion, 255) ?? "devolución cliente";
+
+  // El original restaba stock aquí (bug). Una devolución de cliente REPONE stock, y solo lo que salió en esa venta.
+  const r = await enTransaccion(async (tx) => {
+    // La factura queda bloqueada: dos devoluciones simultáneas no consumen el mismo saldo.
+    const facturas = rows(await tx.execute(sql`SELECT id, numero_factura, estado, sucursal_id FROM facturas
+      WHERE ${idFactura ? sql`id = ${idFactura}` : sql`numero_factura = ${numero}`} ORDER BY id FOR UPDATE`));
+    if (!facturas.length) throw new HttpError(422, "La factura indicada no existe.");
+    if (facturas.length > 1) throw new HttpError(422, "Hay más de una factura con ese número; indique id_factura.");
+    const f = facturas[0];
+    if (String(f.estado ?? "").toUpperCase() === "ANULADA") throw new HttpError(422, "La factura de origen está anulada.");
+    const max = await cantidadDisponibleDevolver(tx, f.id, pid);
+    if (cantidad > max) throw new HttpError(422, `La cantidad a devolver (${cantidad}) supera lo que queda por devolver de esa factura (${max}).`);
+    const [det] = rows(await tx.execute(sql`SELECT id_lote FROM detalle_factura WHERE id_factura = ${f.id} AND id_producto = ${pid} ORDER BY id LIMIT 1`));
+    const sucursalId = f.sucursal_id ?? u.sucursalId;
+    // Queda registrada como devolución finalizada para que no pueda devolverse otra vez (ni por nota de crédito).
+    await tx.execute(sql`INSERT INTO devoluciones_ventas (id_factura, id_producto, cantidad, cantidad_aprobada, motivo, observacion, estado,
+        id_usuario_registra, id_usuario_autoriza, sucursal_id, fecha_autorizacion, fecha_completacion)
+      VALUES (${f.id}, ${pid}, ${cantidad}, ${cantidad}, ${motivo}, ${s(b.observacion, 500)}, 'FINALIZADA', ${u.id}, ${u.id}, ${sucursalId}, now(), now())`);
+    return devolucionTx(tx, pid, cantidad, {
+      idUsuario: u.id, sucursalId, idLote: det?.id_lote ?? null, subtipo: "DEVOLUCION_CLIENTE", motivo: "devolucion cliente", permitirInactivo: true,
+      documentoReferencia: f.numero_factura ?? `VENTA-${f.id}`, observacion: [b.motivo_devolucion, b.observacion].filter(Boolean).join(" | ") || null,
+    });
+  });
   await registrarAuditoria({ idUsuario: u.id, modulo: "inventario_movimientos", tabla: "movimientos_inventario", registroId: r.id_movimiento, accion: "DEVOLUCION_CLIENTE", despues: r, req });
-  return { movimiento_id: r.id_movimiento, mensaje: `Devolución registrada: ${b.cantidad} unidades` };
+  return { movimiento_id: r.id_movimiento, mensaje: `Devolución registrada: ${cantidad} unidades` };
 }
 
 export async function registrarDescarte(u: UsuarioSesion, b: Record<string, unknown>, req: Request) {
@@ -134,14 +158,17 @@ export async function registrarDescarte(u: UsuarioSesion, b: Record<string, unkn
 
 // ── Listados ─────────────────────────────────────────────────────────────────
 type F = { tipo?: string; fecha_inicio?: string; fecha_fin?: string; motivo?: string; documento?: string; id_producto?: string; id_usuario?: string; numero_lote?: string; busqueda?: string; page?: number; agrupar?: boolean };
+// El tipo que ve el usuario es COALESCE(subtipo, tipo) (FACTURA, COMPRA, SALIDA_MANUAL…): su filtro compara con ambos (VENTA = FACTURA).
+const tipoUsuario = (f: F, tipoFijo?: string) => (tipoFijo || !f.tipo ? null : f.tipo === "VENTA" ? "FACTURA" : f.tipo);
 const cond = (f: F, tipoFijo?: string) => sql`
-  (${tipoFijo ?? f.tipo ?? null}::text IS NULL OR m.tipo = ${tipoFijo ?? f.tipo ?? null})
-  AND (${f.fecha_inicio ?? null}::date IS NULL OR m.created_at::date >= ${f.fecha_inicio ?? null}::date)
-  AND (${f.fecha_fin ?? null}::date IS NULL OR m.created_at::date <= ${f.fecha_fin ?? null}::date)
-  AND (${f.motivo ?? null}::text IS NULL OR m.motivo = ${f.motivo ?? null})
-  AND (${f.documento ?? null}::text IS NULL OR m.documento_referencia = ${f.documento ?? null})
-  AND (${f.id_producto ?? null}::int IS NULL OR m.id_producto = ${f.id_producto ?? null}::int)
-  AND (${f.id_usuario ?? null}::int IS NULL OR m.id_usuario = ${f.id_usuario ?? null}::int)
+  (${tipoFijo || null}::text IS NULL OR m.tipo = ${tipoFijo || null})
+  AND (${tipoUsuario(f, tipoFijo)}::text IS NULL OR upper(m.subtipo) = upper(${tipoUsuario(f, tipoFijo)}) OR (m.subtipo IS NULL AND upper(m.tipo) = upper(${tipoUsuario(f, tipoFijo)})))
+  AND (${f.fecha_inicio || null}::date IS NULL OR m.created_at::date >= ${f.fecha_inicio || null}::date)
+  AND (${f.fecha_fin || null}::date IS NULL OR m.created_at::date <= ${f.fecha_fin || null}::date)
+  AND (${f.motivo || null}::text IS NULL OR m.motivo = ${f.motivo || null})
+  AND (${f.documento || null}::text IS NULL OR m.documento_referencia = ${f.documento || null})
+  AND (${f.id_producto || null}::int IS NULL OR m.id_producto = ${f.id_producto || null}::int)
+  AND (${f.id_usuario || null}::int IS NULL OR m.id_usuario = ${f.id_usuario || null}::int)
   AND (${f.numero_lote ? "%" + f.numero_lote + "%" : null}::text IS NULL OR m.numero_lote ILIKE ${f.numero_lote ? "%" + f.numero_lote + "%" : null})
   AND (${f.busqueda ? "%" + f.busqueda + "%" : null}::text IS NULL OR p."Nombre_comercial" ILIKE ${f.busqueda ? "%" + f.busqueda + "%" : null}
        OR p.codigo ILIKE ${f.busqueda ? "%" + f.busqueda + "%" : null} OR p."Cod_barrras" ILIKE ${f.busqueda ? "%" + f.busqueda + "%" : null})`;

@@ -1264,3 +1264,55 @@ a {
     #chavix-sucursal > span { display: none; }
     .CHAVIX-header-right { gap: 4px; }
 }
+
+/* ----- Shell movil: overlay, franja para cerrar, titulo completo, avisos ----- */
+@media screen and (max-width: 1023.98px) {
+    /* iOS solo emite click delegado en elementos con cursor:pointer */
+    .sidebar-overlay { cursor: pointer; }
+    /* El contenedor trae width:100% inline: con left/right se desbordaba */
+    #CHAVIX-toast-container { width: auto !important; }
+}
+@media screen and (max-width: 767.98px) {
+    .CHAVIX-sidebar-wrapper,
+    .CHAVIX-sidebar-wrapper.collapsed.mobile-open {
+        width: min(85vw, 320px);
+        min-width: min(85vw, 320px);
+        max-width: min(85vw, 320px);
+    }
+    .header-breadcrumb { white-space: normal; }
+    .header-breadcrumb > span:last-child {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        min-width: 0;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
+    }
+}
+/* Telefono tactil: sin controles de ventana (electron usa mouse y los conserva) */
+@media screen and (max-width: 767.98px) and (pointer: coarse) {
+    .CHAVIX-header-right > div[style*="margin-left:12px"] { display: none !important; }
+}
+@media screen and (max-width: 479.98px) {
+    .header-user-info { display: none; }
+    #chavix-notif-btn, #chavix-sol-btn { min-width: 34px; }
+    #chavix-sucursal select { max-width: 84px !important; }
+    .header-breadcrumb { font-size: 12px; }
+}
+
+/* Cabecera en ventanas angostas (~1024px): sin esto el contenido desborda y, al enfocar un campo o abrir
+   un modal, el navegador desplaza todo el panel en horizontal y el menú lateral tapa la página. */
+.CHAVIX-main-wrapper { overflow: clip; }
+.CHAVIX-header-left, .CHAVIX-header-right { min-width: 0; }
+@media (max-width: 1280px) {
+    .CHAVIX-header { padding: 0 8px; }
+    .CHAVIX-header-right { gap: 8px; }
+    .header-user-name { display: none; }
+    #chavix-sucursal { margin-right: 0 !important; }
+    #chavix-sucursal select { max-width: 130px !important; min-width: 0 !important; }
+    .CHAVIX-header-right [title="Estado de conexión con Impuestos"] { margin-right: 0 !important; }
+    .CHAVIX-header-right [title="Estado de conexión con Impuestos"] > span:first-child { display: none; }
+}
+@media (max-width: 1100px) {
+    .CHAVIX-header .header-breadcrumb { display: none; }
+}

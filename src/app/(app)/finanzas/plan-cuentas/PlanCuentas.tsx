@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alertas, Badge, Modal, api, msgErr, useAlerta } from "../ui";
 
 const TIPOS = ["ACTIVO", "PASIVO", "PATRIMONIO", "INGRESO", "GASTO", "COSTO"];
-const VACIA = { id: "", codigo: "", nivel: "1", nombre: "", tipo: "ACTIVO", naturaleza: "DEUDORA", id_padre: "", es_detalle: "0", estado: "ACTIVO" };
+const VACIA = { id: "", codigo: "", nivel: "3", nombre: "", tipo: "ACTIVO", naturaleza: "DEUDORA", id_padre: "", es_detalle: "1", estado: "ACTIVO" };
 
 function Inner() {
   const alerta = useAlerta();

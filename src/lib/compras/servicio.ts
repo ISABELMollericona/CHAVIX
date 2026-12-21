@@ -63,8 +63,12 @@ function cabecera(d: DatosCompra, prov: { id: number | null; nit: string; razon:
 export async function crearCompra(d: DatosCompra, u: { id: number; nombre: string }, sucursalId = 1) {
   const err = validar(d); if (err) throw new CompraError(err);
   return enTransaccion(async (tx) => {
+    // Doble envío: las compras del mismo usuario se registran de a una (el candado vale en todas las instancias).
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"compra:" + u.id}))`);
     const prov = await resolverProveedor(tx, d, true);
     const cab = cabecera(d, prov);
+    if (await esDobleEnvio(tx, d, cab, u.id, sucursalId))
+      throw new CompraError("Esta compra ya se registró hace unos segundos. Revise el listado antes de volver a guardarla.", 409);
     const [c] = await tx.insert(compras).values({ ...cab, estado: "ACTIVO", estadoEnvio: "Pendiente", idUsuario: u.id, sucursalId, responsableCompra: u.nombre }).returning();
     const det: { id: number }[] = [];
     for (const a of d.articulos) {
@@ -90,6 +94,22 @@ export async function crearCompra(d: DatosCompra, u: { id: number; nombre: strin
     }
     return { compra: c, proveedorId: prov.id, proveedorCreado: prov.creado, movimientos: Object.keys(movimientos).map(Number).sort((a, b) => a - b).map((k) => movimientos[k]) };
   });
+}
+
+const huellaLinea = (id: number, cant: number, precio: number, lote: string, venc: string) => [id, cant, f2(precio), lote.trim(), venc.slice(0, 10)].join("|");
+
+/** Misma cabecera y mismas líneas que una compra activa creada por este usuario en los últimos 15 segundos. */
+async function esDobleEnvio(tx: Tx, d: DatosCompra, cab: ReturnType<typeof cabecera>, idUsuario: number, sucursalId: number) {
+  const previas = (await tx.execute(sql`SELECT id FROM compras WHERE id_usuario = ${idUsuario} AND sucursal_id = ${sucursalId} AND estado = 'ACTIVO'
+    AND created_at > clock_timestamp() - interval '15 seconds' AND total_pagar = ${cab.totalPagar}
+    AND COALESCE(nro_factura, '') = ${cab.nroFactura ?? ""} AND COALESCE(razon_social, '') = ${cab.razonSocial ?? ""}`)).rows as { id: number }[];
+  const pedido = d.articulos.map((a) => huellaLinea(Number(a.id), Number(a.cantidad), Number(a.precioUnit), a.numero_lote, a.vencimiento)).sort().join(";");
+  for (const p of previas) {
+    const det = await tx.select().from(detalleCompras).where(eq(detalleCompras.idCompra, p.id));
+    const hecho = det.map((x) => huellaLinea(x.idProducto!, x.cantidad, Number(x.precioUnitario), x.numeroLote ?? "", String(x.fechaVencimiento ?? ""))).sort().join(";");
+    if (hecho === pedido) return true;
+  }
+  return false;
 }
 
 function reglasEdicion(c: { estado: string; estadoEnvio: string; createdAt: Date | null }, verbo: string) {

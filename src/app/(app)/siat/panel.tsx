@@ -60,7 +60,7 @@ export default function PanelSiat() {
             <input style={{ ...box, width: 260 }} placeholder="Descripción" value={ev.descripcion} onChange={(e) => setEv({ ...ev, descripcion: e.target.value })} />
             <button style={btn(P)} disabled={!ev.inicio} onClick={() => accion("/api/siat/contingencias/registrar-evento", "POST", { ...ev, codigo_evento: Number(ev.codigo_evento), inicio: new Date(ev.inicio).toISOString() })}>Registrar evento</button>
           </div>
-          <Tabla cols={["ID", "Código", "Descripción", "Inicio", "Fin", "Estado", ""]} rows={rows.map((r) => [r.id, r.codigoEvento, r.descripcion, String(r.fechaHoraInicio ?? r.fechaInicio ?? ""), String(r.fechaHoraFin ?? r.fechaFin ?? ""), r.estadoEvento,
+          <Tabla cols={["ID", "Código", "Descripción", "Inicio", "Fin", "Estado", ""]} rows={rows.map((r) => [r.id, r.codigoEvento, r.descripcion, fechaBo(r.fechaInicioEvento), fechaBo(r.fechaFinEvento), r.estadoEvento,
             <button key="g" style={{ ...btn(P), padding: "3px 10px" }} onClick={() => accion("/api/siat/contingencias/generar-paquete", "POST", { id_evento: r.id })}>Generar paquete</button>])} />
         </>
       )}
@@ -79,4 +79,10 @@ export default function PanelSiat() {
 
 function Card({ t, children }: { t: string; children: React.ReactNode }) {
   return <div style={{ border: "1px solid #ddd", borderRadius: 6, padding: 12 }}><div style={{ fontWeight: 700, color: P, marginBottom: 6 }}>{t}</div>{children}</div>;
+}
+
+function fechaBo(v: unknown): string {
+  if (!v) return "—";
+  const d = new Date(String(v));
+  return isNaN(d.getTime()) ? String(v) : d.toLocaleString("es-BO", { timeZone: "America/La_Paz", hour12: false });
 }

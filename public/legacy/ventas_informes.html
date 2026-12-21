@@ -463,6 +463,34 @@ function buscarRegistroSIAT() {
         });
 }
 
+// ── jspreadsheet: convierte cada <table> generada como string HTML dentro de `cont` en una tabla CHAVIXTable ──
+function jxConvertirTablas(cont, clave) {
+    if (typeof CHAVIXTable === 'undefined' || !cont) return;
+    cont.querySelectorAll('table').forEach(function(tbl, idx) {
+        const ths = [...tbl.querySelectorAll('thead th')];
+        const filas = [...tbl.querySelectorAll('tbody tr')];
+        const columns = ths.map(function(th) {
+            const st = th.getAttribute('style') || '';
+            const al = (/text-align:\s*(left|center|right)/.exec(st) || [])[1] || 'left';
+            const mw = parseInt((/min-width:\s*(\d+)/.exec(st) || [])[1] || '0', 10);
+            return { title: (th.textContent || '').trim().toUpperCase(), type: 'html', readOnly: true, align: al, width: Math.max(mw, al === 'left' ? 150 : 100) };
+        });
+        const data = filas.map(function(tr) { return [...tr.children].map(function(td) { return td.innerHTML.trim(); }); });
+        const div = document.createElement('div');
+        const id = clave + (idx ? '_' + (idx + 1) : '');
+        div.id = 'jx_' + id;
+        tbl.parentNode.replaceChild(div, tbl);
+        CHAVIXTable.create(div, {
+            columns: columns,
+            data: data,
+            persistColumnWidthsKey: 'reportes_' + id,
+            tableHeight: Math.min(480, 70 + data.length * 26) + 'px',
+            emptyText: 'SIN DATOS',
+            editable: false
+        });
+    });
+}
+
 function renderRegistroSIAT(facturas) {
     if (!facturas || facturas.length === 0) {
         document.getElementById('registroSIATContenido').innerHTML = '<p style="padding:20px; text-align:center; color:#999;">No hay facturas para el período seleccionado</p>';
@@ -529,7 +557,7 @@ function renderRegistroSIAT(facturas) {
         </div>
     `;
     
-    document.getElementById('registroSIATContenido').innerHTML = html;
+    document.getElementById('registroSIATContenido').innerHTML = html; jxConvertirTablas(document.getElementById('registroSIATContenido'), 'ventas_registro_siat');
 }
 
     // ================= NOTAS DÉBITO/CRÉDITO =================
@@ -652,7 +680,7 @@ function renderRegistroSIAT(facturas) {
             </div>
         `;
 
-        document.getElementById('notaContenido').innerHTML = html;
+        document.getElementById('notaContenido').innerHTML = html; jxConvertirTablas(document.getElementById('notaContenido'), 'ventas_notas_dc');
     }
 
 // ================= ARQUEO/CIERRE DE CAJA =================
@@ -748,7 +776,7 @@ function renderArqueoCierre(data) {
         const usuarioNombre = a.usuario?.name || a.usuario_nombre || 'N/A';
         const fechaCreated = a.created_at ? new Date(a.created_at).toLocaleDateString('es-BO') : '-';
         const fechaAperturaDate = a.fecha_apertura ? new Date(a.fecha_apertura) : null;
-        const fechaCierreDate = a.fecha_cierre ? new Date(a.fecha_cierre) : null;
+        const fechaCierreDate = (a.fecha_cierre && a.fecha_cierre !== '-') ? new Date(a.fecha_cierre) : null;
         
         const fechaAperturaDia = fechaAperturaDate ? fechaAperturaDate.toLocaleDateString('es-BO') : '-';
         const horaApertura = fechaAperturaDate ? fechaAperturaDate.toLocaleTimeString('es-BO', {hour: '2-digit', minute: '2-digit'}) : '';
@@ -805,7 +833,7 @@ function renderArqueoCierre(data) {
         </div>
     `;
 
-    document.getElementById('arquecontenido').innerHTML = html;
+    document.getElementById('arquecontenido').innerHTML = html; jxConvertirTablas(document.getElementById('arquecontenido'), 'ventas_arqueo');
 }
 
     // ================= INFORME GENERAL =================
@@ -929,7 +957,7 @@ function renderInformeGeneral(facturas) {
         </div>
     `;
     
-    document.getElementById('infGenContenido').innerHTML = html;
+    document.getElementById('infGenContenido').innerHTML = html; jxConvertirTablas(document.getElementById('infGenContenido'), 'ventas_informe_general');
 }
 
 // ================= INFORME DETALLADO =================
@@ -1084,7 +1112,7 @@ function renderInformeDetalle(facturas) {
         </div>
     `;
     
-    document.getElementById('infDetContenido').innerHTML = html;
+    document.getElementById('infDetContenido').innerHTML = html; jxConvertirTablas(document.getElementById('infDetContenido'), 'ventas_informe_detalle');
 }
 
 // ================= RÉCORD DE VENTAS =================
@@ -1252,7 +1280,7 @@ function renderRecord(data) {
     // "Récord por " section was removed per single-business requirement
     
     html += '</div>';
-    document.getElementById('recContenido').innerHTML = html;
+    document.getElementById('recContenido').innerHTML = html; jxConvertirTablas(document.getElementById('recContenido'), 'ventas_record');
 }
 
 // ================= IMPRESIÓN DE ARQUEO =================
@@ -1267,7 +1295,7 @@ function imprimirArqueo(id, a) {
         var usuarioNombre = (a.usuario && a.usuario.name) ? a.usuario.name : (a.usuario_nombre || 'N/A');
         var fechaCreated = a.created_at ? new Date(a.created_at).toLocaleDateString('es-BO') : '-';
         var fechaAp = a.fecha_apertura ? new Date(a.fecha_apertura) : null;
-        var fechaCi = a.fecha_cierre ? new Date(a.fecha_cierre) : null;
+        var fechaCi = (a.fecha_cierre && a.fecha_cierre !== '-') ? new Date(a.fecha_cierre) : null;
         var aperturaStr = fechaAp ? fechaAp.toLocaleDateString('es-BO') + ' ' + fechaAp.toLocaleTimeString('es-BO', {hour:'2-digit', minute:'2-digit'}) : '-';
         var cierreStr = fechaCi ? fechaCi.toLocaleDateString('es-BO') + ' ' + fechaCi.toLocaleTimeString('es-BO', {hour:'2-digit', minute:'2-digit'}) : '-';
         var descuento = parseFloat(a.total_descuentos) || 0;

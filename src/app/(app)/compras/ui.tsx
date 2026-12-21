@@ -18,8 +18,6 @@ export const money = (n: unknown) => (Number(n) || 0).toFixed(2);
 
 export const CSS_RESP_COMPRAS = `
 @media screen and (max-width: 1023.98px){
-.cz-tabla{-webkit-overflow-scrolling:touch}
-.cz-tabla table{min-width:620px}
 .cz-wrap{padding:10px!important;box-sizing:border-box;max-width:100%}
 .cz-bar{flex-wrap:wrap!important}
 .cz-bar>*{min-width:0}
@@ -55,15 +53,14 @@ export const CSS_RESP_COMPRAS = `
 .cz-grid2>div{flex:1 1 100%!important}
 .cz-modal{width:100%!important}
 .cz-reg-foot{flex-direction:column!important;align-items:stretch!important}
-.cz-tabla table{min-width:560px}
 }
 @media screen and (max-width:1023.98px){
 .cz-wrap{height:auto!important;min-height:100%}
-.cz-wrap>.cz-tabla{max-height:70vh}
-.cz-tabla{touch-action:manipulation}
-.cz-reg-items .cz-tabla table{min-width:860px}
-.cz-panel .cz-tabla table{min-width:480px}
-.cz-tabla td button{white-space:nowrap;margin:2px 0}
+.cz-wrap div:has(>.jx-tabla),.cz-panel div:has(>.jx-tabla){min-width:0!important;max-width:100%}
+.jx-tabla{width:100%;max-width:100%;min-width:0;overflow-x:auto;touch-action:manipulation}
+.jx-tabla td button{white-space:nowrap;min-width:36px}
+.cz-reg-items{overflow:auto!important;-webkit-overflow-scrolling:touch}
+.cz-reg-items>table{min-width:860px}
 .cz-notif{left:10px!important;right:10px!important;top:10px!important;text-align:center}
 .cz-badge{right:10px!important;bottom:10px!important}
 .cz-bar>.cz-menu{position:absolute;top:100%!important;right:0;width:auto!important;flex:none!important;min-width:190px}
@@ -102,12 +99,13 @@ export function RespCompras() {
     const onDbl = () => { nativo = Date.now(); };
     const onEnd = (e: TouchEvent) => {
       if (!(window.innerWidth < 1024 || window.matchMedia("(pointer:coarse)").matches)) return;
-      const tr = (e.target as Element | null)?.closest?.(".cz-tabla tbody tr");
-      if (!tr) { ult = 0; return; }
+      const td = (e.target as Element | null)?.closest?.(".jx-tabla tbody td[data-y]");
+      const tr = td?.parentElement;
+      if (!td || !tr) { ult = 0; return; }
       const t = Date.now();
       if (tr === ultTr && t - ult < 350) {
         ult = 0;
-        setTimeout(() => { if (Date.now() - nativo > 400) tr.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true })); }, 120);
+        setTimeout(() => { if (Date.now() - nativo > 400) td.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true })); }, 120);
       } else { ult = t; ultTr = tr; }
     };
     document.addEventListener("dblclick", onDbl, true);

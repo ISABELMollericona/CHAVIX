@@ -74,8 +74,10 @@ const RESP_CSS = `
   .inv-modal input:not([type=checkbox]), .inv-modal select { min-height: 40px; }
   .inv-modal h3 { padding-right: 28px; }
   .inv-modal [role=button] { font-size: 1.8rem !important; padding: 0 6px; }
-  .inv-tabla-ancha th:nth-child(2), .inv-tabla-ancha td:nth-child(2) { position: sticky; left: 0; z-index: 1; background: inherit; max-width: 150px; overflow: hidden; text-overflow: ellipsis; box-shadow: 2px 0 3px -1px rgba(0,0,0,0.15); }
-  .inv-tabla-ancha th:nth-child(2) { z-index: 3; background: #f1f3f5; }
+  /* Columna fija (data-x="2" = 2.ª columna visible; data-x="0" es el índice oculto de JTabla). */
+  .inv-col-fija .jexcel > thead > tr > td[data-x="2"], .inv-col-fija .jexcel > tbody > tr > td[data-x="2"] { position: sticky; left: 0; box-shadow: 2px 0 3px -1px rgba(0,0,0,0.15); }
+  .inv-col-fija .jexcel > tbody > tr > td[data-x="2"] { z-index: 1; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+  .inv-col-fija .jexcel > thead > tr > td[data-x="2"] { z-index: 3; }
 }
 @media screen and (max-width: 767.98px) {
   .inv-page { padding: 10px !important; gap: 10px !important; }
@@ -89,7 +91,25 @@ const RESP_CSS = `
   .inv-modal form > div[style*="text-align"] { display: flex; gap: 8px; justify-content: flex-end; }
 }
 `;
-export function Pagina({ children }: { children: ReactNode }) { return <div className="inv-page" style={wrap}><style dangerouslySetInnerHTML={{ __html: RESP_CSS }} />{children}</div>; }
+// Avisos no bloqueantes (reemplazan a alert()): un alert() nativo congela la UI y deja el modal abierto hasta que se cierra el diálogo.
+type Aviso = { id: number; msg: string; error: boolean };
+let avisoSeq = 0; let avisos: Aviso[] = []; const oyentes = new Set<() => void>();
+const emitir = () => oyentes.forEach((f) => f());
+export function notificar(msg: string, error = false) {
+  const a = { id: ++avisoSeq, msg, error }; avisos = [...avisos, a]; emitir();
+  setTimeout(() => { avisos = avisos.filter((x) => x.id !== a.id); emitir(); }, error ? 8000 : 4500);
+}
+function Avisos() {
+  const [, forzar] = useState(0);
+  useEffect(() => { const f = () => forzar((n) => n + 1); oyentes.add(f); return () => { oyentes.delete(f); }; }, []);
+  if (!avisos.length) return null;
+  return (
+    <div role="status" aria-live="polite" style={{ position: "fixed", top: 70, right: 20, zIndex: 3000, display: "flex", flexDirection: "column", gap: 8, maxWidth: 380 }}>
+      {avisos.map((a) => <div key={a.id} style={{ background: a.error ? "#c62828" : "#2e7d32", color: "#fff", padding: "10px 14px", borderRadius: 6, boxShadow: "0 4px 14px rgba(0,0,0,.25)", whiteSpace: "pre-line" }}>{a.msg}</div>)}
+    </div>
+  );
+}
+export function Pagina({ children, colFija }: { children: ReactNode; colFija?: boolean }) { return <div className={colFija ? "inv-page inv-col-fija" : "inv-page"} style={wrap}><style dangerouslySetInnerHTML={{ __html: RESP_CSS }} /><Avisos />{children}</div>; }
 
 /** Carga una URL JSON y la mantiene; `cargar()` recarga. */
 export function useApi<T>(url: string | null, pick: (j: any) => T, vacio: T) { // eslint-disable-line @typescript-eslint/no-explicit-any

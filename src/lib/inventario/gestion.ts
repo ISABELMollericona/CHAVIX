@@ -13,7 +13,7 @@ const n = (v: unknown) => Number(v ?? 0);
 export async function listarLotes(q: { id_producto?: string; estado?: string; page?: number }, suc = 1) {
   await requerir("inventario_lotes", "ver");
   const page = Math.max(1, q.page ?? 1);
-  const w = sql`l.sucursal_id = ${suc} AND (${q.id_producto ?? null}::int IS NULL OR l.id_producto = ${q.id_producto ?? null}::int) AND (${q.estado ?? null}::text IS NULL OR l.estado = ${q.estado ?? null})`;
+  const w = sql`l.sucursal_id = ${suc} AND (${q.id_producto || null}::int IS NULL OR l.id_producto = ${q.id_producto || null}::int) AND (${q.estado || null}::text IS NULL OR l.estado = ${q.estado || null})`;
   const total = n(rows(await db.execute(sql`SELECT count(*) AS n FROM lotes_medicamentos l WHERE ${w}`))[0].n);
   const data = rows(await db.execute(sql`SELECT l.*, l.fecha_vencimiento::text AS fecha_vencimiento, l.fecha_fabricacion::text AS fecha_fabricacion,
       (l.fecha_vencimiento - current_date)::int AS dias_para_vencer,
@@ -224,9 +224,9 @@ const MOD_R = "compras_pedidos";
 export async function listarSugerencias(f: { estado?: string; id_producto?: string; fecha_desde?: string; fecha_hasta?: string; page?: number }) {
   await requerir(MOD_R, "ver");
   const page = Math.max(1, f.page ?? 1);
-  const w = sql`s.estado = ${f.estado || "PENDIENTE"} AND (${f.id_producto ?? null}::int IS NULL OR s.id_producto=${f.id_producto ?? null}::int) AND (${f.fecha_desde ?? null}::date IS NULL OR s.created_at::date >= ${f.fecha_desde ?? null}::date) AND (${f.fecha_hasta ?? null}::date IS NULL OR s.created_at::date <= ${f.fecha_hasta ?? null}::date)`;
+  const w = sql`s.estado = ${f.estado || "PENDIENTE"} AND (${f.id_producto || null}::int IS NULL OR s.id_producto=${f.id_producto || null}::int) AND (${f.fecha_desde || null}::date IS NULL OR s.created_at::date >= ${f.fecha_desde || null}::date) AND (${f.fecha_hasta || null}::date IS NULL OR s.created_at::date <= ${f.fecha_hasta || null}::date)`;
   const total = rows(await db.execute(sql`SELECT count(*)::int AS n FROM sugerencias_reorden s WHERE ${w}`))[0].n;
-  const data = rows(await db.execute(sql`SELECT s.*, json_build_object('id', p.id, 'Nombre_comercial', p."Nombre_comercial") AS producto, pr.nombre AS proveedor FROM sugerencias_reorden s LEFT JOIN productos p ON p.id=s.id_producto LEFT JOIN proveedores pr ON pr.id=s.id_proveedor_principal WHERE ${w} ORDER BY s.created_at DESC LIMIT 50 OFFSET ${(page - 1) * 50}`));
+  const data = rows(await db.execute(sql`SELECT s.*, json_build_object('id', p.id, 'Nombre_comercial', p."Nombre_comercial") AS producto, pr.nombre_fiscal AS proveedor FROM sugerencias_reorden s LEFT JOIN productos p ON p.id=s.id_producto LEFT JOIN proveedores pr ON pr.id=s.id_proveedor_principal WHERE ${w} ORDER BY s.created_at DESC LIMIT 50 OFFSET ${(page - 1) * 50}`));
   return { data, total, per_page: 50, current_page: page };
 }
 export async function estadisticasReorden() {
@@ -314,6 +314,10 @@ export async function productosTraspaso(q: string, suc: number) {
   const like = q ? `%${q}%` : null;
   return rows(await db.execute(sql`SELECT p.id, p."Nombre_comercial" AS nombre, s.stock_total AS existencia FROM productos p JOIN stock s ON s.id_producto=p.id AND s.sucursal_id=${suc}
     WHERE s.stock_total > 0 AND p.estado IN ('ACTIVO','1') AND (${like}::text IS NULL OR p."Nombre_comercial" ILIKE ${like} OR p."Cod_barrras" ILIKE ${like}) ORDER BY p."Nombre_comercial" LIMIT 30`));
+}
+export async function sucursalesDestino(origen: number) {
+  await requerir(MOD_T, "ver");
+  return rows(await db.execute(sql`SELECT id, nombre, tipo FROM sucursales WHERE COALESCE(estado, 1) = 1 AND id <> ${origen} ORDER BY id`));
 }
 export async function crearTraspaso(b: Record<string, unknown>, origen: number, req: Request) {
   const u = await requerir(MOD_T, "crear");

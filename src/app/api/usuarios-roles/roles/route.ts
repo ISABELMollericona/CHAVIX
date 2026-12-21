@@ -10,8 +10,9 @@ export async function GET() {
   if ("res" in a) return a.res;
   const filas = await db.select({
     id: roles.id, nombre: roles.nombre, descripcion: roles.descripcion, estado: roles.estado, created_at: roles.createdAt,
-    usuarios_count: sql<number>`(select count(*)::int from ${usuarios} where ${usuarios.idRol} = ${roles.id})`,
-    permisos_count: sql<number>`(select count(*)::int from ${rolPermiso} where ${rolPermiso.idRol} = ${roles.id})`,
+    // "roles"."id" va calificado: ${roles.id} se emite como "id" y la subconsulta lo resolvería contra usuarios.id.
+    usuarios_count: sql<number>`(select count(*)::int from ${usuarios} where ${usuarios.idRol} = ${roles}."id")`,
+    permisos_count: sql<number>`(select count(*)::int from ${rolPermiso} where ${rolPermiso.idRol} = ${roles}."id")`,
   }).from(roles).orderBy(asc(roles.id));
   return NextResponse.json(filas.map((r) => ({ ...r, estado: r.estado ?? 1, created_at: fmtFecha(r.created_at, false) })));
 }

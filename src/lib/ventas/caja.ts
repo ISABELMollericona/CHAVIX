@@ -27,6 +27,7 @@ export async function sesionActual(idUsuario: number) {
     // alias camelCase→snake para la UI
     id_usuario: s.idUsuario, monto_apertura: s.montoApertura, efectivo_apertura: s.efectivoApertura, banco_qr_apertura: s.bancoQrApertura,
     total_ingresos: s.totalIngresos, total_egresos: s.totalEgresos, total_descuentos: s.totalDescuentos, estado: s.estado, fecha_apertura: s.fechaApertura,
+    created_at: s.fechaApertura, // la UI de Caja y Arqueo muestra "Desde" con created_at
   };
 }
 

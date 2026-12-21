@@ -107,7 +107,7 @@ export default function Registro() {
   };
   const pedirAnulacion = async () => {
     const c = comprasL[selCompra ?? -1]; if (!c) return alert("Selecciona una compra.");
-    if (!confirm(`¿Solicitar anulación de la compra #${c.id}? Se enviará un código de 6 dígitos al correo configurado. El sistema verificará el stock antes de aplicar cambios.`)) return;
+    if (!(await confirm(`¿Solicitar anulación de la compra #${c.id}? Se enviará un código de 6 dígitos al correo configurado. El sistema verificará el stock antes de aplicar cambios.`))) return;
     const r = await api(`/api/compras/codigo-anulacion/${c.id}`, "POST", {});
     if (!r.ok || !r.data.success) return alert(r.data.message || "No se pudo enviar el código.");
     setCodigo(""); setErrCod(""); setAnular({ id: c.id, msg: r.data.message + " Ingresa aquí el código recibido para confirmar la anulación." });
@@ -152,14 +152,22 @@ export default function Registro() {
         </div>
         <div className="cz-reg-items" style={{ flex: 1, overflow: "auto", minHeight: 0 }}>
           {!arts.length ? <p style={{ textAlign: "center", padding: 20, color: "#aaa" }}>Sin artículos. Agrega productos desde el panel o por código de barras.</p> :
-            <Tabla cols={["Nombre Comercial", "Marca", "Lote", "Cantidad", "P. Unit Bs", "P. Total Bs", "P. Venta Bs", "Vencimiento", "Acciones"]} rows={arts.map((a, i) => [
-              <b key="n">{a.nombre || "—"}</b>, a.marca || "—", a.codigoBarras || a.lotes[0]?.numero_lote || "—",
-              <input key="c" type="number" min={1} style={{ ...box, width: 60, textAlign: "center" }} value={a.cantidad} onChange={(e) => { const c = Math.max(1, parseInt(e.target.value) || 1); upd(i, { cantidad: c, lotes: a.lotes.length === 1 ? [{ ...a.lotes[0], cantidad: c }] : a.lotes }); }} />,
-              <input key="p" type="number" step="0.01" min={0} style={{ ...box, width: 80, textAlign: "right" }} value={a.precioUnit} onChange={(e) => upd(i, { precioUnit: Math.max(0, parseFloat(e.target.value) || 0) })} />,
-              <b key="t" style={{ color: "#28a745" }}>{money(a.cantidad * a.precioUnit)}</b>,
-              <input key="v" type="number" step="0.01" min={0} style={{ ...box, width: 80, textAlign: "right" }} value={a.precioVenta} onChange={(e) => upd(i, { precioVenta: Math.max(0, parseFloat(e.target.value) || 0) })} />,
-              <button key="l" onClick={() => { if (!a.lotes.length) upd(i, { lotes: [{ numero_lote: "", vencimiento: "", cantidad: a.cantidad }] }); setLoteIdx(i); }} style={{ background: "#e8f4fd", color: "#0066bb", border: "1px solid #99ccff", borderRadius: 3, padding: "3px 8px", cursor: "pointer", fontWeight: 600 }}>{a.lotes[0]?.vencimiento?.slice(0, 10) || "SIN LOTE"}</button>,
-              <button key="x" onClick={() => setArts(arts.filter((_, j) => j !== i))} style={{ background: "#dc3545", color: "#fff", border: "none", borderRadius: 3, padding: "4px 10px", cursor: "pointer" }}>✕</button>])} />}
+            // Tabla HTML real (no jspreadsheet): las celdas necesitan <input> controlados que sí reaccionan al teclear.
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.88rem" }}>
+              <thead><tr>{["Nombre Comercial", "Marca", "Lote", "Cantidad", "P. Unit Bs", "P. Total Bs", "P. Venta Bs", "Vencimiento", "Acciones"].map((h) => <th key={h} style={{ background: "var(--primary, #1a7f8e)", color: "#fff", padding: "8px 6px", textAlign: "center", position: "sticky", top: 0 }}>{h.toUpperCase()}</th>)}</tr></thead>
+              <tbody>{arts.map((a, i) => (
+                <tr key={a.id} style={{ borderBottom: "1px solid #eee", textAlign: "center" }}>
+                  <td style={{ textAlign: "left", padding: "6px" }}><b>{a.nombre || "—"}</b></td>
+                  <td>{a.marca || "—"}</td>
+                  <td>{a.codigoBarras || a.lotes[0]?.numero_lote || "—"}</td>
+                  <td><input type="number" min={1} style={{ ...box, width: 60, textAlign: "center" }} value={a.cantidad} onChange={(e) => { const c = Math.max(1, parseInt(e.target.value) || 1); upd(i, { cantidad: c, lotes: a.lotes.length === 1 ? [{ ...a.lotes[0], cantidad: c }] : a.lotes }); }} /></td>
+                  <td><input type="number" step="0.01" min={0} style={{ ...box, width: 80, textAlign: "right" }} value={a.precioUnit} onChange={(e) => upd(i, { precioUnit: Math.max(0, parseFloat(e.target.value) || 0) })} /></td>
+                  <td><b style={{ color: "#28a745" }}>{money(a.cantidad * a.precioUnit)}</b></td>
+                  <td><input type="number" step="0.01" min={0} style={{ ...box, width: 80, textAlign: "right" }} value={a.precioVenta} onChange={(e) => upd(i, { precioVenta: Math.max(0, parseFloat(e.target.value) || 0) })} /></td>
+                  <td><button onClick={() => { if (!a.lotes.length) upd(i, { lotes: [{ numero_lote: "", vencimiento: "", cantidad: a.cantidad }] }); setLoteIdx(i); }} style={{ background: "#e8f4fd", color: "#0066bb", border: "1px solid #99ccff", borderRadius: 3, padding: "3px 8px", cursor: "pointer", fontWeight: 600 }}>{a.lotes[0]?.vencimiento?.slice(0, 10) || "SIN LOTE"}</button></td>
+                  <td><button onClick={() => setArts(arts.filter((_, j) => j !== i))} style={{ background: "#dc3545", color: "#fff", border: "none", borderRadius: 3, padding: "4px 10px", cursor: "pointer" }}>✕</button></td>
+                </tr>))}</tbody>
+            </table>}
         </div>
         <div className="cz-sum" style={{ display: "flex", justifyContent: "flex-end", gap: 30, padding: "6px 15px", fontWeight: 700 }}><span>Total: {money(importe)}</span><span>Importe: {money(importe)}</span></div>
         <div className="cz-reg-foot" style={{ display: "flex", justifyContent: "space-between", padding: "6px 15px", borderTop: "1px solid #eee", fontSize: "0.88rem" }}>

@@ -18,7 +18,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ idRol: string 
   const pol = new Politica(op);
   if (!(await pol.puedeEditarRol(rol))) return denegarGestion("No tienes privilegios para modificar los permisos de este rol.", op.id);
 
-  const b = await leerJson<{ permisos?: unknown; confirmar_privilegios?: unknown }>(req);
+  // La matriz envía formulario con claves "permisos[]"; leerJson solo conservaría "permisos".
+  let b: { permisos?: unknown; confirmar_privilegios?: unknown };
+  if ((req.headers.get("content-type") ?? "").includes("form")) {
+    const fd = await req.formData();
+    b = { permisos: [...fd.getAll("permisos[]"), ...fd.getAll("permisos")], confirmar_privilegios: fd.get("confirmar_privilegios") };
+  } else b = await leerJson(req);
   if (b.permisos != null && !Array.isArray(b.permisos)) return NextResponse.json({ message: "El campo permisos debe ser un arreglo.", errors: { permisos: ["El campo permisos debe ser un arreglo."] } }, { status: 422 });
   const seleccionados = [...new Set(((b.permisos as unknown[]) ?? []).map((x) => Math.trunc(Number(x))).filter((n) => Number.isFinite(n)))];
 

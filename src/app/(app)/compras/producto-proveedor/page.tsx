@@ -20,7 +20,7 @@ export default function ProductoProveedor() {
   };
   const quitar = async () => {
     const x = vis[sel ?? -1]; if (!x) return alert("Selecciona un registro primero");
-    if (!confirm(`¿Quitar la relación ${x.producto} — ${x.proveedor}?`)) return;
+    if (!(await confirm(`¿Quitar la relación ${x.producto} — ${x.proveedor}?`))) return;
     const r = await api(`/api/producto-proveedor/${x.id}`, "DELETE"); if (r.data.success) cargar(); else alert(r.data.message || "Error");
   };
   const set = (k: string, v: unknown) => setF({ ...(f as typeof vacio), [k]: v });

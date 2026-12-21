@@ -45,7 +45,7 @@ export async function configValor(tx: Tx, clave: string, def = ""): Promise<stri
 export const TIPOS_DOCUMENTO: Record<string, { nombre: string; descripcion: string; caracteres_permitidos: string; longitud_minima: number; longitud_maxima: number; pattern: RegExp }> = {
   CI: { nombre: "Cédula de Identidad", descripcion: "Documento nacional de identidad", caracteres_permitidos: "Numérico (solo dígitos)", longitud_minima: 7, longitud_maxima: 10, pattern: /^[0-9]{7,10}$/ },
   CEX: { nombre: "Cédula de Identidad de Extranjero", descripcion: "Documento de identificación para extranjeros", caracteres_permitidos: "Alfanumérico (letras, números y guion)", longitud_minima: 3, longitud_maxima: 20, pattern: /^[A-Za-z0-9-]{3,20}$/ },
-  NIT: { nombre: "Número de Identificación Tributaria", descripcion: "Identificación fiscal/tributaria", caracteres_permitidos: "Numérico", longitud_minima: 9, longitud_maxima: 12, pattern: /^[0-9]{9,12}$/ },
+  NIT: { nombre: "Número de Identificación Tributaria", descripcion: "Identificación fiscal/tributaria", caracteres_permitidos: "Numérico", longitud_minima: 7, longitud_maxima: 13, pattern: /^[0-9]{7,13}$/ },
   PAS: { nombre: "Pasaporte", descripcion: "Documento de viaje internacional", caracteres_permitidos: "Alfanumérico", longitud_minima: 5, longitud_maxima: 20, pattern: /^[A-Za-z0-9]{5,20}$/ },
   OD: { nombre: "Otro Documento de Identidad", descripcion: "Otro tipo de documento de identificación", caracteres_permitidos: "Alfanumérico", longitud_minima: 1, longitud_maxima: 15, pattern: /^[A-Z0-9-]{1,15}$/ },
 };

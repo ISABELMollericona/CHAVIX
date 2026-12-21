@@ -120,10 +120,10 @@ document.addEventListener('DOMContentLoaded', function() {
         if (wrapper && icon && logo) {
             if (wrapper.classList.contains('collapsed')) {
                 icon.className = 'fas fa-angles-right';
-                logo.src = "{{ asset('images/JOURNAL1_1.png') }}";
+                logo.src = '/images/JOURNAL.png';
             } else {
                 icon.className = 'fas fa-angles-left';
-                logo.src = "{{ asset('images/JOURNAL.png') }}";
+                logo.src = '/images/JOURNAL.png';
             }
         }
     }

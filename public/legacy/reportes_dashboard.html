@@ -242,7 +242,7 @@
         // ReportesAvanzadosController valida fecha_inicio / fecha_fin (antes se enviaba fecha_inicial/fecha_final → 422).
         fetch(`/${url}?fecha_inicio=${fechaInicial}&fecha_fin=${fechaFinal}`, {
             headers: {
-                'Authorization': `Bearer ${document.querySelector('meta[name="csrf-token"]').content}`,
+                'Authorization': `Bearer ${(document.querySelector('meta[name="csrf-token"]')?.content || '')}`,
                 'Accept': 'application/json'
             }
         })
@@ -255,6 +255,27 @@
                     <i class="fas fa-exclamation-triangle"></i> Error al cargar reporte
                 </div>
             `;
+        });
+    }
+
+    // ── jspreadsheet: cada reporte monta su tabla con CHAVIXTable tras insertar el HTML de la tarjeta ──
+    const jxPend = [];
+    function jxMontarPend() {
+        const lista = jxPend.splice(0);
+        if (typeof CHAVIXTable === 'undefined') return;
+        lista.forEach(p => {
+            const tmp = document.createElement('table');
+            tmp.innerHTML = '<tbody>' + p.filas + '</tbody>';
+            const data = [...tmp.querySelectorAll('tr')].map(tr => [...tr.children].map(td => td.innerHTML.trim()));
+            CHAVIXTable.destroy('#' + p.id);
+            CHAVIXTable.create('#' + p.id, {
+                columns: p.cols.map((c, i) => ({ title: c.t.toUpperCase(), type: 'html', readOnly: true, align: c.a, width: i === 0 || (i === 1 && p.cols[0].t === '#') ? (c.t === '#' ? 50 : 280) : 140 })),
+                data: data,
+                persistColumnWidthsKey: p.id.replace(/-/g, '_'),
+                tableHeight: '420px',
+                emptyText: 'SIN DATOS',
+                editable: false
+            });
         });
     }
 
@@ -299,6 +320,7 @@
         }
 
         contenedor.innerHTML = html;
+        jxMontarPend();
     }
 
     // Funciones para generar HTML de cada tipo de reporte
@@ -311,20 +333,10 @@
                         <i class="fas fa-download"></i>
                     </button>
                 </div>
-                <div class="table-responsive">
-                    <table class="table table-hover table-striped mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Vendedor</th>
-                                <th class="text-end">Total Facturas</th>
-                                <th class="text-end">Monto Total</th>
-                                <th class="text-end">Promedio</th>
-                                <th class="text-end">Comisión (5%)</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                <div id="jx-reportes_dashboard_vendedores" class="jx-rep"></div>
         `;
 
+        let filas = '';
         if (datos.data && Array.isArray(datos.data)) {
             datos.data.forEach(item => {
                 html += `
@@ -339,12 +351,8 @@
             });
         }
 
-        html += `
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        `;
+        html += `</div>`;
+        jxPend.push({id: 'jx-reportes_dashboard_vendedores', cols: [{t:"Vendedor",a:"left"},{t:"Total Facturas",a:"right"},{t:"Monto Total",a:"right"},{t:"Promedio",a:"right"},{t:"Comisión (5%)",a:"right"}], filas: filas});
 
         return html;
     }
@@ -358,20 +366,10 @@
                         <i class="fas fa-download"></i>
                     </button>
                 </div>
-                <div class="table-responsive">
-                    <table class="table table-hover table-striped mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>#</th>
-                                <th>Producto</th>
-                                <th class="text-end">Cantidad Vendida</th>
-                                <th class="text-end">Ingresos</th>
-                                <th class="text-end">Precio Unitario</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                <div id="jx-reportes_dashboard_top10" class="jx-rep"></div>
         `;
 
+        let filas = '';
         if (datos.data && Array.isArray(datos.data)) {
             datos.data.forEach((item, index) => {
                 html += `
@@ -386,12 +384,8 @@
             });
         }
 
-        html += `
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        `;
+        html += `</div>`;
+        jxPend.push({id: 'jx-reportes_dashboard_top10', cols: [{t:"#",a:"left"},{t:"Producto",a:"left"},{t:"Cantidad Vendida",a:"right"},{t:"Ingresos",a:"right"},{t:"Precio Unitario",a:"right"}], filas: filas});
 
         return html;
     }
@@ -405,20 +399,10 @@
                         <i class="fas fa-download"></i>
                     </button>
                 </div>
-                <div class="table-responsive">
-                    <table class="table table-hover table-striped mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Producto</th>
-                                <th class="text-end">Costo Unitario</th>
-                                <th class="text-end">Precio Venta</th>
-                                <th class="text-end">Ganancia Unit.</th>
-                                <th class="text-end">Margen %</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                <div id="jx-reportes_dashboard_tablermargenes" class="jx-rep"></div>
         `;
 
+        let filas = '';
         if (datos.data && Array.isArray(datos.data)) {
             datos.data.forEach(item => {
                 const margen = parseFloat(item.porcentaje_margen);
@@ -435,12 +419,8 @@
             });
         }
 
-        html += `
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        `;
+        html += `</div>`;
+        jxPend.push({id: 'jx-reportes_dashboard_tablermargenes', cols: [{t:"Producto",a:"left"},{t:"Costo Unitario",a:"right"},{t:"Precio Venta",a:"right"},{t:"Ganancia Unit.",a:"right"},{t:"Margen %",a:"right"}], filas: filas});
 
         return html;
     }
@@ -454,21 +434,10 @@
                         <i class="fas fa-download"></i>
                     </button>
                 </div>
-                <div class="table-responsive">
-                    <table class="table table-hover table-striped mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Cliente</th>
-                                <th class="text-end">Total Facturas</th>
-                                <th class="text-end">Monto Total</th>
-                                <th class="text-end">Pagado</th>
-                                <th class="text-end">Saldo Deudor</th>
-                                <th class="text-center">Estado</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                <div id="jx-reportes_dashboard_clientes" class="jx-rep"></div>
         `;
 
+        let filas = '';
         if (datos.data && Array.isArray(datos.data)) {
             datos.data.forEach(item => {
                 const estado = parseFloat(item.saldo_deudor) === 0 ? 'success' : 'warning';
@@ -486,12 +455,8 @@
             });
         }
 
-        html += `
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        `;
+        html += `</div>`;
+        jxPend.push({id: 'jx-reportes_dashboard_clientes', cols: [{t:"Cliente",a:"left"},{t:"Total Facturas",a:"right"},{t:"Monto Total",a:"right"},{t:"Pagado",a:"right"},{t:"Saldo Deudor",a:"right"},{t:"Estado",a:"center"}], filas: filas});
 
         return html;
     }
@@ -508,19 +473,10 @@
                 <div class="alert alert-info">
                     <strong>${datos.total_productos}</strong> productos identificados | <strong>Bs. ${parseFloat(datos.valor_total).toFixed(2)}</strong> en stock inmovilizado
                 </div>
-                <div class="table-responsive">
-                    <table class="table table-hover table-striped mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Producto</th>
-                                <th class="text-end">Stock Actual</th>
-                                <th class="text-end">Costo Unitario</th>
-                                <th class="text-end">Valor Total</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                <div id="jx-reportes_dashboard_sinmovimiento" class="jx-rep"></div>
         `;
 
+        let filas = '';
         if (datos.data && Array.isArray(datos.data)) {
             datos.data.forEach(item => {
                 html += `
@@ -534,12 +490,8 @@
             });
         }
 
-        html += `
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        `;
+        html += `</div>`;
+        jxPend.push({id: 'jx-reportes_dashboard_sinmovimiento', cols: [{t:"Producto",a:"left"},{t:"Stock Actual",a:"right"},{t:"Costo Unitario",a:"right"},{t:"Valor Total",a:"right"}], filas: filas});
 
         return html;
     }
@@ -556,20 +508,10 @@
                 <div class="alert alert-warning">
                     <strong>${datos.total_lotes}</strong> lotes identificados | <strong>Bs. ${parseFloat(datos.valor_riesgo).toFixed(2)}</strong> en riesgo
                 </div>
-                <div class="table-responsive">
-                    <table class="table table-hover table-striped mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Lote</th>
-                                <th>Producto</th>
-                                <th class="text-end">Cantidad</th>
-                                <th class="text-end">Días p/ Vencer</th>
-                                <th class="text-end">Valor Lote</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                <div id="jx-reportes_dashboard_vencible" class="jx-rep"></div>
         `;
 
+        let filas = '';
         if (datos.data && Array.isArray(datos.data)) {
             datos.data.forEach(item => {
                 const dias = item.dias_vencimiento;
@@ -586,12 +528,8 @@
             });
         }
 
-        html += `
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        `;
+        html += `</div>`;
+        jxPend.push({id: 'jx-reportes_dashboard_vencible', cols: [{t:"Lote",a:"left"},{t:"Producto",a:"left"},{t:"Cantidad",a:"right"},{t:"Días p/ Vencer",a:"right"},{t:"Valor Lote",a:"right"}], filas: filas});
 
         return html;
     }
@@ -605,20 +543,10 @@
                         <i class="fas fa-download"></i>
                     </button>
                 </div>
-                <div class="table-responsive">
-                    <table class="table table-hover table-striped mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Categoría</th>
-                                <th class="text-end">Productos</th>
-                                <th class="text-end">Cantidad Total</th>
-                                <th class="text-end">Valor Costo</th>
-                                <th class="text-end">% del Total</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                <div id="jx-reportes_dashboard_categorias" class="jx-rep"></div>
         `;
 
+        let filas = '';
         if (datos.data && Array.isArray(datos.data)) {
             datos.data.forEach(item => {
                 html += `
@@ -633,12 +561,8 @@
             });
         }
 
-        html += `
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        `;
+        html += `</div>`;
+        jxPend.push({id: 'jx-reportes_dashboard_categorias', cols: [{t:"Categoría",a:"left"},{t:"Productos",a:"right"},{t:"Cantidad Total",a:"right"},{t:"Valor Costo",a:"right"},{t:"% del Total",a:"right"}], filas: filas});
 
         return html;
     }
@@ -652,20 +576,10 @@
                         <i class="fas fa-download"></i>
                     </button>
                 </div>
-                <div class="table-responsive">
-                    <table class="table table-hover table-striped mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Producto</th>
-                                <th class="text-end">Unidades Vendidas</th>
-                                <th class="text-end">Stock Actual</th>
-                                <th class="text-end">Rotación (veces/año)</th>
-                                <th class="text-center">Estado</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                <div id="jx-reportes_dashboard_rotacion" class="jx-rep"></div>
         `;
 
+        let filas = '';
         if (datos.data && Array.isArray(datos.data)) {
             datos.data.forEach(item => {
                 const rotacion = parseFloat(item.tasa_rotacion);
@@ -683,12 +597,8 @@
             });
         }
 
-        html += `
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        `;
+        html += `</div>`;
+        jxPend.push({id: 'jx-reportes_dashboard_rotacion', cols: [{t:"Producto",a:"left"},{t:"Unidades Vendidas",a:"right"},{t:"Stock Actual",a:"right"},{t:"Rotación (veces/año)",a:"right"},{t:"Estado",a:"center"}], filas: filas});
 
         return html;
     }
@@ -819,21 +729,10 @@
                         <i class="fas fa-download"></i>
                     </button>
                 </div>
-                <div class="table-responsive">
-                    <table class="table table-hover table-striped mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Producto</th>
-                                <th class="text-end">Unidades Vendidas</th>
-                                <th class="text-end">Ingresos Totales</th>
-                                <th class="text-end">Costo Total</th>
-                                <th class="text-end">Ganancia Total</th>
-                                <th class="text-end">Margen %</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                <div id="jx-reportes_dashboard_rentabilidad" class="jx-rep"></div>
         `;
 
+        let filas = '';
         if (datos.data && Array.isArray(datos.data)) {
             datos.data.forEach(item => {
                 const margen = parseFloat(item.margen_pct);
@@ -851,12 +750,8 @@
             });
         }
 
-        html += `
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        `;
+        html += `</div>`;
+        jxPend.push({id: 'jx-reportes_dashboard_rentabilidad', cols: [{t:"Producto",a:"left"},{t:"Unidades Vendidas",a:"right"},{t:"Ingresos Totales",a:"right"},{t:"Costo Total",a:"right"},{t:"Ganancia Total",a:"right"},{t:"Margen %",a:"right"}], filas: filas});
 
         return html;
     }

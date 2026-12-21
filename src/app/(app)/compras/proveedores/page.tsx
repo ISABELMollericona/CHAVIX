@@ -17,6 +17,8 @@ export default function Proveedores() {
   const [f, setF] = React.useState<Prov>(vacio);
   const [menu, setMenu] = React.useState(false);
   const cargar = React.useCallback(async () => { const r = await api("/api/proveedores"); setLista(r.data.proveedores ?? []); setSel(null); }, []);
+  // La selección es un índice de la lista filtrada: al cambiar el filtro deja de ser válida.
+  React.useEffect(() => setSel(null), [q, colBus]);
   React.useEffect(() => { cargar(); }, [cargar]);
   const b = useBorrador<Prov>("proveedorTemporal", f, (v) => !!v.id || !v.nombre_fiscal, (v) => { if (v) { setF(v); setModal(true); } else setF(vacio); });
   const vis = lista.filter((p) => String(p[colBus] ?? "").toLowerCase().includes(q.toLowerCase()));
@@ -27,7 +29,7 @@ export default function Proveedores() {
   };
   const toggle = async () => {
     const p = vis[sel ?? -1]; if (!p) return alert("Selecciona un proveedor primero");
-    if (!confirm(`¿${p.estado === "ACTIVO" ? "Desactivar" : "Activar"} el proveedor "${p.nombre_fiscal}"?`)) return;
+    if (!(await confirm(`¿${p.estado === "ACTIVO" ? "Desactivar" : "Activar"} el proveedor "${p.nombre_fiscal}"?`))) return;
     const r = await api(`/api/proveedores/${p.id}`, "DELETE"); if (r.data.success) cargar(); else alert(r.data.message || "Error");
   };
   const exportar = () => {

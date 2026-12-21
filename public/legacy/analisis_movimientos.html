@@ -206,35 +206,22 @@
             <option value="">Todos los tipos</option>
             <option value="COMPRA">Compra (Ingreso)</option>
             <option value="INGRESO">Ingreso</option>
-            <option value="VENTA">Venta (Salida)</option>
-            <option value="SALIDA">Salida</option>
+            <option value="FACTURA">Venta (Factura)</option>
+            <option value="SALIDA_MANUAL">Salida manual</option>
             <option value="AJUSTE">Ajuste</option>
-            <option value="TRANSFERENCIA">Transferencia</option>
+            <option value="TRASPASO_SALIDA">Traspaso (salida)</option>
+            <option value="TRASPASO_ENTRADA">Traspaso (entrada)</option>
             <option value="DESCARTE">Descarte</option>
             <option value="DEVOLUCION">Devolución</option>
+            <option value="DEVOLUCION_CLIENTE">Devolución de cliente</option>
+            <option value="ANULACION_COMPRA">Anulación de compra</option>
         </select>
         <input type="text" id="buscarProducto" placeholder="Buscar producto...">
         <button class="btn btn-secondary" onclick="limpiarFiltros()">Limpiar</button>
     </div>
 
     <div class="mov-table-wrap" style="flex: 1; overflow: auto; border: 1px solid var(--border-color, #e2e8f0); border-radius: 6px; background: var(--bg-white, #fff);">
-        <table id="tablaMovimientos">
-            <thead>
-                <tr>
-                    <th>Fecha</th>
-                    <th>Tipo</th>
-                    <th>Producto</th>
-                    <th>Cantidad</th>
-                    <th>Stock Anterior</th>
-                    <th>Stock Nuevo</th>
-                    <th>Usuario</th>
-                    <th>Acciones</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr><td colspan="8" style="text-align: center; padding: 20px; color: var(--text-muted, #95a5a6);">Cargando...</td></tr>
-            </tbody>
-        </table>
+        <div id="jxMovimientos"></div>
     </div>
 
     <div class="footer-pagination">
@@ -309,20 +296,13 @@
             
         } catch (error) {
             console.error('Error:', error);
-            document.querySelector('#tablaMovimientos tbody').innerHTML = 
-                '<tr><td colspan="8" style="text-align: center; padding: 20px; color: var(--text-danger, #e74c3c);"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> Error: ' + 
-                error.message + '</td></tr>';
+            renderizarTabla([]);
+            if (window.jspreadsheet || typeof CHAVIXTable !== 'undefined') { const w = document.getElementById('jxMovimientos'); if (w) w.insertAdjacentHTML('afterbegin', '<div style="padding:8px;color:#e74c3c;">Error: ' + String(error.message).replace(/</g, '&lt;') + '</div>'); }
         }
     }
 
     function renderizarTabla(movimientos) {
-        const tbody = document.querySelector('#tablaMovimientos tbody');
-        
-        if (!movimientos || movimientos.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 20px; color: var(--text-muted, #95a5a6);">No hay registros</td></tr>';
-            return;
-        }
-
+        movimientos = movimientos || [];
         // Función para obtener nombre del tipo
         // Usa subtipo si existe, si no usa tipo
         function obtenerNombreTipo(movimiento) {
@@ -361,7 +341,8 @@
             return mapaBadges[tipoMostrar] || 'badge-' + tipoMostrar.toLowerCase();
         }
 
-        tbody.innerHTML = movimientos.map(m => {
+        const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const rows = movimientos.map(m => {
             const fecha = m.created_at ? new Date(m.created_at).toLocaleDateString('es-BO') : 'N/A';
             const nombreTipo = obtenerNombreTipo(m);
             const claseBadge = obtenerClaseBadge(m);
@@ -370,20 +351,32 @@
             const stockAnterior = m.stock_anterior || 0;
             const stockNuevo = m.stock_posterior || m.stock_nuevo || 0;
             const usuario = (m.usuario ? ((m.usuario.nombre || '') + ' ' + (m.usuario.apellidos || '')).trim() : '') || 'N/A';
-            
-            return `
-                <tr>
-                    <td>${fecha}</td>
-                    <td><span class="badge ${claseBadge}">${nombreTipo}</span></td>
-                    <td><strong>${producto}</strong></td>
-                    <td style="text-align: center;">${cantidad}</td>
-                    <td style="text-align: center;">${stockAnterior}</td>
-                    <td style="text-align: center;">${stockNuevo}</td>
-                    <td>${usuario}</td>
-                    <td><a href="#" onclick="verDetalle(${m.id}); return false;" style="color: var(--primary, #5fb5b5); text-decoration: none; font-weight: 600;">Ver</a></td>
-                </tr>
-            `;
-        }).join('');
+            return [
+                esc(fecha),
+                '<span class="badge ' + esc(claseBadge) + '">' + esc(nombreTipo) + '</span>',
+                '<strong>' + esc(producto) + '</strong>',
+                String(cantidad), String(stockAnterior), String(stockNuevo),
+                esc(usuario),
+                '<a href="#" onclick="verDetalle(' + Number(m.id) + '); return false;" style="color: var(--primary, #5fb5b5); text-decoration: none; font-weight: 600;">Ver</a>'
+            ];
+        });
+        if (typeof CHAVIXTable === 'undefined') return;
+        CHAVIXTable.destroy('#jxMovimientos');
+        const h = t => ({ title: t, type: 'html', readOnly: true });
+        CHAVIXTable.create('#jxMovimientos', {
+            columns: [
+                Object.assign(h('FECHA'), { width: 100 }), Object.assign(h('TIPO'), { width: 140 }), Object.assign(h('PRODUCTO'), { width: 300 }),
+                Object.assign(h('CANTIDAD'), { width: 90, align: 'center' }), Object.assign(h('STOCK ANTERIOR'), { width: 120, align: 'center' }),
+                Object.assign(h('STOCK NUEVO'), { width: 110, align: 'center' }), Object.assign(h('USUARIO'), { width: 180 }),
+                Object.assign(h('ACCIONES'), { width: 80, align: 'center' })
+            ],
+            data: rows,
+            persistColumnWidthsKey: 'reportes_analisis_movimientos',
+            tableHeight: '420px',
+            emptyText: 'NO HAY REGISTROS',
+            search: false,
+            editable: false
+        });
     }
 
     function limpiarFiltros() {

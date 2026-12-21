@@ -8,6 +8,7 @@ import usuariosyroles from "@/legacy/nucleo/usuariosyroles";
 import configuraciones from "@/legacy/nucleo/configuraciones";
 import sucursales from "@/legacy/nucleo/sucursales";
 import auditoria from "@/legacy/nucleo/auditoria";
+import { TITULOS } from "@/legacy/nucleo/layout";
 
 // slug → vista. Cada módulo posterior añade sus propias rutas estáticas /modulo/<slug>, que tienen prioridad sobre esta.
 const VISTAS: Record<string, { vista: VistaGenerada; permiso?: [string, string] }> = {
@@ -17,6 +18,12 @@ const VISTAS: Record<string, { vista: VistaGenerada; permiso?: [string, string] 
   sucursales: { vista: sucursales, permiso: ["sucursales", "ver"] },
   administracion_auditoria: { vista: auditoria, permiso: ["administracion_auditoria", "ver"] },
 };
+
+export async function generateMetadata({ params }: { params: Promise<{ modulo: string }> }) {
+  const { modulo } = await params;
+  const t = (TITULOS.modulos as Record<string, string>)[modulo] ?? (modulo === "sucursales" ? "Sucursales" : modulo === "administracion_auditoria" ? "Auditoría" : undefined);
+  return t ? { title: t } : {};
+}
 
 function Prohibido({ mensaje }: { mensaje: string }) {
   return (

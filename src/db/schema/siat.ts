@@ -443,3 +443,15 @@ export const detalleNotasCreditoDebito = pgTable("detalle_notas_credito_debito",
   existencia: money("existencia"),
   ...tsAuto(),
 });
+
+/** Credenciales editables desde Configuraciones → Servicios SIAT (token cifrado). Se crea sola al primer uso. */
+export const siatCredenciales = pgTable("siat_credenciales", {
+  ambiente: smallint("ambiente").primaryKey(),
+  token: text("token"),
+  codigoSistema: varchar("codigo_sistema", { length: 100 }),
+  nit: varchar("nit", { length: 20 }),
+  modalidad: smallint("modalidad"),
+  activo: boolean("activo").default(false).notNull(),
+  actualizadoPor: varchar("actualizado_por", { length: 150 }),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});

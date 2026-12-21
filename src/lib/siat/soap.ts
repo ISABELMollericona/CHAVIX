@@ -1,3 +1,4 @@
+import { cargarCredenciales } from "./credenciales-bd";
 import { XMLParser } from "fast-xml-parser";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
@@ -52,6 +53,7 @@ export type OpcionesLlamada = { timeoutMs?: number; apikey?: string };
 
 /** Llama a una operación SOAP del SIN y devuelve el contenido de <Body><opResponse>. */
 export async function llamar(servicio: Servicio, operacion: string, solicitud: string, op: OpcionesLlamada = {}): Promise<Respuesta> {
+  await cargarCredenciales();
   const url = endpoint(servicio);
   const tk = op.apikey ?? token();
   if (!tk) throw new SoapFault("API KEY SIN no configurada (SIN_API_KEY).");

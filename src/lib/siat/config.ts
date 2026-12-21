@@ -21,16 +21,23 @@ export const NAMESPACE = "https://siat.impuestos.gob.bo/";
 
 const env = (k: string) => (process.env[k] ?? "").trim();
 
+export type CredAmbiente = { token: string; codigoSistema: string; nit: string; modalidad: number };
+let bd: { activo?: 1 | 2; porAmb: Partial<Record<number, CredAmbiente>> } = { porAmb: {} };
+/** Lo llena cargarCredenciales() (./credenciales-bd). Lo guardado en Configuración manda sobre el entorno. */
+export const setCredencialesBD = (v: typeof bd) => { bd = v; };
+
 export function ambienteActivo(): 1 | 2 {
+  if (bd.activo) return bd.activo;
   const v = env("SIN_AMBIENTE");
-  if (v !== "1" && v !== "2") throw new SiatConfigError("SIN_AMBIENTE no definido (1 = producción, 2 = piloto). No se asume piloto.");
+  if (v !== "1" && v !== "2") throw new SiatConfigError("Ambiente SIAT no definido: configúrelo en Configuraciones → Servicios SIAT. No se asume piloto.");
   return Number(v) as 1 | 2;
 }
 export const ambienteOrNull = () => { try { return ambienteActivo(); } catch { return null; } };
-export const modalidad = () => Number(env("SIN_MODALIDAD") || 2);
-export const token = () => env("SIN_API_KEY") || env("SIAT_TOKEN");
-export const nitEnv = () => env("SIN_NIT") || env("SIAT_NIT");
-export const codigoSistema = () => env("SIN_CODIGO_SISTEMA") || env("SIAT_CODIGO_SISTEMA");
+const guardada = () => bd.porAmb[ambienteOrNull() ?? 0];
+export const modalidad = () => guardada()?.modalidad || Number(env("SIN_MODALIDAD") || 2);
+export const token = () => guardada()?.token || env("SIN_API_KEY") || env("SIAT_TOKEN");
+export const nitEnv = () => guardada()?.nit || env("SIN_NIT") || env("SIAT_NIT");
+export const codigoSistema = () => guardada()?.codigoSistema || env("SIN_CODIGO_SISTEMA") || env("SIAT_CODIGO_SISTEMA");
 
 export function endpoint(s: Servicio): string {
   const def = SERVICIOS[s];

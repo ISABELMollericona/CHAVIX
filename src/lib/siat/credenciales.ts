@@ -2,6 +2,7 @@
 import { and, desc, eq, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { siatConfig, siatCuis, siatCufd, cuis as cuisTbl, cufd as cufdLegacy, siatCufdRenovaciones } from "@/db/schema";
+import { cargarCredenciales } from "./credenciales-bd";
 import { ambienteActivo, codigoSistema, modalidad } from "./config";
 import { solicitarCuis, solicitarCufd } from "./operaciones-soap";
 import { textoMensajes } from "./soap";
@@ -16,6 +17,7 @@ export type CfgCompleta = {
 };
 
 export async function filaConfig(pv: number | null = null, sucursal: number | null = null): Promise<FilaConfig | null> {
+  await cargarCredenciales();
   const amb = ambienteActivo();
   const conds = [eq(siatConfig.activo, true), eq(siatConfig.codigoAmbiente, amb)];
   if (pv !== null) conds.push(eq(siatConfig.codigoPuntoVenta, String(pv)));

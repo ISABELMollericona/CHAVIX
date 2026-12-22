@@ -1,0 +1,70 @@
+/* CHAVIX móvil — módulo Clientes (/modulo/ventas_clientes). Solo celular.
+   Ámbito: body:has(#jspread-clientes) (id exclusivo de esta pantalla). Modales por id/clase propia. */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  body:has(#jspread-clientes) { overflow-x: hidden; }
+  body:has(#jspread-clientes) .clientes-container { max-width: 100vw; overflow: hidden; box-sizing: border-box; }
+
+  /* Barra superior: columna + filtro y buscador a ancho completo */
+  body:has(#jspread-clientes) .clientes-toolbar { flex-wrap: nowrap; align-items: flex-end; gap: 8px; padding: 8px 10px; }
+  body:has(#jspread-clientes) .clientes-toolbar .filter-group { flex: 1 1 0; min-width: 0; }
+  body:has(#jspread-clientes) .clientes-toolbar .filter-group label { font-size: 12px; line-height: 1.2; }
+  body:has(#jspread-clientes) .clientes-toolbar .filter-row { flex-wrap: wrap; gap: 6px; }
+  body:has(#jspread-clientes) .clientes-toolbar select,
+  body:has(#jspread-clientes) .clientes-toolbar input[type="text"] { font-size: 16px !important; min-height: 44px; box-sizing: border-box; min-width: 0; width: 100%; flex: 1 1 100%; }
+  body:has(#jspread-clientes) .clientes-menu-btn { width: 44px; height: 44px; min-width: 44px; }
+
+  /* Menú hamburguesa */
+  body:has(#jspread-clientes) .clientes-dropdown-menu { max-width: calc(100vw - 16px); max-height: calc(100dvh - 120px); overflow-y: auto; }
+  body:has(#jspread-clientes) .clientes-dropdown-menu li { min-height: 44px; box-sizing: border-box; padding-top: 10px; padding-bottom: 10px; }
+  body:has(#jspread-clientes) .clientes-submenu { position: static; width: 100%; box-shadow: none; border: 0; border-top: 1px solid #eee; margin-top: 8px; }
+  body:has(#jspread-clientes) .clientes-dropdown-menu li.has-submenu { flex-wrap: wrap; }
+  body:has(#jspread-clientes) .clientes-dropdown-menu li.has-submenu > .clientes-submenu { display: block; }
+  body:has(#jspread-clientes) .clientes-dropdown-menu li.has-submenu::after { display: none; }
+  body:has(#jspread-clientes) .clientes-dropdown-menu li.has-submenu { padding-bottom: 0; }
+  body:has(#jspread-clientes) .clientes-submenu { margin: 8px -18px 0 -18px; width: calc(100% + 36px); }
+  body:has(#jspread-clientes) .clientes-submenu li { min-height: 44px; padding-left: 36px; }
+  body:has(#jspread-clientes) .clientes-context-menu { max-width: calc(100vw - 16px); }
+  body:has(#jspread-clientes) .clientes-context-menu li { min-height: 44px; box-sizing: border-box; }
+
+  /* Tabla: scroll propio */
+  body:has(#jspread-clientes) .clientes-main-layout { flex-direction: column; }
+  body:has(#jspread-clientes) .clientes-left-panel { min-width: 0; max-width: 100%; }
+  body:has(#jspread-clientes) .clientes-table-wrapper { overflow: hidden; max-width: 100%; }
+  body:has(#jspread-clientes) #jspread-clientes { max-width: 100%; min-width: 0; height: 100%; }
+  body:has(#jspread-clientes) #jspread-clientes .jexcel_content { overflow: auto !important; max-width: 100%; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  body:has(#jspread-clientes) #jspread-clientes tbody td { height: 42px; box-sizing: border-box; padding-top: 8px; padding-bottom: 8px; }
+  body:has(#jspread-clientes) #jspread-clientes thead td { height: 40px; box-sizing: border-box; }
+
+  /* Modal crear/editar */
+  body:has(#jspread-clientes) .cliente-modal-overlay { align-items: flex-start; padding: 8px; box-sizing: border-box; overflow-y: auto; }
+  body:has(#jspread-clientes) .cliente-modal { width: 100%; max-width: 100%; max-height: calc(var(--chx-vvh, 100dvh) - 16px); }
+  body:has(#jspread-clientes) .cliente-modal-header { padding: 12px 14px; }
+  body:has(#jspread-clientes) .cliente-modal .close-btn { min-width: 44px; min-height: 44px; }
+  body:has(#jspread-clientes) .cliente-modal-body { padding: 14px; max-height: none; flex: 1 1 auto; overscroll-behavior: contain; }
+  body:has(#jspread-clientes) .cliente-modal-body .form-row { flex-direction: column; gap: 0; }
+  body:has(#jspread-clientes) .cliente-modal-body .form-group { margin-bottom: 12px; }
+  body:has(#jspread-clientes) .cliente-modal-body .form-group input:not([type=checkbox]):not([type=radio]),
+  body:has(#jspread-clientes) .cliente-modal-body .form-group select { font-size: 16px !important; min-height: 44px; }
+  body:has(#jspread-clientes) .cliente-modal-footer { padding: 10px 14px; flex-wrap: wrap; }
+  body:has(#jspread-clientes) .cliente-modal-footer button { flex: 1 1 120px; min-height: 44px; }
+
+  /* Modales de importación */
+  body:has(#jspread-clientes) :is(#modalImportClienteExcel, #modalImportClienteBD) { align-items: flex-start !important; overflow-y: auto; padding: 8px; box-sizing: border-box; }
+  body:has(#jspread-clientes) :is(#modalImportClienteExcel, #modalImportClienteBD) > div { width: 100% !important; max-width: 100% !important; max-height: calc(var(--chx-vvh, 100dvh) - 16px) !important; box-sizing: border-box; }
+  body:has(#jspread-clientes) :is(#modalImportClienteExcel, #modalImportClienteBD) button { min-height: 44px; min-width: 44px; }
+  body:has(#jspread-clientes) :is(#modalImportClienteExcel, #modalImportClienteBD) > div > div:last-child { flex-wrap: wrap; }
+  body:has(#jspread-clientes) :is(#modalImportClienteExcel, #modalImportClienteBD) > div > div:last-child > button { flex: 1 1 130px; }
+  body:has(#jspread-clientes) #importClientePaste { font-size: 16px !important; }
+  body:has(#jspread-clientes) :is(#modalImportClienteExcel div[style*="max-height:280px"], #importClientePreviewBD) { overflow: auto !important; max-width: 100%; -webkit-overflow-scrolling: touch; }
+
+  /* Horizontal: campos en dos columnas para ver más con poca altura */
+  @media (orientation: landscape) and (max-height: 500px) {
+    body:has(#jspread-clientes) .clientes-toolbar { padding: 4px 10px; }
+    body:has(#jspread-clientes) .clientes-toolbar .filter-row { flex-wrap: nowrap; }
+    body:has(#jspread-clientes) .clientes-toolbar select { flex: 0 0 38%; width: auto; }
+    body:has(#jspread-clientes) .clientes-toolbar input[type="text"] { flex: 1 1 0; width: auto; }
+    body:has(#jspread-clientes) .cliente-modal-body .form-row { flex-direction: row; gap: 12px; }
+    body:has(#jspread-clientes) .cliente-modal-body .form-group { margin-bottom: 8px; }
+  }
+}

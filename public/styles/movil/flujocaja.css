@@ -1,0 +1,38 @@
+/* CHAVIX móvil — Flujo de caja (/modulo/finanzas_flujo-caja → /finanzas/flujo-caja). Solo celular.
+   Clases fz-* compartidas: se apunta con :has() a lo exclusivo de esta pantalla (opción "Ingreso Manual" del filtro de tipo). */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .fz-wrap:has(option[value="INGRESO"]) { max-width: 100vw; overflow-x: hidden; box-sizing: border-box; }
+  .fz-wrap:has(option[value="INGRESO"]) *, .fz-wrap:has(option[value="INGRESO"]) *::before { box-sizing: border-box; }
+
+  /* Filtros apilados */
+  .fz-wrap:has(option[value="INGRESO"]) .fz-filters { padding: 8px 10px; }
+  .fz-wrap:has(option[value="INGRESO"]) .fz-filters > div { flex-direction: column !important; flex-wrap: nowrap !important; align-items: stretch !important; gap: 8px !important; }
+  .fz-wrap:has(option[value="INGRESO"]) .fz-fld { flex: 0 0 auto !important; width: 100% !important; max-width: 100% !important; min-width: 0; }
+  .fz-wrap:has(option[value="INGRESO"]) .fz-filters input,
+  .fz-wrap:has(option[value="INGRESO"]) .fz-filters select { font-size: 16px !important; min-height: 44px !important; height: 44px !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; }
+  .fz-wrap:has(option[value="INGRESO"]) .fz-filters .fz-in { flex: 0 0 auto !important; }
+  .fz-wrap:has(option[value="INGRESO"]) .fz-filters .fz-btn { width: 100%; }
+  .fz-wrap:has(option[value="INGRESO"]) .fz-btn { min-height: 44px !important; }
+
+  /* Tabla con scroll propio */
+  .fz-wrap:has(option[value="INGRESO"]) .fz-tablewrap { max-width: 100%; overflow: auto !important; max-height: 60dvh; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .fz-wrap:has(option[value="INGRESO"]) .fz-tablewrap .jexcel_container { max-width: 100% !important; }
+
+  /* Totales en 2 columnas */
+  .fz-wrap:has(option[value="INGRESO"]) .fz-totales { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px 12px !important; padding: 8px 10px; }
+  .fz-wrap:has(option[value="INGRESO"]) .fz-totales > span { min-width: 0; overflow-wrap: anywhere; }
+
+  /* Acciones */
+  .fz-wrap:has(option[value="INGRESO"]) .fz-actions { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 10px; }
+
+  /* Modal */
+  .fz-wrap:has(option[value="INGRESO"]) .fz-modal { max-width: calc(100vw - 16px) !important; }
+  .fz-wrap:has(option[value="INGRESO"]) .fz-modal-b { max-height: calc(100dvh - 150px); overflow-y: auto; }
+  .fz-wrap:has(option[value="INGRESO"]) .fz-modal-b input,
+  .fz-wrap:has(option[value="INGRESO"]) .fz-modal-b select,
+  .fz-wrap:has(option[value="INGRESO"]) .fz-modal-b textarea { font-size: 16px !important; min-height: 44px; width: 100%; }
+  .fz-wrap:has(option[value="INGRESO"]) .fz-row { flex-direction: column; gap: 8px; }
+  .fz-wrap:has(option[value="INGRESO"]) .fz-row > * { flex: 0 0 auto; width: 100%; }
+  .fz-wrap:has(option[value="INGRESO"]) .fz-modal-h button { min-width: 44px; min-height: 44px; }
+}

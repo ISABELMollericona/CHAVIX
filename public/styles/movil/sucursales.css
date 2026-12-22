@@ -1,0 +1,22 @@
+/* CHAVIX móvil — módulo Sucursales (/modulo/sucursales). Solo celular. */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .su-card { padding: 12px; overflow-x: hidden; }
+  .su-card .d-flex.align-items-center { flex-wrap: wrap; row-gap: 8px; }
+  .su-card .ms-auto { margin-left: 0 !important; }
+  .su-card .btn, .su-modal .btn { min-height: 44px; padding-left: 14px; padding-right: 14px; font-size: 14px; }
+  .su-card .col-md-5, .su-card .col-md-3 { flex: 0 0 100%; width: 100%; }
+  .su-card .form-select, .su-modal .form-control, .su-modal .form-select { font-size: 16px; min-height: 44px; }
+  .su-card .table-responsive, #jspread-sucursales, #jspread-su-usuarios { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .su-modal { padding: 8px; }
+  .su-modal > div { width: 100%; max-width: 560px; padding: 14px; max-height: calc(100dvh - 16px); overflow-y: auto; }
+  .su-modal .col-8, .su-modal .col-4, .su-modal .col-6 { flex: 0 0 100%; width: 100%; }
+  .su-modal input[type="checkbox"] { width: 1.5em; height: 1.5em; }
+  .su-modal .d-flex.justify-content-end { position: sticky; bottom: 0; background: #fff; padding-top: 8px; }
+  .su-modal .d-flex.justify-content-end .btn { flex: 1 1 0; }
+  .su-tabla .btn { min-width: 40px; min-height: 40px; }
+}
+@media (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .su-modal .col-6 { flex: 0 0 50%; width: 50%; }
+  .su-card .col-md-5 { flex: 0 0 60%; width: 60%; }
+}

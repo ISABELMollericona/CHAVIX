@@ -1,0 +1,50 @@
+/* CHAVIX móvil — Libro diario (/modulo/contabilidad_librodiario → /finanzas/libro-diario). Solo celular.
+   La pantalla comparte clases fz-* con otras de finanzas: se apunta con :has() al buscador propio. */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) { max-width: 100vw; overflow-x: hidden; padding: 10px; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-head { gap: 8px; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-head h2 { font-size: 1.15rem; flex: 1 1 auto; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-btn { min-height: 44px; min-width: 44px; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-btn.sm { min-height: 40px; min-width: 40px; }
+
+  /* Filtros apilados */
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-filters { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-filters > * { flex: 0 0 auto !important; width: 100%; max-width: 100%; min-width: 0; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-filters input,
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-filters select { width: 100% !important; min-width: 0 !important; font-size: 16px !important; height: 44px !important; }
+
+  /* Tabla con scroll propio */
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-card { overflow-x: hidden; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .jx-tabla { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .jexcel_container { max-width: 100% !important; overflow-x: auto !important; }
+
+  /* Modal del asiento */
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-overlay { padding: 6px; align-items: flex-start; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal { max-width: 100% !important; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal-b { max-height: calc(100dvh - 150px); overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal-h button { min-width: 44px; min-height: 44px; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-row > * { flex: 1 1 140px; min-width: 0; }
+  /* Detalle del asiento: cada línea como tarjeta (Debe/Haber visibles sin deslizar) */
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table { min-width: 0 !important; display: block; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table thead { display: none; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tbody { display: block; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px 0; border-bottom: 2px solid #ddd; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table td { display: block; padding: 0 !important; border: 0; background: transparent !important; min-width: 0 !important; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table td:empty { display: none; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td:nth-child(1),
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td:nth-child(2),
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td:nth-child(5) { grid-column: 1 / -1; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td:nth-child(1)::before { content: "Cuenta"; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td:nth-child(2)::before { content: "Detalle"; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td:nth-child(3)::before { content: "Debe"; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td:nth-child(4)::before { content: "Haber"; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td::before { display: block; font-size: .72rem; font-weight: 700; color: #555; text-transform: uppercase; margin-bottom: 2px; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td:nth-child(5)::before { content: none; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:has(td[colspan]) { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 6px 0; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:has(td[colspan]) td { display: block; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table td { padding: 4px; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table input { min-height: 44px; font-size: 16px !important; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal-f { flex-wrap: wrap; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal-f .fz-btn { flex: 1 1 120px; }
+}

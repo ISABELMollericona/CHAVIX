@@ -1,0 +1,70 @@
+/* CHAVIX móvil — módulo Compra / registro de compras (/compras/registro). Solo celular.
+   Apunta a las clases propias de esa pantalla (.cz-reg, .cz-reg-*, .cz-modal*, .cz-anular); no toca otras pantallas de Compras. */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .cz-reg { overflow-x: hidden; max-width: 100vw; }
+  .cz-reg-main { max-width: 100vw; }
+  .cz-reg input:not([type=checkbox]),
+  .cz-reg select { font-size: 16px !important; min-height: 44px; box-sizing: border-box; }
+  .cz-reg input[type=checkbox] { width: 24px; height: 24px; }
+  div.cz-reg button { min-height: 44px; min-width: 44px; }
+  .cz-reg label { font-size: 0.85rem; }
+
+  /* Barra superior: T.C., panel, menú */
+  .cz-reg .cz-top { gap: 8px !important; padding: 6px 10px !important; }
+  .cz-reg .cz-top > span input { width: 70px !important; }
+
+  .cz-reg .cz-top a { min-height: 44px; display: flex !important; align-items: center; box-sizing: border-box; }
+  .cz-reg .cz-sug > div { min-height: 44px; align-items: center; box-sizing: border-box; }
+
+  /* Encabezado: una columna de campos */
+  .cz-reg .cz-fila { gap: 4px 10px !important; }
+  .cz-reg .cz-fila label { flex: 1 1 100% !important; margin-top: 4px; }
+  .cz-reg .cz-fila input:not([type=checkbox]) { flex: 1 1 100% !important; width: 100% !important; border: 1px solid #ccc !important; border-radius: 4px; }
+  .cz-reg .cz-fila input[type=checkbox] { flex: 0 0 auto; }
+  .cz-reg .cz-fila input[type=checkbox] + input:not([type=checkbox]) { flex: 1 1 0 !important; width: auto !important; }
+
+  /* Código de barras */
+  .cz-reg .cz-reg-main > .cz-bar { padding: 6px 10px !important; }
+  .cz-reg .cz-reg-main > .cz-bar > input { width: 100% !important; flex: 1 1 100% !important; }
+
+  /* Tabla de ítems: scroll horizontal propio, la página no se desborda */
+  .cz-reg .cz-reg-items { max-width: 100%; overflow: auto !important; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; max-height: 55dvh; }
+  .cz-reg .cz-reg-items > table { min-width: 860px; }
+  .cz-reg .cz-reg-items td input { min-height: 40px; }
+  .cz-reg .cz-reg-items td button { min-height: 40px; min-width: 44px; white-space: nowrap; }
+
+  /* Totales y pie */
+  .cz-reg .cz-sum { justify-content: space-between !important; padding: 6px 10px !important; }
+  .cz-reg .cz-reg-foot { padding: 8px 10px !important; flex-direction: column !important; align-items: stretch !important; }
+  .cz-reg .cz-reg-foot > div { align-items: stretch !important; }
+  .cz-reg .cz-reg-foot > div > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: space-between; }
+  .cz-reg .cz-reg-foot > div > span input { width: 110px !important; }
+  .cz-reg .cz-reg-foot > span { display: flex; flex-wrap: wrap; gap: 8px !important; }
+  .cz-reg .cz-reg-foot > span > button { flex: 1 1 110px; padding-left: 10px !important; padding-right: 10px !important; }
+  .cz-reg .cz-reg-foot input { width: 100% !important; max-width: 160px; }
+
+  /* Panel lateral (productos/pedidos/compras/proveedores) */
+  .cz-reg .cz-panel { width: 100% !important; min-width: 0 !important; max-width: 100vw; height: 70dvh; max-height: 70dvh; }
+  .cz-reg .cz-tabs button { min-height: 44px; }
+  .cz-reg .cz-panel .jx-tabla { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+  /* Modal de lotes y de anulación */
+  .cz-reg .cz-modal-bg { padding: 8px !important; align-items: flex-start !important; overflow-y: auto; }
+  .cz-reg .cz-modal { width: 100% !important; max-width: 100% !important; max-height: calc(100dvh - 16px) !important; display: flex; flex-direction: column; overflow: hidden !important; }
+  .cz-reg .cz-modal > div:nth-child(2) { flex: 1 1 auto; min-height: 0 !important; max-height: none !important; overflow-y: auto; }
+  .cz-reg .cz-modal [role=button] { min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+  .cz-reg .cz-modal .cz-modal-foot { flex: 0 0 auto; }
+  .cz-reg .cz-modal .cz-modal-foot button { min-height: 44px; }
+  .cz-reg .cz-lotes-t td button { min-height: 44px; min-width: 44px; }
+  .cz-reg .cz-anular { width: 100% !important; }
+  .cz-reg .cz-anular .cz-modal-foot { flex-wrap: wrap; }
+  .cz-reg .cz-anular .cz-modal-foot button { min-height: 44px; flex: 1 1 auto; }
+}
+@media (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .cz-reg .cz-modal { max-width: 640px !important; }
+  .cz-reg .cz-reg-items { max-height: 70dvh; }
+  .cz-reg .cz-panel { height: 90dvh; max-height: 90dvh; }
+  .cz-reg .cz-panel .cz-bar > * { flex: 1 1 30% !important; width: auto !important; }
+  .cz-reg .cz-panel .cz-bar > button { flex: 0 0 auto !important; }
+}

@@ -1,0 +1,34 @@
+/* CHAVIX móvil — Caja chica (/modulo/finanzas_caja-chica → /finanzas/caja-chica). Solo celular.
+   Clases fz-* compartidas: se apunta con :has() al buscador propio de esta pantalla. */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) { max-width: 100vw; overflow-x: hidden; padding: 10px; box-sizing: border-box; }
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-head { gap: 8px; flex-wrap: wrap; }
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-head h2 { font-size: 1.15rem; flex: 1 1 auto; }
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-btn { min-height: 44px; min-width: 44px; }
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-btn.sm { min-height: 40px; min-width: 40px; }
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-kpi { min-width: 0; overflow-wrap: anywhere; }
+
+  /* Filtros apilados */
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-filters { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-filters > * { flex: 0 0 auto !important; width: 100%; max-width: 100%; min-width: 0; }
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-filters input, .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-filters select { width: 100% !important; min-width: 0 !important; font-size: 16px !important; height: 44px !important; }
+
+  /* Tabla con scroll propio */
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-card { overflow-x: hidden; }
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-card > div[style*="overflow"] { max-width: 100%; overflow-x: auto !important; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .jx-tabla { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .jexcel_container { max-width: 100% !important; overflow-x: auto !important; }
+
+  /* Modales */
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-overlay { padding: 6px; align-items: flex-start; }
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-modal { max-width: 100% !important; }
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-modal-b { max-height: calc(100dvh - 150px); overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-modal-h button { min-width: 44px; min-height: 44px; }
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-modal input, .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-modal select, .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-modal textarea { font-size: 16px !important; min-height: 44px; width: 100%; box-sizing: border-box; }
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-modal textarea { min-height: 80px; }
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-row > * { flex: 1 1 140px; min-width: 0; }
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-modal-f { flex-wrap: wrap; }
+  .fz-page:has(input[placeholder^="Beneficiario, concepto"]) .fz-modal-f .fz-btn { flex: 1 1 120px; }
+}

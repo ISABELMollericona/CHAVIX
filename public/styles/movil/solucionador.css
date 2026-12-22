@@ -1,0 +1,24 @@
+/* CHAVIX móvil — Solucionador de envío SIAT (/modulo/solucionador-siat). Solo celular.
+   Comparte clases st-* con otras pantallas SIAT: se apunta con :has() al icono propio del título (fa-screwdriver-wrench). */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .st-wrap:has(.st-head h2 .fa-screwdriver-wrench) { max-width: 100vw; overflow-x: hidden; padding: 10px; box-sizing: border-box; }
+  .st-wrap:has(.st-head h2 .fa-screwdriver-wrench) .st-head { padding: 12px; }
+  .st-wrap:has(.st-head h2 .fa-screwdriver-wrench) .st-head h2 { font-size: 1.1rem; flex-wrap: wrap; }
+  .st-wrap:has(.st-head h2 .fa-screwdriver-wrench) .st-head small { word-break: normal; overflow-wrap: anywhere; }
+  .st-wrap:has(.st-head h2 .fa-screwdriver-wrench) .st-btn { min-height: 44px; min-width: 44px; white-space: normal; text-align: center; }
+  .st-wrap:has(.st-head h2 .fa-screwdriver-wrench) .st-btn.chico { min-height: 40px; min-width: 44px; }
+  .st-wrap:has(.st-head h2 .fa-screwdriver-wrench) .st-barra { gap: 8px; }
+  .st-wrap:has(.st-head h2 .fa-screwdriver-wrench) .st-barra > .st-btn { flex: 1 1 100%; }
+  .st-wrap:has(.st-head h2 .fa-screwdriver-wrench) .st-barra > .st-campo { flex: 1 1 100% !important; min-width: 0 !important; width: 100%; min-height: 44px; box-sizing: border-box; font-size: 16px; }
+  .st-wrap:has(.st-head h2 .fa-screwdriver-wrench) .st-card { overflow-x: hidden; overflow-wrap: anywhere; }
+  .st-wrap:has(.st-head h2 .fa-screwdriver-wrench) .st-msg { overflow-wrap: anywhere; }
+
+  /* Tabla de resultados con scroll propio */
+  .st-wrap:has(.st-head h2 .fa-screwdriver-wrench) .jx-tabla, .st-wrap:has(.st-head h2 .fa-screwdriver-wrench) .jexcel_container { max-width: 100% !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+
+  /* Horizontal: botones lado a lado */
+  @media (orientation: landscape) {
+    .st-wrap:has(.st-head h2 .fa-screwdriver-wrench) .st-barra > .st-btn { flex: 1 1 160px; }
+  }
+}

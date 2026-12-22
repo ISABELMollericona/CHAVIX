@@ -1,0 +1,26 @@
+/* CHAVIX móvil — Movimientos de inventario (/reportes/analisis/movimientos = .mov-page). Solo celular. */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .mov-page { max-width: 100vw; overflow-x: hidden !important; box-sizing: border-box; height: auto !important; }
+  .mov-page *, .mov-page *::before { box-sizing: border-box; }
+  .mov-page .mov-head { flex-wrap: wrap !important; gap: 8px; }
+  .mov-page .mov-head h2 { font-size: 1.1rem; flex: 1 1 100%; }
+  .mov-page .mov-head > div { width: 100%; flex-wrap: wrap; }
+  .mov-page .mov-head > div .btn { flex: 1 1 140px; }
+  .mov-page .btn { min-height: 44px !important; min-width: 44px; }
+
+  /* Filtros apilados */
+  .mov-page .filter-container { flex-direction: column; align-items: stretch !important; flex-wrap: nowrap; }
+  .mov-page .filter-container > * { flex: 0 0 auto !important; width: 100% !important; max-width: 100% !important; min-width: 0; }
+  .mov-page .filter-container input, .mov-page .filter-container select { font-size: 16px !important; min-height: 44px !important; width: 100% !important; }
+
+  /* Tabla con scroll propio */
+  .mov-page .mov-table-wrap { max-width: 100%; max-height: 65dvh; overflow: auto !important; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; flex: none !important; }
+  .mov-page #tablaMovimientos { min-width: 720px; }
+  .mov-page .jexcel_container { max-width: 100% !important; overflow-x: auto !important; }
+
+  /* Paginación */
+  .mov-page .footer-pagination { flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+  .mov-page .pagination-controls { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .mov-page .pagination-controls .btn { flex: 1 1 auto; }
+}

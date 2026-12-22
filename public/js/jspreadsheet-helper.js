@@ -205,6 +205,15 @@ window.CHAVIXTable = (function () {
             syncApiToLocalStorage(key);
         }
 
+        /* ── Columnas sin título (acciones): jspreadsheet pone una letra (G, J…); se deja vacío ── */
+        try {
+            columns.forEach(function(col, idx) {
+                if (col.hidden || (col.title !== undefined && col.title !== '' && col.title !== null)) return;
+                var th = el.querySelector('thead td[data-x="' + idx + '"]');
+                if (th) th.textContent = '';
+            });
+        } catch (e) { /* no bloquea la tabla */ }
+
         /* ── Altura contenedor post-render ── */
         setTimeout(function() {
             if (el.parentElement) {

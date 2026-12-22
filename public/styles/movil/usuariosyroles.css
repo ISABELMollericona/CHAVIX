@@ -1,0 +1,86 @@
+/* CHAVIX móvil — módulo Usuarios y Roles (/modulo/usuariosyroles). Solo celular; la laptop no cambia. */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .ur-container { max-width: 100vw; overflow-x: hidden; }
+
+  /* Pestañas con scroll propio */
+  .ur-tabs { overflow-x: auto !important; -webkit-overflow-scrolling: touch; scrollbar-width: none; flex-wrap: nowrap; }
+  .ur-tabs::-webkit-scrollbar { display: none; }
+  .ur-tab { flex: 0 0 auto; min-height: 44px; padding: 12px 16px; font-size: 13px; white-space: nowrap; }
+
+  /* Barra de búsqueda / filtros */
+  .ur-toolbar { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 12px; }
+  .ur-toolbar .search-box { max-width: none; width: 100%; flex: none; }
+  .ur-toolbar .search-box input, .ur-toolbar select, .ur-form-group input,
+  .ur-form-group select, .ur-form-group textarea, .pm-top select, .pm-toolbar select,
+  .pm-search input, .ur-pager select { min-height: 44px; font-size: 16px; } /* 16px evita el zoom de iOS al enfocar */
+  .ur-toolbar select { width: 100%; }
+  .btn-primary-ur { width: 100%; min-height: 44px; justify-content: center; }
+
+  /* Tablas: scroll horizontal propio, sin mover la página */
+  .ur-table-wrap { overflow-x: auto !important; overflow-y: auto !important; padding: 0 8px 12px; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  .ur-table-wrap > div { min-width: 0; }
+  .ur-table-wrap .jexcel_content, .ur-table-wrap .jss_content { overflow-x: auto !important; max-width: 100%; -webkit-overflow-scrolling: touch; }
+
+  /* Botones de acción en tabla */
+  .ur-action-btn, .btn-sm-action { min-width: 40px; min-height: 40px; }
+  .ur-actions-cell { gap: 6px; }
+
+  /* Paginador */
+  .ur-pager { flex-wrap: wrap; gap: 8px; justify-content: space-between; padding: 8px 12px; }
+  .ur-pager button, .ur-pager select { min-height: 44px !important; min-width: 44px; }
+
+  /* Modales de usuario / rol: pantalla casi completa */
+  .ur-modal-overlay { padding: 0; align-items: flex-end; }
+  .ur-modal { width: 100% !important; max-width: 100% !important; max-height: 94vh; max-height: 94dvh; border-radius: 14px 14px 0 0; display: flex; flex-direction: column; }
+  .ur-modal-body { overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1; padding: 14px; }
+  .ur-modal-header { padding: 12px 14px; }
+  .ur-modal-header .close-btn { min-width: 44px !important; min-height: 44px !important; }
+  .ur-modal-footer { padding: 10px 14px; gap: 8px; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .ur-modal-footer .btn-cancel, .ur-modal-footer .btn-primary, .ur-modal-footer button { min-height: 44px !important; flex: 1; justify-content: center; }
+  .ur-form-row { grid-template-columns: 1fr !important; }
+
+  /* Permisos por área */
+  .pm-top { padding: 10px 12px; gap: 8px; }
+  .pm-top-left, .pm-top-right { width: 100%; }
+  .pm-top select { width: 100%; min-width: 0; }
+  .pm-top-right { justify-content: space-between; }
+  .pm-btn { min-height: 44px !important; }
+  .pm-btn.sm { min-height: 40px !important; padding: 6px 10px; }
+  .pm-btn.link { min-height: 40px !important; }
+  .pm-toolbar { padding: 8px 12px; gap: 8px; }
+  .pm-search { flex: 1 1 100%; max-width: none; }
+  .pm-toolbar select { flex: 1 1 140px; min-width: 0; }
+  .pm-sep { display: none; }
+  .pm-spacer { display: none; }
+  .pm-layout { display: flex !important; flex-direction: column; overflow-y: auto; }
+  .pm-nav { display: flex; flex-direction: row; overflow-x: auto; overflow-y: hidden; flex: 0 0 auto; padding: 8px; gap: 6px;
+            border-right: 0; border-bottom: 1px solid var(--border-color, #e4e7ec); -webkit-overflow-scrolling: touch; }
+  .pm-nav h6 { display: none; }
+  .pm-nav a { flex: 0 0 auto; min-height: 40px; white-space: nowrap; }
+  .pm-main { overflow-y: visible; padding: 10px 12px 40px; flex: 0 0 auto; }
+  .pm-cat-head { padding: 12px; min-height: 52px; }
+  .pm-cat-head .prog { display: none; }
+  .pm-cat-tools { padding: 0 12px 10px; }
+  .pm-cat-body { padding: 4px 10px 12px; }
+  .pm-cat.open > .pm-cat-body { grid-template-columns: 1fr; }
+  .pm-item { min-height: 44px; align-items: center; padding: 8px; }
+  .pm-item input { width: 22px; height: 22px; margin-top: 0; }
+  .pm-aviso { padding: 10px 12px; flex-wrap: wrap; }
+  .pm-modal-bg { padding: 10px; }
+  .pm-modal .body { max-height: 60vh; }
+  .pm-modal footer .pm-btn { flex: 1; }
+
+  .ur-toast { left: 12px !important; right: 12px !important; top: 12px !important; bottom: auto !important; height: auto; text-align: center; }
+}
+
+/* Horizontal (poca altura): barra compacta en una fila para dejar espacio a la tabla */
+@media (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .ur-toolbar { flex-direction: row !important; flex-wrap: wrap; align-items: center; padding: 6px 12px; gap: 6px; }
+  .ur-toolbar .search-box { flex: 1 1 220px; width: auto; }
+  .ur-toolbar select { width: auto; flex: 1 1 130px; }
+  .btn-primary-ur { width: auto; flex: 0 0 auto; padding: 0 16px; }
+  .ur-tab { min-height: 40px; padding: 8px 14px; }
+  .pm-top-left, .pm-top-right { width: auto; flex: 1 1 260px; }
+  .pm-layout { overflow: visible; }
+}

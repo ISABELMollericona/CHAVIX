@@ -1,0 +1,39 @@
+/* CHAVIX móvil — Reportes de ventas (/reportes/informes-ventas = .vi-root; /reportes/ventas = .rv-page). Solo celular. */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .vi-root, .rv-page { max-width: 100vw; overflow-x: hidden !important; box-sizing: border-box; }
+  .vi-root *, .rv-page * { box-sizing: border-box; }
+  .vi-root input:not([type=checkbox]):not([type=radio]):not([type=hidden]), .vi-root select,
+  .rv-page input:not([type=checkbox]):not([type=hidden]), .rv-page select { font-size: 16px !important; min-height: 44px !important; }
+  .vi-root button, .rv-page button, .vi-root [id$="Dropdown"] a, .rv-page .nav-link { min-height: 44px !important; min-width: 44px; }
+  .vi-root input[type=checkbox], .vi-root input[type=radio] { width: 22px; height: 22px; }
+
+  /* Filtros apilados: cada campo a todo el ancho */
+  .vi-root .panelTab > div:first-child > div,
+  .vi-root .panelTab > div:first-child > div > div { flex-wrap: wrap !important; }
+  .vi-root .panelTab > div:first-child > div > div,
+  .vi-root .panelTab > div:first-child > div > div > div { flex: 1 1 100% !important; min-width: 0; }
+  .vi-root .panelTab > div:first-child input, .vi-root .panelTab > div:first-child select { width: 100% !important; max-width: 100% !important; }
+  .vi-root .panelTab > div:first-child button { flex: 1 1 100%; }
+  .rv-filters { flex-direction: column; align-items: stretch !important; }
+  .rv-filters .form-control { max-width: 100% !important; width: 100%; }
+
+  /* Pestañas / menú: desplazamiento propio */
+  .vi-root #tabsBar, .rv-tabs { overflow-x: auto !important; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; min-width: 0; }
+  .vi-root #tabsBar > div { min-height: 44px !important; align-items: center; }
+  .vi-root #tabsBar > div > span[onclick] { min-width: 44px; min-height: 44px; display: inline-flex !important; align-items: center; justify-content: center; margin: 0 -6px 0 0 !important; padding: 0 !important; }
+  .vi-root [id$="Dropdown"] { max-height: 70dvh; overflow-y: auto; }
+
+  /* Tablas, gráficos y contenido: scroll propio */
+  .vi-root .panelTab { max-width: 100%; overflow-x: hidden !important; }
+  .vi-root [id$="Contenido"], .vi-root #arquecontenido, .vi-root .panelTab > div[style*="overflow"],
+  .vi-root .jexcel_container, .rv-content .jexcel_container { max-width: 100% !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  .vi-root .panelTab canvas, .vi-root .panelTab img, .rv-page canvas { max-width: 100% !important; height: auto; }
+  .rv-content { overflow-x: auto !important; }
+  .rv-kpis > [class*="col-md-"] { width: 50%; }
+
+  /* Modal de formato de impresión */
+  #modalPrintFormatSelector { padding: 8px; overflow-y: auto; align-items: flex-start !important; }
+  #modalPrintFormatSelector > div { width: 100% !important; max-width: 520px; max-height: calc(100dvh - 16px) !important; overflow-y: auto; }
+  #modalPrintFormatSelector button { min-height: 44px; }
+}

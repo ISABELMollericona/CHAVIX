@@ -1,0 +1,41 @@
+/* CHAVIX móvil — módulo Plan de cuentas (/modulo/contabilidad_plancuentas → /finanzas/plan-cuentas). Solo celular.
+   Ámbito: body:has(input[placeholder="Buscar en Plan de Cuentas"]) (exclusivo de esta pantalla; .fz-* se comparte con otras de finanzas). */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) { overflow-x: hidden; }
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-page { max-width: 100vw; padding: 10px; box-sizing: border-box; }
+
+  /* Cabecera: título y botón en una fila que se ajusta */
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-head { flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-head h2 { font-size: 1.15rem; flex: 1 1 auto; min-width: 0; }
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-head .fz-btn { flex: 0 0 auto; }
+
+  /* Botones y campos táctiles (16px evita el zoom de iOS) */
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-btn { min-height: 44px; min-width: 44px; padding: 8px 14px; font-size: .9rem; }
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-in,
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-form input,
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-form select,
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-form textarea { font-size: 16px !important; min-height: 44px; box-sizing: border-box; max-width: 100%; }
+
+  /* Filtros: buscador a ancho completo; tipo + recargar en la siguiente fila */
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-filters { flex-wrap: wrap; align-items: stretch; gap: 8px; padding: 8px 10px; }
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-filters input.fz-in { flex: 1 1 100% !important; min-width: 0; }
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-filters select.fz-in { flex: 1 1 0; min-width: 0; }
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-filters .fz-btn { flex: 0 0 56px; }
+
+  /* Tabla: scroll propio (ambos ejes), la página no se desplaza a los lados */
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-card { overflow: hidden; max-width: 100%; }
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .jx-tabla { max-width: 100%; }
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .jx-tabla .jexcel_content { overflow: auto !important; max-width: 100%; max-height: calc(100dvh - 250px) !important; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .jx-tabla .fz-btn.sm { min-height: 40px; min-width: 40px; padding: 6px 12px; font-size: .8rem; }
+
+  /* Modal Nueva/Editar cuenta: a pantalla casi completa, cuerpo con scroll, pie fijo */
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-overlay { padding: 8px; align-items: stretch; overscroll-behavior: contain; }
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-modal { display: flex; flex-direction: column; max-width: 100% !important; max-height: calc(100dvh - 16px); margin: auto 0; }
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-modal-b { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px; }
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-modal-f { flex: 0 0 auto; padding: 8px 12px 12px; border-top: 1px solid #ddd; }
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-modal-f .fz-btn { flex: 1 1 0; }
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-modal-h button { width: 44px; height: 44px; font-size: 1.6rem; }
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-row { flex-wrap: wrap; gap: 0 10px; }
+  body:has(input[placeholder="Buscar en Plan de Cuentas"]) .fz-row > * { flex: 1 1 140px; min-width: 0; }
+}

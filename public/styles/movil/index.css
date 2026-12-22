@@ -1,0 +1,72 @@
+/* CHAVIX — interfaz de CELULAR (vertical y horizontal). Un archivo por módulo; cada uno se importa aquí.
+   REGLA: todo selector va dentro de la media de celular de abajo; así la laptop/PC no cambia en nada.
+   MEDIA CELULAR = (hover: none) and (pointer: coarse) and (max-width: 900px),
+                   (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape)
+   Cada módulo: crear movil/<modulo>.css y añadir aquí una línea @import url("<modulo>.css"); (sin tocar otras líneas). */
+@import url("sucursales.css");
+
+@import url("usuariosyroles.css");
+@import url("inicio.css");
+@import url("configuraciones.css");
+@import url("productos.css");
+
+@import url("marca.css");
+
+@import url("categoria.css");
+
+@import url("subcategoria.css");
+
+@import url("laboratorio.css");
+
+@import url("unidadmedida.css");
+@import url("pedidos.css");
+
+@import url("proveedores.css");
+@import url("compra.css");
+@import url("informes-compras.css");
+
+@import url("cotizacion.css");
+
+@import url("historial.css");
+
+@import url("cajayarqueo.css");
+
+@import url("notacredito_debito.css");
+
+@import url("facturacion.css");
+
+@import url("clientes.css");
+
+@import url("reportes-ventas.css");
+
+@import url("alertas.css");
+
+@import url("ingresos.css");
+
+@import url("movimientos.css");
+
+@import url("lotes.css");
+
+@import url("salidas.css");
+
+@import url("libromayor.css");
+
+@import url("plancuentas.css");
+
+
+@import url("librodiario.css");
+
+@import url("cajachica.css");
+
+@import url("cobros.css");
+
+@import url("conciliacion.css");
+
+
+@import url("flujocaja.css");
+
+@import url("impuestos.css");
+
+@import url("solucionador.css");
+
+@import url("inspector-siat.css");

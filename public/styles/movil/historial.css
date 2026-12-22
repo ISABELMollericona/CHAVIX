@@ -1,0 +1,53 @@
+/* CHAVIX móvil — Historial / Anulación de ventas (/modulo/ventas_historial). Solo celular. Raíz: .hv-page (exclusiva de esta pantalla). Modales por id, acotados con body:has(.hv-page). */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .hv-page { height: auto !important; min-height: calc(100dvh - 52px); max-width: 100vw; overflow: visible !important; overflow-x: clip !important; box-sizing: border-box; padding: 10px !important; gap: 10px !important; }
+  .hv-page input:not([type=checkbox]), .hv-page select, body:has(.hv-page) #modalAnular select, body:has(.hv-page) #modalDevolucion input, body:has(.hv-page) #modalDevolucion select, body:has(.hv-page) #modalDevolucion textarea, body:has(.hv-page) #modalCorreoFacturaHv input, body:has(.hv-page) #modalWhatsappFacturaHv input, body:has(.hv-page) #modalWhatsappFacturaHv textarea { font-size: 16px !important; min-height: 44px; box-sizing: border-box; }
+  .hv-page .hv-btn, body:has(.hv-page) .hv-btn { min-height: 44px; min-width: 44px; justify-content: center; }
+  .hv-page .hv-btn:not(:disabled):hover { transform: none; }
+
+  /* Filtros apilados */
+  .hv-page .hv-filtros { padding: 10px !important; }
+  .hv-page .hv-filtros h2 { font-size: 1.05rem !important; }
+  .hv-page .hv-filtros > div:nth-child(2) { flex-direction: column; align-items: stretch !important; gap: 8px !important; }
+  .hv-page .hv-filtros > div:nth-child(2) > div { min-width: 0 !important; flex: 0 0 auto !important; width: 100%; }
+  .hv-page .hv-filtros .hv-input { width: 100%; }
+  .hv-page .hv-filtros > div:nth-child(2) > .hv-btn { width: 100%; }
+
+  /* Tabla con scroll horizontal propio */
+  .hv-page .hv-tabla-wrapper { flex: none !important; height: 52dvh; min-height: 240px; max-width: 100%; overflow: auto !important; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  .hv-page #jspread-historial { max-width: 100%; height: 100%; }
+  .hv-page #jspread-historial .jexcel_content { overflow: auto !important; max-width: 100%; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+
+  /* Acciones: cuadrícula de botones grandes */
+  .hv-page .hv-acciones { flex-wrap: wrap; gap: 8px !important; padding: 10px !important; }
+  .hv-page .hv-acciones > .hv-btn { flex: 1 1 140px; padding-left: 10px; padding-right: 10px; }
+
+  /* Menú contextual dentro de la pantalla */
+  .hv-page .hv-menu-contextual { max-width: calc(100vw - 16px); min-width: 0; }
+  .hv-page .hv-menu-contextual button { min-height: 44px; }
+
+  /* Modales: ocupan el ancho útil, con scroll propio y botones accesibles */
+  body:has(.hv-page) #modalAnular > div, body:has(.hv-page) #modalRevertir > div, body:has(.hv-page) #modalDetalle > div,
+  body:has(.hv-page) #modalDevolucion > div, body:has(.hv-page) #modalCorreoFacturaHv > form, body:has(.hv-page) #modalWhatsappFacturaHv > form {
+    box-sizing: border-box; width: calc(100vw - 16px) !important; max-width: 560px !important; max-height: calc(100dvh - 16px) !important; padding: 14px !important; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  body:has(.hv-page) #modalDetalle > div { max-width: 850px !important; }
+  body:has(.hv-page) #modalDetalle [role=button], body:has(.hv-page) #modalDevolucion [role=button] { min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+  body:has(.hv-page) #jspread-detalle { max-width: 100%; height: auto !important; max-height: 260px; overflow: auto; -webkit-overflow-scrolling: touch; }
+  body:has(.hv-page) #jspread-detalle .jexcel_content { overflow: auto !important; overscroll-behavior-x: contain; }
+  body:has(.hv-page) #modalAnular > div > div:last-child, body:has(.hv-page) #modalRevertir > div > div:last-child,
+  body:has(.hv-page) #modalDevolucion > div > div:last-child, body:has(.hv-page) #modalCorreoFacturaHv form > div:last-child, body:has(.hv-page) #modalWhatsappFacturaHv form > div:last-child { flex-wrap: wrap; }
+  body:has(.hv-page) #modalAnular > div > div:last-child .hv-btn, body:has(.hv-page) #modalRevertir > div > div:last-child .hv-btn,
+  body:has(.hv-page) #modalDevolucion > div > div:last-child .hv-btn, body:has(.hv-page) #modalCorreoFacturaHv form > div:last-child .hv-btn, body:has(.hv-page) #modalWhatsappFacturaHv form > div:last-child .hv-btn { flex: 1 1 140px; }
+  /* Vista previa de factura: a pantalla completa */
+  body:has(.hv-page) #hvModalTicketBox { width: calc(100vw - 16px) !important; max-width: 420px !important; height: calc(100dvh - 16px) !important; max-height: calc(100dvh - 16px) !important; }
+  body:has(.hv-page) #hvModalTicketBox button { min-width: 44px; min-height: 44px; }
+  body:has(.hv-page) #hvTicketIframe { min-height: 0 !important; }
+}
+@media (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .hv-page .hv-filtros > div:nth-child(2) { flex-direction: row; flex-wrap: wrap; align-items: end !important; }
+  .hv-page .hv-filtros > div:nth-child(2) > div { width: auto; flex: 1 1 140px !important; }
+  .hv-page .hv-filtros > div:nth-child(2) > div:nth-child(4) { flex: 2 1 240px !important; }
+  .hv-page .hv-filtros > div:nth-child(2) > .hv-btn { width: auto; flex: 0 0 auto; }
+  .hv-page .hv-tabla-wrapper { height: 80dvh; }
+}

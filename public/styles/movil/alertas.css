@@ -1,0 +1,36 @@
+/* CHAVIX móvil — módulo Alertas de Stock (/inventario/alertas). Solo celular. body[data-catalogo="alertas"] lo fija Alertas. */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  body[data-catalogo="alertas"] { overflow-x: hidden; }
+  body[data-catalogo="alertas"] .inv-page { padding: 10px !important; gap: 10px !important; overflow-x: hidden; max-width: 100vw; }
+  body[data-catalogo="alertas"] .inv-page h2 { font-size: 1.2rem; }
+  body[data-catalogo="alertas"] .inv-page input:not([type=checkbox]),
+  body[data-catalogo="alertas"] .inv-page select { font-size: 16px !important; min-height: 44px; }
+  body[data-catalogo="alertas"] .inv-page > select { width: 100% !important; }
+  body[data-catalogo="alertas"] .inv-page button { min-height: 44px; min-width: 44px; }
+  /* Pestañas Stock Bajo / Lotes por Vencer */
+  body[data-catalogo="alertas"] .inv-page > div:nth-of-type(1) { flex-wrap: nowrap; overflow-x: auto; }
+  body[data-catalogo="alertas"] .inv-page > div:nth-of-type(1) > button { flex: 1 1 0; white-space: nowrap; padding: 8px 12px !important; }
+  /* Filtros y botones: en fila ajustable */
+  body[data-catalogo="alertas"] .inv-page > div { flex-wrap: wrap; gap: 8px !important; }
+  body[data-catalogo="alertas"] .inv-page > div > select { flex: 1 1 140px; width: auto !important; min-width: 0; }
+  body[data-catalogo="alertas"] .inv-page > div > button { flex: 1 1 120px; }
+  body[data-catalogo="alertas"] .inv-tabla-buscar > div { flex-wrap: nowrap; }
+  body[data-catalogo="alertas"] .inv-tabla-buscar > div > input { width: auto !important; flex: 1 1 0 !important; min-width: 0; }
+  /* Tabla con scroll horizontal propio */
+  body[data-catalogo="alertas"] .jx-tabla { max-width: 100%; overflow-x: auto !important; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  body[data-catalogo="alertas"] .jx-tabla td button { min-height: 40px; min-width: 40px; white-space: nowrap; }
+  /* Modal usable */
+  body[data-catalogo="alertas"] .inv-modal-ov { padding: 8px; align-items: flex-start !important; overflow-y: auto; }
+  body[data-catalogo="alertas"] .inv-modal { width: 100% !important; max-height: calc(100dvh - 16px) !important; padding: 16px !important; overflow-y: auto; }
+  body[data-catalogo="alertas"] .inv-modal input:not([type=checkbox]),
+  body[data-catalogo="alertas"] .inv-modal select,
+  body[data-catalogo="alertas"] .inv-modal textarea { font-size: 16px !important; min-height: 44px; }
+  body[data-catalogo="alertas"] .inv-modal [role=button] { min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; top: 4px !important; right: 4px !important; }
+  body[data-catalogo="alertas"] .inv-modal button { min-height: 44px; }
+  body[data-catalogo="alertas"] .inv-modal form > div:last-child { position: sticky; bottom: -16px; background: #fff; padding: 8px 0; display: flex; gap: 8px; }
+  body[data-catalogo="alertas"] .inv-modal form > div:last-child button { flex: 1 1 0; margin: 0 !important; }
+}
+@media (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  body[data-catalogo="alertas"] .inv-modal { max-width: 560px !important; }
+}

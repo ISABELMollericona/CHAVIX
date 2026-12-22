@@ -1,0 +1,51 @@
+/* CHAVIX móvil — Informes de compras (/compras/informes). Solo celular. Raíz: .ci-root (vista legacy compras_informes). */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .ci-root { max-width: 100vw; overflow-x: hidden !important; box-sizing: border-box; }
+  .ci-root * { box-sizing: border-box; }
+  .ci-root input:not([type=checkbox]):not([type=hidden]), .ci-root select { font-size: 16px !important; min-height: 44px; }
+  .ci-root button, .ci-root a[href] { min-height: 44px !important; min-width: 44px; }
+  .ci-root input[type=checkbox] { width: 24px; height: 24px; }
+  .ci-root [role=button] { min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+
+  /* Menú Compras y pestañas: la barra de pestañas se desplaza sola */
+  .ci-root #tabsBar { min-width: 0; overflow-x: auto !important; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  .ci-root #tabsBar > div { min-height: 44px; flex: 0 0 auto; }
+  .ci-root #menuReportesDropdown { max-width: calc(100vw - 16px); }
+  .ci-root #menuReportesDropdown a { padding: 13px 16px !important; min-height: 44px; }
+
+  .ci-root #emptyState { padding: 16px; text-align: center; min-height: 240px; }
+  .ci-root #emptyState p { max-width: 100%; overflow-wrap: anywhere; }
+
+  /* Filtros apilados, un campo por fila */
+  .ci-root .panelTab > div:first-child { padding: 8px !important; }
+  .ci-root .panelTab > div:first-child > div:first-child { flex-direction: column; align-items: stretch !important; gap: 8px !important; }
+  .ci-root .panelTab > div:first-child > div:first-child > div { width: 100%; }
+  .ci-root .panelTab > div:first-child > div:first-child > div:has(> input[type=hidden]) { display: none !important; }
+  .ci-root .panelTab > div:first-child select, .ci-root .panelTab > div:first-child input[type=date] { width: 100% !important; min-width: 0 !important; }
+  .ci-root .panelTab > div:first-child > div:last-child { flex-wrap: wrap; gap: 8px !important; }
+  .ci-root .panelTab > div:first-child > div:last-child > select { flex: 1 1 100%; }
+  .ci-root .panelTab > div:first-child > div:last-child > input[type=text] { flex: 1 1 0; min-width: 0; }
+  .ci-root .panelTab > div:first-child > div:last-child > button { flex: 0 0 auto; }
+
+  /* Tabla: scroll horizontal propio */
+  .ci-root .jexcel_content, .ci-root [id^="jspread-"] { max-width: 100%; overflow-x: auto !important; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  .ci-root [id^="jspread-"] ~ *, .ci-root .jexcel_filter { max-width: 100%; }
+  .ci-root .jexcel_filter input { width: 100%; }
+
+  /* Totales al pie en columna fluida */
+  .ci-root .panelTab > div:last-child { padding: 6px 8px !important; }
+  .ci-root .panelTab > div:last-child > div { flex-wrap: wrap; gap: 4px 12px; }
+
+  /* Vista previa de impresión (global), solo cuando está esta pantalla */
+  body:has(.ci-root) #chxVista .ft { flex-wrap: wrap; gap: 8px; }
+  body:has(.ci-root) #chxVista .ft button { min-height: 44px !important; min-width: 44px; }
+
+  /* Modal de formato de impresión */
+  #modalPrintFormatSelector > div { padding: 16px !important; max-height: calc(100dvh - 16px); overflow-y: auto; }
+}
+@media (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  /* Horizontal: filtros en dos columnas para ganar alto */
+  .ci-root .panelTab > div:first-child > div:first-child { flex-direction: row; flex-wrap: wrap; }
+  .ci-root .panelTab > div:first-child > div:first-child > div { width: calc(50% - 4px); }
+}

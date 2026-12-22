@@ -1,0 +1,40 @@
+/* CHAVIX móvil — módulo Inicio (/modulo/inicio). Solo celular; la laptop no cambia. */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .CHAVIX-content .inicio-container { padding: 12px; max-width: 100%; box-sizing: border-box; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .CHAVIX-content .inicio-banner { padding: 16px; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; justify-content: center; text-align: center; }
+  .CHAVIX-content .inicio-banner-icon { width: 52px; height: 52px; font-size: 24px; }
+  .CHAVIX-content .inicio-banner-text { min-width: 0; flex: 1 1 200px; }
+  .CHAVIX-content .inicio-banner-text h2 { font-size: 18px; overflow-wrap: anywhere; }
+  .CHAVIX-content .inicio-banner-text p { font-size: 13px; }
+  .CHAVIX-content .inicio-banner-info { margin-left: 0; text-align: center; flex: 1 1 100%; }
+  .CHAVIX-content .inicio-banner-info .fecha { font-size: 16px; }
+  .CHAVIX-content .inicio-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .CHAVIX-content .inicio-stat-card { min-width: 0; }
+  .CHAVIX-content .inicio-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .CHAVIX-content .inicio-shortcut { min-height: 48px; min-width: 0; }
+  .CHAVIX-content .theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .CHAVIX-content .theme-preview { height: 64px; }
+  .CHAVIX-content .theme-info { padding: 8px 10px; gap: 8px; min-width: 0; }
+  .CHAVIX-content .theme-info-text { min-width: 0; overflow-wrap: anywhere; }
+  .CHAVIX-content .font-size-card { min-height: 56px; min-width: 0; }
+  .CHAVIX-content .inicio-footer { overflow-wrap: anywhere; }
+  /* cabecera: botones táctiles de 40px mínimo */
+  .CHAVIX-header .header-toggle-btn,#chavix-sol-btn,#chavix-notif-btn { min-width: 40px; min-height: 40px; }
+  .siat-panel-refresh { min-width: 40px; min-height: 40px; }
+  /* panel de notificaciones SIAT (cabecera): botones táctiles */
+  .CHAVIX-header .notif-item button,
+  .CHAVIX-header button[onclick^="reenviarFacturasRechazadas"],
+  .CHAVIX-header button[onclick^="descartarNotificaciones"],
+  .CHAVIX-header button[onclick^="marcarLeido"],
+  .CHAVIX-header a[href="/modulo/impuestos"] { min-width: 40px !important; min-height: 40px !important; display: inline-flex !important; align-items: center; justify-content: center; box-sizing: border-box; }
+}
+/* horizontal: más ancho útil, tarjetas en más columnas */
+@media (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .CHAVIX-content .inicio-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .CHAVIX-content .inicio-shortcuts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .CHAVIX-content .theme-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .CHAVIX-content .inicio-banner { flex-direction: row; flex-wrap: nowrap; align-items: center; text-align: left; padding: 10px 14px; margin-bottom: 12px; }
+  .CHAVIX-content .inicio-banner-icon { width: 44px; height: 44px; font-size: 20px; }
+  .CHAVIX-content .inicio-banner-info { flex: 0 0 auto; text-align: right; }
+}

@@ -1,0 +1,30 @@
+/* CHAVIX móvil — módulo Control de Lotes (/inventario/lotes). Solo celular.
+   Alcance: .inv-page que contiene el input "Vence desde" (único de Lotes); no afecta a otros módulos. */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .inv-page:has(input[aria-label="Vence desde"]) { padding: 10px !important; gap: 10px !important; overflow-x: hidden; max-width: 100vw; }
+  .inv-page:has(input[aria-label="Vence desde"]) h2 { font-size: 1.2rem; }
+  .inv-page:has(input[aria-label="Vence desde"]) input:not([type=checkbox]), .inv-page:has(input[aria-label="Vence desde"]) select { font-size: 16px !important; min-height: 44px; }
+  /* Filtros: cada control a todo el ancho */
+  .inv-page:has(input[aria-label="Vence desde"]) > div:nth-of-type(3) > * { flex: 1 1 100% !important; width: 100% !important; max-width: 100%; }
+  /* Botones rápidos y KPIs */
+  .inv-page:has(input[aria-label="Vence desde"]) button, .inv-page:has(input[aria-label="Vence desde"]) a { min-height: 44px; min-width: 44px; }
+  .inv-page:has(input[aria-label="Vence desde"]) > div:nth-of-type(1) > button { flex: 1 1 140px; }
+  .inv-page:has(input[aria-label="Vence desde"]) > div:nth-of-type(2) > div { flex: 1 1 140px; }
+  /* Botones inferiores */
+  .inv-page:has(input[aria-label="Vence desde"]) > div:has(> a[download]) { flex-wrap: wrap; gap: 8px !important; }
+  .inv-page:has(input[aria-label="Vence desde"]) > div:has(> a[download]) > * { flex: 1 1 140px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+  /* Tabla con scroll horizontal propio */
+  .inv-page:has(input[aria-label="Vence desde"]) .jx-tabla { max-width: 100%; overflow-x: auto !important; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  .inv-page:has(input[aria-label="Vence desde"]) .jexcel button { min-height: 40px; min-width: 40px; padding: 4px 10px; }
+  /* Modales (Descartar / Ajustar) */
+  .inv-page:has(input[aria-label="Vence desde"]) .inv-modal-ov { padding: 8px; align-items: flex-start !important; overflow-y: auto; }
+  .inv-page:has(input[aria-label="Vence desde"]) .inv-modal { width: 100% !important; max-height: calc(100dvh - 16px) !important; padding: 16px !important; overflow-y: auto; }
+  .inv-page:has(input[aria-label="Vence desde"]) .inv-modal [role=button] { min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; top: 4px !important; right: 4px !important; }
+  .inv-page:has(input[aria-label="Vence desde"]) .inv-modal form > div:last-child { position: sticky; bottom: -16px; background: #fff; padding: 8px 0; display: flex; gap: 8px; }
+  .inv-page:has(input[aria-label="Vence desde"]) .inv-modal form > div:last-child button { flex: 1 1 0; min-height: 44px; margin: 0 !important; }
+}
+@media (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .inv-page:has(input[aria-label="Vence desde"]) .inv-modal { max-width: 560px !important; }
+  .inv-page:has(input[aria-label="Vence desde"]) > div:nth-of-type(3) > * { flex: 1 1 calc(33% - 8px) !important; width: auto !important; }
+}

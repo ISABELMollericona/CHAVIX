@@ -1,0 +1,15 @@
+/* CHAVIX móvil — Inspector SIAT (/modulo/siat_inspector). Solo celular. Comparte clases st-* con otras pantallas SIAT:
+   se apunta con :has() al icono propio del título (fa-tower-broadcast). */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .st-wrap:has(.st-head h2 .fa-tower-broadcast) { max-width: 100vw; overflow-x: hidden; }
+  .st-wrap:has(.st-head h2 .fa-tower-broadcast) .st-campo { min-height: 40px; box-sizing: border-box; }
+  /* La tabla no pasa del alto visible: así la barra horizontal queda a la vista sin bajar la página */
+  .st-wrap:has(.st-head h2 .fa-tower-broadcast) .jexcel_content { max-height: min(400px, calc(100dvh - 130px)) !important; min-height: 180px; overflow: auto !important; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .st-wrap:has(.st-head h2 .fa-tower-broadcast) .jx-tabla { max-width: 100%; overflow-x: auto; }
+}
+
+/* CHAVIX móvil — Homologación SIAT (apaisado): misma regla de alto que el Inspector, para que la barra horizontal quede a la vista. */
+@media (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .st-wrap:has(.st-head h2 .fa-link) .jexcel_content { max-height: min(400px, calc(100dvh - 130px)) !important; min-height: 180px; overflow: auto !important; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+}

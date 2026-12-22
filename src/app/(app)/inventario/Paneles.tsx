@@ -205,6 +205,7 @@ export function Traspasos() {
 
 // ── Alertas (inventario/alertas.blade.php) ───────────────────────────────────
 export function Alertas() {
+  useEffect(() => { document.body.dataset.catalogo = "alertas"; return () => { delete document.body.dataset.catalogo; }; }, []);
   const [pest, setPest] = useState(0);
   const [estado, setEstado] = useState("ACTIVA");
   const [periodo, setPeriodo] = useState("7");

@@ -36,6 +36,8 @@ const CSS = `
 .st-badge.ok{background:#dcfce7;color:#166534}.st-badge.mal{background:#fee2e2;color:#991b1b}.st-badge.info{background:#dbeafe;color:#1e40af}
 .st-enlace{color:var(--primary-dark);font-weight:600;font-size:var(--font-size-sm);text-decoration:none}
 @media screen and (max-width:767.98px){.st-wrap{padding:10px}.st-btn,.st-tab{min-height:40px}.st-campo{font-size:16px}.st-barra>*{flex:1 1 auto}}
+@media screen and (max-width:767.98px){.st-wrap .jx-tabla td .st-campo{min-height:40px;box-sizing:border-box;border:1px solid var(--border-color);padding:6px 8px;width:150px!important}.st-wrap .jx-tabla td .st-btn.chico{min-height:40px;min-width:44px}}
+@media screen and (max-width:767.98px){[role=dialog] button,[role=dialog] input,[role=dialog] select,[role=dialog] summary{min-height:40px!important;font-size:16px}[role=dialog] button[aria-label=Cerrar]{min-width:40px}[role=dialog]{max-height:94dvh!important;box-sizing:border-box;-webkit-overflow-scrolling:touch}[role=dialog] pre{max-width:100%;overflow:auto}}
 `;
 export const EstilosSiat = () => <style href="chavix-siat" precedence="chavix">{CSS}</style>;
 

@@ -64,7 +64,7 @@ export default function Proveedores() {
   };
   const set = (k: keyof Prov) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   return (
-    <div className="cz-wrap" style={{ padding: 15, fontFamily: "'Segoe UI', Arial, sans-serif", display: "flex", flexDirection: "column", height: "100%" }}>
+    <div className="cz-wrap cz-proveedores" style={{ padding: 15, fontFamily: "'Segoe UI', Arial, sans-serif", display: "flex", flexDirection: "column", height: "100%" }}>
       <RespCompras />
       {b.aviso}
       <label style={{ color: "#555", fontSize: "0.9rem", marginBottom: 4 }}>Selecciona la columna que deseas buscar</label>

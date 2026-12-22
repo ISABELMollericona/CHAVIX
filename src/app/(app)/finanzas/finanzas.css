@@ -128,3 +128,10 @@
   .fz-kpis { grid-template-columns: 1fr; }
   .fz-actions .fz-btn { flex: 1 1 100%; }
 }
+
+/* ===== Pagos de compras (móvil/tablet vertical <768px; escritorio intacto) ===== */
+@media screen and (max-width: 767.98px) {
+  /* Botones Imprimir/Anular de la tabla y botones ↻ / + del modal: área táctil ≥40px */
+  .jexcel_content .fz-btn.sm, .fz-modal-b .fz-btn.sm { min-height: 40px; min-width: 40px; font-size: .85rem; display: inline-flex; align-items: center; justify-content: center; }
+  .jexcel_content td:last-child a.fz-btn.sm { margin-right: 4px; }
+}

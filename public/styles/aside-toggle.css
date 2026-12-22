@@ -1,0 +1,49 @@
+/* Menú lateral retraído (solo escritorio ≥1024px): barra de iconos. Se activa con <html data-aside="collapsed"> (el script inline del layout lo pone antes de pintar) y el botón es el logo del propio menú. Reglas = las de .collapsed de global.css. */
+@media (min-width: 1024px) {
+html[data-aside="collapsed"] .CHAVIX-sidebar-wrapper {
+    width: var(--sidebar-collapsed-width);
+    min-width: var(--sidebar-collapsed-width);
+    max-width: var(--sidebar-collapsed-width);
+}
+html[data-aside="collapsed"] .CHAVIX-sidebar-wrapper .sidebar-logout-area {
+    padding: 8px 6px;
+}
+html[data-aside="collapsed"] .CHAVIX-sidebar-wrapper .sidebar-logout-btn {
+    justify-content: center;
+    padding: 9px 6px;
+    gap: 0;
+}
+html[data-aside="collapsed"] .CHAVIX-sidebar-wrapper .sidebar-logout-btn .sidebar-label {
+    display: none;
+}
+html[data-aside="collapsed"] .CHAVIX-sidebar-wrapper .sidebar-brand-text,
+html[data-aside="collapsed"] .CHAVIX-sidebar-wrapper .sidebar-label,
+html[data-aside="collapsed"] .CHAVIX-sidebar-wrapper .sidebar-arrow,
+html[data-aside="collapsed"] .CHAVIX-sidebar-wrapper .sidebar-section-title {
+    display: none;
+}
+html[data-aside="collapsed"] .CHAVIX-sidebar-wrapper .sidebar-brand {
+    justify-content: center;
+    padding: 16px 8px;
+}
+html[data-aside="collapsed"] .CHAVIX-sidebar-wrapper .sidebar-nav-item {
+    justify-content: center;
+    padding: 12px 0;
+}
+html[data-aside="collapsed"] .CHAVIX-sidebar-wrapper .sidebar-nav-item .sidebar-icon {
+    margin-right: 0;
+    font-size: 18px;
+}
+html[data-aside="collapsed"] .CHAVIX-sidebar-wrapper .sidebar-dropdown-items {
+    display: none !important;
+    max-height: 0 !important;
+}
+html[data-aside="collapsed"] .CHAVIX-sidebar-wrapper .sidebar-toggle-area {
+    justify-content: center;
+}
+
+html[data-aside="collapsed"] .sidebar-brand-link { cursor: pointer; }
+html[data-aside="collapsed"] #sidebarLogo { max-width: calc(var(--sidebar-collapsed-width, 80px) - 20px) !important; max-height: 40px !important; object-fit: cover !important; object-position: left center; border-radius: 8px; }
+html[data-aside="collapsed"] #siatPanelAside { display: none; }
+.sidebar-brand-link { cursor: pointer; }
+}

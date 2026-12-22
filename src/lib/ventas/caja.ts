@@ -105,7 +105,9 @@ export async function detalleSesion(id: number) {
     contado: suma(ok.filter((v) => v.forma_pago === "CONTADO"), "total"), credito: suma(ok.filter((v) => v.forma_pago === "CREDITO"), "total"),
     ventas_efectivo: r2(ok.reduce((a, v) => a + n(v.total) - n(v.monto_qr), 0)), ventas_qr: suma(ok, "monto_qr"),
   };
-  return { sesion: { ...s, usuario: u ?? null }, ventas, resumen };
+  // alias snake_case: la UI de Caja y Arqueo lee fecha_apertura, monto_apertura, etc.
+  const alias = { id_usuario: s.idUsuario, fecha_apertura: s.fechaApertura, fecha_cierre: s.fechaCierre, created_at: s.createdAt, monto_apertura: s.montoApertura, monto_cierre: s.montoCierre, efectivo_apertura: s.efectivoApertura, banco_qr_apertura: s.bancoQrApertura, efectivo_cierre: s.efectivoCierre, banco_qr_cierre: s.bancoQrCierre, total_ingresos: s.totalIngresos, total_egresos: s.totalEgresos, total_descuentos: s.totalDescuentos, observacion_cierre: s.observacionCierre };
+  return { sesion: { ...s, ...alias, usuario: u ?? null }, ventas, resumen };
 }
 
 export async function ventasSesionActual(idUsuario: number) {

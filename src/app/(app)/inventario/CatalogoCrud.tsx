@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, btn, Campo, confirmar, Estado, input, Modal, Pagina, Tabla, useApi, type Col } from "./ui";
 import { exportarExcel, MenuOpciones } from "./util";
 
@@ -9,6 +9,8 @@ type Cfg = { tipo: string; titulo: string; singular: string; conDescripcion: boo
 export default function CatalogoCrud({ cfg }: { cfg: Cfg }) {
   const { datos, error, cargar } = useApi<Item[]>(`/api/catalogos/${cfg.tipo}`, (j) => j, []);
   const cats = useApi<Item[]>(cfg.categoria ? "/api/catalogos/categoria" : null, (j) => j, []);
+  // Marca de ruta para CSS móvil por catálogo (no afecta estilos de escritorio).
+  useEffect(() => { document.body.dataset.catalogo = cfg.tipo; return () => { delete document.body.dataset.catalogo; }; }, [cfg.tipo]);
   const [sel, setSel] = useState<number | null>(null);
   const [form, setForm] = useState<Partial<Item> | null>(null);
   const [msg, setMsg] = useState("");

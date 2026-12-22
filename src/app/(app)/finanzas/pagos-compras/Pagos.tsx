@@ -55,7 +55,7 @@ function Inner() {
         <div className="f"><label>Concepto:</label><div style={{ display: "flex", gap: 6 }}><select value={form.id_concepto} onChange={set("id_concepto")}><option value="" />{conceptos.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select>
           <button type="button" className="fz-btn sm" onClick={cargarConceptos}>&#x21bb;</button><button type="button" className="fz-btn sm" onClick={nuevoConcepto}>+</button></div></div>
         <div className="f"><label>Glosa / Descripción:</label><textarea rows={2} value={form.glosa} onChange={set("glosa")} /></div>
-        <div className="f"><label>Responsable de pago:</label><select value={form.responsable} onChange={set("responsable")}><option value="" />{usuarios.map((u) => <option key={u}>{u}</option>)}</select></div>
+        <div className="f"><label>Responsable de pago:</label><select value={form.responsable} onChange={set("responsable")}><option value="" />{usuarios.map((u, i) => <option key={`${u}-${i}`}>{u}</option>)}</select></div>
         <table className="fz-table"><thead><tr><th>Método de Pago</th><th>Referencia</th><th>Importe Bs</th><th>Importe $us</th></tr></thead><tbody>
           {(["efectivo", "tarjeta"] as const).map((m) => <tr key={m}><td><b>{m.toUpperCase()}</b></td><td><input value={form[m + "_referencia"]} onChange={set(m + "_referencia")} /></td>
             <td><input type="number" step="0.01" min="0" value={form[m + "_bs"]} onChange={set(m + "_bs")} /></td><td><input type="number" step="0.01" min="0" value={form[m + "_sus"]} onChange={set(m + "_sus")} /></td></tr>)}

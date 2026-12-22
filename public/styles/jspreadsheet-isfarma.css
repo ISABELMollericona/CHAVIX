@@ -5,6 +5,13 @@
 
 /* Contenedor */
 .jexcel_container {
+    /* jexcel lo trae inline-block: se ensanchaba al ancho de la tabla y el scroll horizontal
+       de .jexcel_content nunca actuaba. Bloque limitado al padre = barra horizontal siempre a la vista. */
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     border-radius: var(--radius-md, 8px);
     overflow: hidden;
     border: 1.5px solid var(--border-color, #e2e8f0);
@@ -158,6 +165,9 @@
 }
 .jexcel_content {
     border: none !important;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
 }
 
 /* Corner superior izquierdo */

@@ -1,0 +1,99 @@
+/* CHAVIX móvil — módulo Facturación (/modulo/ventas_facturacion). Solo celular.
+   Raíz: .fact-page (la usa solo esta pantalla). Modales por id (#modalMetodoPago, etc.), exclusivos de Facturación. */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .fact-page { height: auto !important; min-height: 100%; overflow: visible !important; max-width: 100vw; box-sizing: border-box; }
+  .fact-page input:not([type=checkbox]):not([type=radio]), .fact-page select { font-size: 16px !important; min-height: 44px; box-sizing: border-box; }
+  .fact-page button { min-height: 44px; }
+
+  /* Barra de búsqueda: campos a todo el ancho, apilados */
+  .fact-toolbar { flex-wrap: wrap; gap: 8px; padding: 8px 10px; }
+  .fact-toolbar > .fact-toolbar-label { display: none; }
+  .fact-toolbar > select, .fact-toolbar > div[style*="relative"] { flex: 1 1 100%; width: 100% !important; max-width: 100% !important; }
+  .fact-toolbar > select { max-width: 100% !important; }
+  .fact-toolbar > div[style*="relative"]:nth-of-type(n+2) { flex: 1 1 calc(50% - 8px); width: auto !important; min-width: 0; }
+  .fact-toolbar > div[style*="relative"] input { width: 100% !important; max-width: 100% !important; padding-right: 34px; }
+  .fact-toolbar > div[style*="relative"] > i { top: 14px !important; }
+  .fact-toolbar > div[style*="#f0fdf4"] { flex: 0 0 auto; min-height: 44px; box-sizing: border-box; }
+  .fact-toolbar > div[style*="#f0fdf4"] input { width: 64px !important; min-height: 40px !important; }
+  .fact-toolbar .fact-columnas-selector { margin-left: auto; }
+  .fact-toolbar .fact-btn-columnas { min-height: 44px; padding: 6px 14px !important; }
+  .fact-columnas-panel { max-width: calc(100vw - 20px); right: 0; left: auto; max-height: 60dvh; overflow-y: auto; }
+  .fact-columna-item { min-height: 40px; }
+  .fact-columna-item input[type="checkbox"] { width: 22px; height: 22px; }
+  .fact-btn-mini { min-height: 40px; }
+
+  /* Catálogo y detalle: alto propio + scroll horizontal y vertical dentro de cada tabla */
+  .fact-section { flex: none; overflow: visible; }
+  .fact-section-scroll { flex: none; height: 38dvh; min-height: 200px; overflow: auto !important; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .fact-section:nth-of-type(2) .fact-section-scroll { height: 32dvh; }
+  .fact-section-scroll .jexcel_container { height: 100% !important; }
+  .fact-section-scroll .jexcel_content { overflow: auto !important; max-height: 100% !important; width: 100% !important; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  .fact-section-scroll .jexcel_content table { width: max-content !important; min-width: 640px; table-layout: fixed !important; }
+  .fact-section-scroll .jexcel_content table td { min-height: 40px; }
+  #jspread-detalle table { min-width: 1330px; }
+  #jspread-detalle table th:nth-child(8) { width: 200px !important; }
+  #jspread-detalle .btn-desc-tipo, #jspread-detalle button[title="Eliminar del carrito"] { min-width: 40px !important; min-height: 40px; }
+  #jspread-detalle .btn-sumar, #jspread-detalle .btn-restar { min-width: 40px; min-height: 40px; }
+
+  /* Totales */
+  .fact-totals { padding: 8px 10px !important; }
+  .fact-totals-row { flex-wrap: wrap; gap: 6px 12px; }
+  .fact-totals-row > div { flex-wrap: wrap; gap: 8px !important; }
+  .fact-descuento-group { flex-wrap: wrap; gap: 6px; }
+  .btn-descuento-modo { min-width: 44px; min-height: 40px; }
+  #descuento { width: 100px !important; min-height: 40px; }
+  .fact-total-big { font-size: 22px; }
+
+  /* Botones de acción: fijos abajo para cobrar siempre a la mano */
+  .fact-actions { position: sticky; bottom: 0; z-index: 30; flex-direction: row !important; flex-wrap: wrap; gap: 8px; padding: 8px 10px !important; background: var(--bg-white, #fff); box-shadow: 0 -2px 8px rgba(0,0,0,.12); }
+  .fact-actions > .d-flex { flex: 1 1 auto; }
+  .fact-actions .fact-btn { flex: 1 1 0; min-height: 46px; justify-content: center; }
+  .fact-btn-cobrar { flex: 1 1 140px; width: auto !important; min-height: 46px; justify-content: center; }
+
+  /* Modales de Bootstrap de esta pantalla */
+  :is(#modalMetodoPago, #modalRegistrarCliente, #modalSeleccionarLote, #modalErrorFactura) .modal-dialog { margin: 8px auto; max-width: calc(100vw - 16px); }
+  :is(#modalMetodoPago, #modalRegistrarCliente, #modalSeleccionarLote, #modalErrorFactura) .modal-content { max-height: calc(100dvh - 16px); }
+  :is(#modalMetodoPago, #modalRegistrarCliente, #modalSeleccionarLote, #modalErrorFactura) .modal-body { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  :is(#modalMetodoPago, #modalRegistrarCliente, #modalSeleccionarLote, #modalErrorFactura) .btn-close { width: 44px; height: 44px; background-size: 14px; }
+  :is(#modalMetodoPago, #modalRegistrarCliente, #modalSeleccionarLote, #modalErrorFactura) .modal-footer { flex-wrap: wrap; gap: 8px; }
+  :is(#modalMetodoPago, #modalRegistrarCliente, #modalSeleccionarLote, #modalErrorFactura) .modal-footer .btn { flex: 1 1 120px; min-height: 46px; }
+  :is(#modalMetodoPago, #modalRegistrarCliente) input:not([type=radio]):not([type=checkbox]):not([type=hidden]) { font-size: 16px !important; min-height: 44px !important; box-sizing: border-box; }
+  /* Avisos generados por código (stock insuficiente, etc.) */
+  body:has(.fact-page) .modal:not(#modalMetodoPago) .modal-dialog { margin: 8px auto; max-width: calc(100vw - 16px); }
+  body:has(.fact-page) .modal .btn-close { width: 44px; height: 44px; background-size: 14px; }
+  body:has(.fact-page) .modal .modal-footer .btn, body:has(.fact-page) .modal .modal-body .btn { min-height: 44px; min-width: 88px; }
+  #modalMetodoPago input[type=radio], #modalMetodoPago input[type=checkbox] { width: 22px; height: 22px; }
+  #modalMetodoPago .form-check-label { min-height: 40px; display: inline-flex; align-items: center; padding: 0 4px; }
+  #jspread-detalle table th { font-size: .78rem; overflow-wrap: anywhere; }
+  #modalMetodoPago .form-check-inline { min-height: 40px; display: inline-flex; align-items: center; gap: 6px; }
+  #modalMetodoPago #modal-ci, #modalMetodoPago #modal-complemento { width: 100% !important; }
+  #modalMetodoPago .col-auto:has(> #modal-ci), #modalMetodoPago .col-auto:has(> #modal-complemento) { flex: 1 1 45%; width: auto; padding: 0 4px; }
+  #modalMetodoPago .row:has(#modal-nombre-fiscal) > .col-6 { flex: 0 0 100%; max-width: 100%; margin-bottom: 8px; }
+  #modalMetodoPago .row:has(.modal-total-display) > div { flex: 0 0 100%; max-width: 100%; text-align: center !important; margin-bottom: 6px; }
+  #modalMetodoPago .btn-importe-exacto { min-height: 44px; width: 100%; }
+  #modalMetodoPago .col-12:has(> .modal-pago-table) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  #modalMetodoPago .modal-pago-table { min-width: 340px; }
+  #modalMetodoPago .modal-pago-table input { min-height: 40px; }
+  #jspread-lotes { height: 50dvh !important; max-width: 100%; overflow: auto; }
+
+  /* Ticket / vista previa de factura */
+  .modal-ticket-box { width: 100% !important; max-width: 100% !important; height: 100dvh !important; max-height: 100dvh !important; border-radius: 0 !important; }
+  .modal-ticket-header { flex-wrap: wrap; gap: 6px; }
+  .modal-ticket-actions { flex-wrap: wrap; gap: 6px; }
+  .modal-ticket-download, .modal-ticket-close { min-width: 44px; min-height: 44px; }
+  .modal-ticket-footer { flex-wrap: wrap; gap: 8px; }
+  .modal-ticket-footer .btn { flex: 1 1 120px; min-height: 46px; }
+  #siatInfoBar { overflow-x: auto; flex-wrap: nowrap; }
+  #modalXmlSiat > div { width: 100% !important; max-width: 100% !important; max-height: 100dvh !important; }
+}
+/* Horizontal: tablas más bajas dejan ver totales y botones */
+@media (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .fact-section-scroll { height: 150px; min-height: 120px; }
+  .fact-section:nth-of-type(2) .fact-section-scroll { height: 110px; }
+  .fact-toolbar > select, .fact-toolbar > div[style*="relative"], .fact-toolbar > div[style*="relative"]:nth-of-type(n+2) { flex: 1 1 22% !important; width: auto !important; min-width: 130px; }
+  .fact-toolbar { gap: 6px; padding: 6px 10px; }
+  .fact-actions { padding: 4px 10px !important; }
+  .fact-actions .fact-btn, .fact-btn-cobrar { min-height: 42px; }
+  #modalMetodoPago .modal-dialog { max-width: 96vw; }
+}

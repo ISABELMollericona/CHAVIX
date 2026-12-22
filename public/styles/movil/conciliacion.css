@@ -1,0 +1,42 @@
+/* CHAVIX móvil — Conciliación bancaria (/modulo/finanzas_conciliacion-bancaria). Solo celular. Selector exclusivo: enlace a Historial en la cabecera. */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) { max-width: 100vw; overflow-x: hidden; box-sizing: border-box; }
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) *, .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) *::before { box-sizing: border-box; }
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-head h2 { font-size: 1.1rem; }
+
+  /* Cabecera: botones en rejilla */
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-head > div { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px !important; width: 100%; }
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-head .fz-btn { min-height: 44px !important; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-btn { min-height: 44px !important; }
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-btn.sm { min-height: 40px !important; display: inline-flex; align-items: center; justify-content: center; }
+
+  /* KPIs 2 columnas */
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-kpis { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-kpi { padding: 10px 12px; min-width: 0; }
+
+  /* Filtros apilados */
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-filters { flex-direction: column; flex-wrap: nowrap; align-items: stretch !important; }
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-filters > * { flex: 0 0 auto !important; width: 100% !important; max-width: 100% !important; min-width: 0; }
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-filters input, .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-filters select { font-size: 16px !important; min-height: 44px !important; height: 44px !important; width: 100% !important; min-width: 0 !important; }
+
+  /* Tabla con scroll propio */
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-card { overflow: visible; }
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .jexcel_container { max-width: 100% !important; overflow: auto !important; max-height: 60dvh; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) table { max-width: none; }
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-card > div[style*="overflow-x"] { max-width: 100%; }
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-card > div[style*="text-align: right"] { display: flex; }
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-card > div[style*="text-align: right"] .fz-btn { flex: 1; }
+}
+
+/* Modales (Importar / Vincular): se montan dentro de .fz-page */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-overlay { padding: 8px; align-items: flex-start; overscroll-behavior: contain; }
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-modal { max-width: 100% !important; }
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-modal-h button { min-width: 44px; min-height: 44px; }
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-modal-b { max-height: calc(100dvh - 150px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-modal-b input, .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-modal-b select { font-size: 16px !important; min-height: 44px !important; width: 100%; }
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-modal-f { flex-wrap: wrap; }
+  .fz-page:has(> .fz-head a[href$="conciliacion-bancaria/historial"]) .fz-modal-f .fz-btn { flex: 1 1 120px; }
+}

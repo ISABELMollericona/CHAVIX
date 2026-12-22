@@ -1,0 +1,64 @@
+/* CHAVIX móvil — módulo Caja y Arqueo (/modulo/ventas_cajayarqueo). Solo celular.
+   Selectores propios de la pantalla (#cajaSesionActual, #panelVentas, #modalAbrirCaja, …). */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       body (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  /* Contenedor: sin scroll horizontal, scroll vertical propio */
+  body div:has(> #cajaSesionActual) { max-width: 100vw; overflow-x: hidden !important; overflow-y: auto !important; height: 100% !important; padding: 10px !important; box-sizing: border-box; -webkit-overflow-scrolling: touch; }
+  body #cajaSesionActual { padding: 12px; }
+  body #cajaSesionActual > div:first-child { flex-wrap: wrap; gap: 8px; }
+  body #cajaBtns { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+  body #cajaBtns .btn-action, body #cajaBtns .btn { flex: 1 1 140px; min-height: 44px; font-size: 14px; }
+  body #cajaInfo { overflow-x: auto; }
+
+  /* Pestañas: fila ajustable con botones táctiles */
+  body div:has(> #tabVentas) { flex-wrap: wrap; }
+  body .tab-btn { min-height: 44px; font-size: 13px; flex: 1 1 140px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+
+  /* Ventas de la sesión: resumen apilado y tabla con scroll horizontal propio */
+  body #panelVentas { flex: none !important; flex-direction: column !important; overflow: visible !important; }
+  body #panelVentas > div:first-child { flex: none !important; overflow: visible !important; }
+  body #panelVentas button.btn { min-width: 44px; min-height: 44px; }
+  body #ventasLiveScroll { flex: none !important; height: 50dvh; min-height: 220px; max-width: 100%; overflow: auto !important; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  body #resumenPanel { width: 100% !important; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible !important; }
+  body #resumenPanel .caja-card h3 { font-size: 17px; overflow-wrap: anywhere; }
+
+  /* Supervisión (solo vista consolidada) */
+  body #panelSupervision { flex: none !important; overflow: visible !important; }
+  body #panelSupervision > div:nth-child(2) { flex: none !important; flex-direction: column !important; overflow: visible !important; }
+  body .sup-caja-lista { flex: none !important; max-height: 45dvh; overflow: auto; -webkit-overflow-scrolling: touch; }
+  body .sup-detalle { width: 100% !important; max-height: 45dvh; }
+  body .sup-tabla { min-width: 520px; }
+  body .sup-card { min-width: 140px; }
+
+  /* Historial: filtros ajustables, tabla con scroll propio */
+  body #panelHistorial { flex: none !important; overflow: visible !important; }
+  body #panelHistorial > div:first-child { flex-wrap: wrap; }
+  body #panelHistorial > div:first-child > * { max-width: none !important; flex: 1 1 130px; min-height: 44px; font-size: 16px !important; }
+  body #panelHistorial > div:nth-child(2) { flex: none !important; overflow: visible !important; }
+  body #panelHistorial > div:nth-child(2) > div { flex: none !important; max-width: 100%; overflow: auto !important; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; height: 60dvh; min-height: 300px; }
+  body #jspread-historialCaja, body #jspread-ventasLive { min-width: 0; }
+  body #panelHistorial .btn, body #jspread-historialCaja .btn { min-height: 44px; min-width: 44px; }
+
+  /* Modales Abrir / Cerrar / Detalle: pantalla casi completa, campos sin zoom */
+  body #modalAbrirCaja, body #modalCerrarCaja, body #modalDetalleCaja { overflow: hidden !important; transition: none !important; }
+  body #modalAbrirCaja .modal-dialog, body #modalCerrarCaja .modal-dialog, body #modalDetalleCaja .modal-dialog { transform: none !important; transition: none !important; margin: 8px; max-width: none; }
+  body #modalAbrirCaja .modal-content, body #modalCerrarCaja .modal-content, body #modalDetalleCaja .modal-content { max-height: calc(100dvh - 16px); }
+  body #modalAbrirCaja .modal-body, body #modalCerrarCaja .modal-body, body #modalDetalleCaja .modal-body { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+  body #modalAbrirCaja .modal-content, body #modalCerrarCaja .modal-content { display: flex; flex-direction: column; }
+  body #modalAbrirCaja .modal-footer, body #modalCerrarCaja .modal-footer, body #modalDetalleCaja .modal-footer { flex-wrap: nowrap; gap: 8px; }
+  body #modalAbrirCaja .modal-footer .btn, body #modalCerrarCaja .modal-footer .btn, body #modalDetalleCaja .modal-footer .btn { flex: 1 1 0; min-height: 44px; margin: 0; }
+  body #modalAbrirCaja .btn-close, body #modalCerrarCaja .btn-close, body #modalDetalleCaja .btn-close { width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; box-sizing: border-box; background-size: 14px; }
+  body #modalAbrirCaja input, body #modalCerrarCaja input, body #modalCerrarCaja textarea { font-size: 16px !important; min-height: 44px; }
+  body #modalAbrirCaja .col-md-4, body #modalAbrirCaja .col-md-6, body #modalCerrarCaja .col-md-6 { width: 100%; flex: 0 0 100%; margin-bottom: 10px; }
+  body #modalCerrarCaja .modal-body > div[style*="grid-template-columns"] { gap: 8px !important; }
+  body #modalCerrarCaja h4 { font-size: 16px !important; overflow-wrap: anywhere; }
+  body #modalDetalleCajaContenido { max-height: none !important; overflow-x: auto; }
+  body #modalDetalleCajaContenido .resumen-item, body #cierreResumen .resumen-item { flex-wrap: wrap; gap: 4px; }
+  body #cierreResumen { overflow-x: auto; }
+}
+@media (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  body #resumenPanel { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  body #modalAbrirCaja .modal-dialog, body #modalCerrarCaja .modal-dialog, body #modalDetalleCaja .modal-dialog { max-width: 640px; margin: 8px auto; }
+  body #modalAbrirCaja .col-md-4, body #modalAbrirCaja .col-md-6, body #modalCerrarCaja .col-md-6 { width: 50%; flex: 0 0 50%; }
+  body #ventasLiveScroll { height: 70dvh; }
+}

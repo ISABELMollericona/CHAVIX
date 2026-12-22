@@ -109,7 +109,7 @@ export default function Pedidos() {
   const cab: React.CSSProperties = { ...th, cursor: "pointer", whiteSpace: "nowrap" };
   const num: React.CSSProperties = { ...td, textAlign: "right" };
   return (
-    <div className="cz-wrap" style={{ display: "flex", flexDirection: "column", height: "100%", background: "#fff", fontFamily: "'Segoe UI', Arial, sans-serif" }}>
+    <div className="cz-wrap cz-pedidos" style={{ display: "flex", flexDirection: "column", height: "100%", background: "#fff", fontFamily: "'Segoe UI', Arial, sans-serif" }}>
       <RespCompras />
       {b.aviso}
       <div style={{ flex: 1, minHeight: 260, display: "flex", flexDirection: "column", borderBottom: "2px solid var(--primary, #1a7f8e)" }}>
@@ -126,7 +126,7 @@ export default function Pedidos() {
             <Link href="/compras/registro" style={item}>Compra</Link>
           </Menu>
         </div>
-        <div style={{ flex: 1, overflow: "auto", minHeight: 0 }}>
+        <div className="ped-lista" style={{ flex: 1, overflow: "auto", minHeight: 0 }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead><tr>{COLS.map(([c, t]) => <th key={c} style={cab} onClick={() => setOrden({ c, d: orden.c === c ? (orden.d === 1 ? -1 : 1) : 1 })}>{t}{orden.c === c ? (orden.d === 1 ? " ▲" : " ▼") : ""}</th>)}</tr></thead>
             <tbody>{visibles.slice(0, MAX).map((p) => (
@@ -151,7 +151,7 @@ export default function Pedidos() {
             </Menu>
           </div>
         </div>
-        <div style={{ flex: 1, overflow: "auto", minHeight: 0 }}>
+        <div className="ped-arts" style={{ flex: 1, overflow: "auto", minHeight: 0 }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead><tr>{["Nombre Comercial", "Marca", "Cantidad Total", "Precio Unit.", "Precio Total", "P.Unit Venta", "Existencia", "Existencia Total", "☐", "Eliminar"].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
             <tbody>{arts.map((a, i) => (

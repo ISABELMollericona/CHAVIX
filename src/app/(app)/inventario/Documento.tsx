@@ -151,7 +151,7 @@ export default function Documento({ tipo }: { tipo: "INGRESO" | "SALIDA" }) {
 
   return (
     <Pagina>
-      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
+      <div className={ingreso ? "mv-ing" : "mv-sal"} style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
         <section style={{ flex: "3 1 520px", minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
             <label>{ingreso ? "Motivo Ingreso" : "Tipo Documento"}<select disabled={lectura} style={{ ...campo, display: "block", width: 180 }} value={motivo} onChange={(e) => setMotivo(e.target.value)}>

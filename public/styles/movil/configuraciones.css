@@ -1,0 +1,70 @@
+/* CHAVIX — Configuraciones en CELULAR (vertical y horizontal). Solo se activa con la media de celular; la laptop no cambia. */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+
+  /* Sin scroll horizontal de la página */
+  .cfg-page, .cfg-scroll { max-width: 100%; overflow-x: hidden; }
+  .cfg-scroll { padding: 0 0 24px; -webkit-overflow-scrolling: touch; }
+
+  /* Cabecera (Inicializar / Guardar todo): botones táctiles, se parten en líneas */
+  .cfg-page > .d-flex.justify-content-between { flex-wrap: wrap; gap: 8px; }
+  .cfg-page > .d-flex.justify-content-between > .d-flex.gap-2 { flex: 1 1 100%; gap: 8px; }
+  .cfg-page > .d-flex.justify-content-between .btn { flex: 1 1 0; min-height: 44px; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+
+  /* Panel de datos clave de la empresa */
+  .empresa-panel { padding: 14px; }
+  .empresa-grid { grid-template-columns: 1fr; }
+  .empresa-field input, .empresa-field .cfg-top-input { min-height: 44px; font-size: 16px; }
+
+  /* Tarjetas de sección */
+  .cfg-card-header { min-height: 52px; padding: 10px 14px; }
+  .cfg-card-body { padding: 0 14px 8px; }
+
+  /* Campos: etiqueta arriba, control a todo el ancho */
+  .cfg-field { flex-direction: column; align-items: stretch; gap: 6px; padding: 12px 0; }
+  .cfg-field-label { min-width: 0; max-width: none; font-size: 14px; }
+  .cfg-field-ctrl { max-width: none; width: 100%; min-width: 0; }
+  .cfg-field-ctrl input:not([type=checkbox]):not([type=radio]):not([type=file]),
+  .cfg-field-ctrl select, .cfg-field-ctrl textarea { min-height: 44px; font-size: 16px; }
+  .cfg-field-ctrl textarea { min-height: 80px; }
+  .cfg-field-ctrl .btn, .cfg-card-body .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .cfg-field-ctrl.d-flex { flex-wrap: wrap; }
+
+  /* Interruptores y casillas con zona táctil grande */
+  .tgl { min-height: 44px; }
+  .tgl-track { width: 52px; height: 30px; border-radius: 15px; }
+  .tgl-track::after { width: 24px; height: 24px; }
+  .tgl input:checked ~ .tgl-track::after { transform: translateX(22px); }
+  .tgl-txt { font-size: 14px; }
+  .cfg-card-body .form-check { min-height: 44px; display: flex; align-items: center; gap: 10px; padding-left: 0; }
+  .cfg-card-body .form-check-input { float: none; margin: 0; width: 24px; height: 24px; flex: none; }
+  .cfg-card-body .form-check-label { font-size: 14px; }
+  .cfg-card-body input[type=checkbox].cfg-prec { width: 24px; height: 24px; }
+  .cfg-card-body label:has(> input[type=checkbox]) { min-height: 40px; display: inline-flex; align-items: center; gap: 8px; }
+
+  /* Deslizador de calibración del ticket: zona táctil alta */
+  .cfg-page input[type=range] { height: 44px; touch-action: pan-y; }
+
+  /* Subir imagen */
+  .img-wrap { flex-wrap: wrap; }
+  .img-preview-box { width: 56px; height: 56px; }
+
+  /* Avanzado */
+  .cfg-advanced-toggle { padding: 14px 0 10px; font-size: 14px; min-height: 44px; }
+
+  /* Tarjetas de conexión de impresora / punto de venta: una debajo de otra */
+  .pconn-card { max-width: none; width: 100%; min-height: 64px; }
+  .pv-selector { padding: 14px; }
+  .pv-card { min-height: 64px; }
+
+  /* Tablas dentro de configuraciones: scroll horizontal propio */
+  .cfg-card-body table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+  /* Horizontal: más compacto, dos columnas para el panel de empresa */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .empresa-grid { grid-template-columns: repeat(2, 1fr); }
+    .cfg-field { flex-direction: row; align-items: center; }
+    .cfg-field-label { min-width: 160px; max-width: 160px; }
+    .cfg-field-ctrl { flex: 1; }
+  }
+}

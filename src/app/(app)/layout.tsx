@@ -15,7 +15,7 @@ const CSS = [
   "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css",
   "https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css",
   "/styles/global.css", "/css/scrollbar.css",
-  "https://bossanova.uk/jspreadsheet/v4/jexcel.css", "https://jsuites.net/v4/jsuites.css", "/styles/jspreadsheet-isfarma.css",
+  "https://bossanova.uk/jspreadsheet/v4/jexcel.css", "https://jsuites.net/v4/jsuites.css", "/styles/jspreadsheet-isfarma.css", "/styles/movil/index.css", "/styles/aside-toggle.css",
 ];
 
 function titulo(pathname: string) {
@@ -41,7 +41,7 @@ async function Shell({ children }: { children: ReactNode }) {
   const empresa = { nombre, nit, direccion, telefono, razonSocial, nombreNegocio, ciudad, sucursal, footer, logo: /^(0|false|off|no)$/i.test(incluirLogo ?? "1") ? "" : logoImp ? (/^(data:|https?:)/i.test(logoImp) ? logoImp : "/" + logoImp.replace(/^public\//, "").replace(/^\/+/, "")) : "" };
   const empresaJs = JSON.stringify(empresa).replace(/</g, "\\u003c");
   const globales = `window.USER_ID=${usuario.id};window.USER_NAME=${JSON.stringify(usuario.nombre)};window.SUCURSAL_ID=1;window.SIAT_CODIGO_PUNTO_VENTA=${pv};window._ID=null;window._NOMBRE="";window.chavixEmpresa=${empresaJs};`;
-  const tema = "(function(){var t=localStorage.getItem('CHAVIX-theme');if(t)document.documentElement.setAttribute('data-theme',t);var f=localStorage.getItem('CHAVIX-font-size');if(f)document.documentElement.setAttribute('data-font-size',f);})();";
+  const tema = "(function(){var t=localStorage.getItem('CHAVIX-theme');if(t)document.documentElement.setAttribute('data-theme',t);var f=localStorage.getItem('CHAVIX-font-size');if(f)document.documentElement.setAttribute('data-font-size',f);try{if(sessionStorage.getItem('chavix-aside-collapsed')==='1')document.documentElement.setAttribute('data-aside','collapsed');}catch(e){}window.openMobileSidebar=window.openMobileSidebar||function(){window.__abrirMenu=1;};})();";
   return (
     <>
       {CSS.map((href) => <link key={href} rel="stylesheet" href={href} precedence="chavix" />)}

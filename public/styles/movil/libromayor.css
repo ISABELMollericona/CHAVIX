@@ -1,0 +1,29 @@
+/* CHAVIX móvil — Libro mayor (/modulo/contabilidad_libromayor → .fz-page con pestaña "Balance de Sumas y Saldos"). Solo celular. */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .fz-page:has(> [role="tablist"] .fa-balance-scale) { max-width: 100vw; overflow-x: hidden; box-sizing: border-box; }
+  .fz-page:has(> [role="tablist"] .fa-balance-scale) *, .fz-page:has(> [role="tablist"] .fa-balance-scale) *::before { box-sizing: border-box; }
+  .fz-page:has(> [role="tablist"] .fa-balance-scale) .fz-head h2 { font-size: 1.1rem; }
+
+  /* Pestañas */
+  .fz-page:has(> [role="tablist"] .fa-balance-scale) > [role="tablist"] { display: flex !important; flex-wrap: wrap; gap: 6px !important; }
+  .fz-page:has(> [role="tablist"] .fa-balance-scale) > [role="tablist"] .fz-btn { flex: 1 1 140px; min-height: 44px !important; }
+  .fz-page:has(> [role="tablist"] .fa-balance-scale) .fz-btn { min-height: 44px !important; }
+
+  /* Filtros apilados */
+  .fz-page:has(> [role="tablist"] .fa-balance-scale) .fz-filters { flex-direction: column; flex-wrap: nowrap; align-items: stretch !important; }
+  .fz-page:has(> [role="tablist"] .fa-balance-scale) .fz-filters > * { flex: 0 0 auto !important; width: 100% !important; max-width: 100% !important; min-width: 0; }
+  .fz-page:has(> [role="tablist"] .fa-balance-scale) .fz-filters input,
+  .fz-page:has(> [role="tablist"] .fa-balance-scale) .fz-filters select { font-size: 16px !important; min-height: 44px !important; height: 44px !important; width: 100% !important; min-width: 0 !important; }
+
+  /* Cabecera de cuenta: 2 columnas */
+  .fz-page:has(> [role="tablist"] .fa-balance-scale) .fz-card > div[style*="gap: 24px"],
+  .fz-page:has(> [role="tablist"] .fa-balance-scale) .fz-card > div[style*="gap:24px"] { display: grid !important; grid-template-columns: 1fr 1fr; gap: 10px 14px !important; padding: 10px 12px !important; }
+  .fz-page:has(> [role="tablist"] .fa-balance-scale) .fz-card > div[style*="margin-left"],
+  .fz-page:has(> [role="tablist"] .fa-balance-scale) .fz-card > div > div[style*="margin-left"] { margin-left: 0 !important; text-align: left !important; }
+
+  /* Tablas con scroll propio */
+  .fz-page:has(> [role="tablist"] .fa-balance-scale) .fz-card { overflow: visible; }
+  .fz-page:has(> [role="tablist"] .fa-balance-scale) .jexcel_container { max-width: 100% !important; overflow: auto !important; max-height: 65dvh; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .fz-page:has(> [role="tablist"] .fa-balance-scale) table { max-width: none; }
+}

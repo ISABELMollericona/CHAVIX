@@ -1,0 +1,46 @@
+/* CHAVIX móvil — módulo Productos (/inventario/productos). Solo celular.
+   Alcance: .inv-col-fija (solo lo usa Productos) y el modal .pedit-* de ProductoEditarModal. */
+@media (hover: none) and (pointer: coarse) and (max-width: 900px),
+       (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .inv-col-fija { padding: 10px !important; gap: 10px !important; overflow-x: hidden; }
+  /* Filtros apilados: cada select a todo el ancho */
+  .inv-col-fija > form { flex-direction: column; align-items: stretch !important; gap: 10px !important; }
+  .inv-col-fija > form > label { width: 100%; display: block; }
+  .inv-col-fija > form select { width: 100% !important; max-width: 100%; font-size: 16px !important; min-height: 44px; }
+  .inv-col-fija > form label:has(input[type="checkbox"]) { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+  .inv-col-fija input[type="checkbox"] { width: 22px !important; height: 22px !important; min-height: 0 !important; flex: none; }
+  .inv-col-fija > form > button, .inv-col-fija > form > div > button { min-height: 44px; width: 100%; font-size: 15px; }
+  /* Barra de búsqueda */
+  .inv-col-fija > div:nth-of-type(1) { flex-direction: column; align-items: stretch !important; }
+  .inv-col-fija > div:nth-of-type(1) > select, .inv-col-fija > div:nth-of-type(1) > input { width: 100% !important; flex: none !important; font-size: 16px !important; min-height: 44px; }
+  .inv-col-fija > div:nth-of-type(1) > button { min-height: 44px; }
+  .inv-col-fija > div:nth-of-type(1) > div[style*="absolute"] { position: fixed !important; left: 10px !important; right: 10px !important; top: 70px !important; bottom: auto !important; width: auto !important; max-height: calc(100dvh - 90px) !important; z-index: 1500 !important; }
+  .inv-col-fija > div:nth-of-type(1) > div[style*="absolute"] button { min-height: 40px; padding: 0 12px; }
+  .inv-col-fija > div:nth-of-type(1) > div[style*="absolute"] label { display: flex !important; align-items: center; gap: 8px; min-height: 40px; }
+  /* Botones inferiores */
+  .inv-col-fija > div:last-of-type { flex-wrap: wrap; }
+  .inv-col-fija > div:last-of-type > button { flex: 1 1 140px; min-height: 44px; }
+  /* Modal de asignar código SIN */
+  .inv-modal-ov .inv-modal { padding: 16px 14px !important; }
+  .inv-modal-ov .inv-modal button { min-height: 40px; }
+  .inv-modal-ov .inv-modal [role="button"] { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; top: 4px !important; right: 6px !important; }
+  .inv-modal-ov .inv-modal input { font-size: 16px; min-height: 44px; }
+  /* Modal Crear/Editar Producto */
+  .pedit-overlay { padding: 0 !important; align-items: stretch !important; }
+  .pedit-box { width: 100% !important; max-width: 100% !important; height: 100dvh; max-height: 100dvh !important; border-radius: 0 !important; overflow-y: auto; box-sizing: border-box; }
+  .pedit-grid { grid-template-columns: 1fr !important; }
+  .pedit-field.full { grid-column: auto; }
+  .pedit-field input, .pedit-field select, .pedit-field textarea { font-size: 16px !important; min-height: 44px; max-width: 100%; box-sizing: border-box; }
+  .pedit-tabs { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; }
+  .pedit-tab, .pedit-close, .pedit-add { min-height: 40px; min-width: 40px; flex: none; }
+  .pedit-cb-grid { grid-template-columns: 1fr 1fr !important; }
+  .pedit-cb-grid input[type="checkbox"] { width: 22px; height: 22px; }
+  .pedit-actions { position: sticky; bottom: 0; background: #fff; padding: 8px 0; gap: 8px; flex-wrap: wrap; }
+  .pedit-actions button { flex: 1 1 120px; min-height: 44px; }
+  .pedit-sub > * { max-width: 100%; box-sizing: border-box; }
+}
+@media (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .inv-col-fija > form { flex-direction: row; flex-wrap: wrap; }
+  .inv-col-fija > form > label { width: calc(50% - 6px); }
+  .pedit-grid { grid-template-columns: 1fr 1fr !important; }
+}

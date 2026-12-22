@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import JTabla from "@/components/comunes/JTabla";
 import { useCallback, useEffect, useState } from "react";
-import { Alertas, Modal, api, fmt, hoy, inicioMes, msgErr, trunc, useAlerta } from "../ui";
+import { Alertas, Modal, api, confirmar, fmt, hoy, inicioMes, msgErr, trunc, useAlerta } from "../ui";
 
 const METODOS = ["EFECTIVO", "TRANSFERENCIA", "QR", "TARJETA", "CHEQUE"];
 const VACIO = { fecha: hoy(), nro_documento: "", nro_factura: "", deudor_acreedor: "", concepto: "", glosa: "", metodo_pago: "EFECTIVO", monto: "", responsable: "" };
@@ -46,6 +46,27 @@ function Inner() {
     setGuardando(false);
     if (r.success) { alerta((modal === "ingreso" ? "Ingreso" : "Salida") + " registrado correctamente", "success"); setModal(null); cargar(); } else alerta(msgErr(r), "danger");
   }
+  async function anular() {
+    if (!sel) return alerta("Seleccione una fila primero", "warning");
+    if (["Venta", "Compra"].includes(sel.tipo_documento)) return alerta("Las ventas y compras se anulan desde sus módulos", "info");
+    if (!(await confirmar("¿Anular este registro? Para corregirlo, vuelva a registrarlo."))) return;
+    const tipo = sel.tipo_documento === "Cobro" ? "cobro" : sel.tipo_documento === "Pago" ? "pago" : "movimiento";
+    const r = await api("/api/finanzas/anular", { method: "POST", body: { tipo, id: sel.id } });
+    if (r.success) { setSel(null); alerta("Registro anulado", "success"); cargar(); } else alerta(msgErr(r), "danger");
+  }
+  // Informe en la vista previa de impresión (modal), con las filas que se están viendo.
+  function imprimir() {
+    if (!filas.length) return alerta("No hay movimientos para imprimir.", "warning");
+    const vista = (window as any).chavixVista;
+    if (!vista?.lista) return alerta("La vista previa todavía se está cargando, intente de nuevo", "warning");
+    const n2 = (v: unknown) => (parseFloat(String(v ?? 0)) || 0).toFixed(2);
+    vista.lista({
+      formato: "letter", titulo: "Flujo de caja",
+      cabeceras: ["Fecha", "Tipo doc.", "Nro. doc.", "Nro. factura", "Deudor / Acreedor", "Glosa", "Método", "Ingreso", "Salida", "Responsable", "Estado"],
+      filas: filas.map((m: any) => [m.fecha || "", m.tipo_documento || "", String(m.nro_documento ?? ""), String(m.nro_factura ?? ""), m.deudor_acreedor || "", m.glosa || "", m.metodo_pago || "", n2(m.ingreso), n2(m.salida), m.responsable || "", m.estado || ""]),
+      resumen: { "Período": f.desde + " al " + f.hasta, "Ingresos": "Bs " + fmt(res.total_ingreso), "Salidas": "Bs " + fmt(res.total_salida), "Saldo": "Bs " + fmt(res.saldo), "Saldo actual": "Bs " + fmt(res.saldo_actual) },
+    });
+  }
   function abrir(t: "ingreso" | "salida") { setForm({ ...VACIO, fecha: hoy() }); setModal(t); }
   const set = (k: string) => (e: any) => setForm({ ...form, [k]: e.target.value });
   const cls = (v: number) => (v < 0 ? "neg" : v > 0 ? "pos" : "");
@@ -63,7 +84,7 @@ function Inner() {
           <div className="fz-fld"><label>Método de Pago:</label>
             <select style={{ minWidth: 200 }} value={f.metodo} onChange={(e) => setF({ ...f, metodo: e.target.value })}><option value="">Todos</option>{METODOS.map((m) => <option key={m}>{m}</option>)}</select></div>
           <div className="fz-fld"><label>Responsable:</label>
-            <select style={{ minWidth: 170 }} value={f.responsable} onChange={(e) => setF({ ...f, responsable: e.target.value })}><option value="">Todos</option>{usuarios.map((u) => <option key={u}>{u}</option>)}</select></div>
+            <select style={{ minWidth: 170 }} value={f.responsable} onChange={(e) => setF({ ...f, responsable: e.target.value })}><option value="">Todos</option>{usuarios.map((u, i) => <option key={u + i}>{u}</option>)}</select></div>
           <button className="fz-btn" onClick={() => cargar()}><i className="fas fa-search" /> Buscar</button>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -71,7 +92,7 @@ function Inner() {
             <select value={f.tipo} onChange={(e) => { const nf = { ...f, tipo: e.target.value }; setF(nf); cargar(nf); }}>
               <option value="">Todos</option><option value="VENTA">Venta</option><option value="COMPRA">Compra</option><option value="INGRESO">Ingreso Manual</option><option value="SALIDA">Salida Manual</option></select></div>
           <div className="fz-fld" style={{ flex: 1 }}><label>Concepto de la Transacción:</label>
-            <select value={f.concepto} onChange={(e) => { const nf = { ...f, concepto: e.target.value }; setF(nf); cargar(nf); }}><option value="">Todos</option>{conceptos.map((c) => <option key={c}>{c}</option>)}</select></div>
+            <select value={f.concepto} onChange={(e) => { const nf = { ...f, concepto: e.target.value }; setF(nf); cargar(nf); }}><option value="">Todos</option>{conceptos.map((c, i) => <option key={c + i}>{c}</option>)}</select></div>
         </div>
       </div>
       <div className="fz-filters" style={{ alignItems: "center", padding: "4px 14px 6px" }}>
@@ -95,8 +116,8 @@ function Inner() {
       <div className="fz-actions">
         <button className="fz-btn ok" onClick={() => abrir("ingreso")}><i className="fas fa-arrow-down" /> Ingreso</button>
         <button className="fz-btn ok" onClick={() => abrir("salida")}><i className="fas fa-arrow-up" /> Salida</button>
-        <button className="fz-btn ok" onClick={() => !sel ? alerta("Seleccione una fila primero", "warning") : ["Venta", "Compra"].includes(sel.tipo_documento) ? alerta("Las ventas y compras se editan desde sus módulos correspondientes", "info") : alerta("Edición de manuales en desarrollo", "info")}><i className="fas fa-edit" /> Editar</button>
-        <button className="fz-btn ok" onClick={() => window.print()}><i className="fas fa-print" /> Imprimir</button>
+        <button className="fz-btn ok" onClick={anular}><i className="fas fa-ban" /> Anular</button>
+        <button className="fz-btn ok" onClick={imprimir}><i className="fas fa-print" /> Imprimir</button>
       </div>
       {modal && (
         <Modal titulo={modal === "ingreso" ? "Registrar Ingreso" : "Registrar Salida"} icono={modal === "ingreso" ? "fa-arrow-down" : "fa-arrow-up"} clase={modal} ancho={480} onClose={() => setModal(null)}
@@ -107,7 +128,7 @@ function Inner() {
           <div className="f"><label>Deudor / Acreedor *</label><input value={form.deudor_acreedor} placeholder={modal === "ingreso" ? "Nombre de quien paga" : "A quién se paga"} onChange={set("deudor_acreedor")} /></div>
           <div className="fz-row"><div className="f"><label>Concepto</label><input value={form.concepto} onChange={set("concepto")} /></div><div className="f"><label>Monto *</label><input type="number" step="0.01" min="0.01" placeholder="0.00" value={form.monto} onChange={set("monto")} /></div></div>
           <div className="f"><label>Glosa / Descripción</label><textarea rows={2} value={form.glosa} onChange={set("glosa")} /></div>
-          <div className="f"><label>Responsable</label><select value={form.responsable} onChange={set("responsable")}><option value="" />{usuarios.map((u) => <option key={u}>{u}</option>)}</select></div>
+          <div className="f"><label>Responsable</label><select value={form.responsable} onChange={set("responsable")}><option value="" />{usuarios.map((u, i) => <option key={u + i}>{u}</option>)}</select></div>
         </Modal>)}
     </div>
   );

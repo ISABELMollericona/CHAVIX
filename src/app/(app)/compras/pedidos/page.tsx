@@ -1,71 +1,188 @@
 "use client";
 import React from "react";
-import { api, btn, box, money, Tabla, useBorrador, RespCompras } from "../ui";
+import Link from "next/link";
+import PrintFormatSelector, { type FormatoImpresion } from "@/components/comunes/PrintFormatSelector";
+import { api, btn, box, money, th, td, useBorrador, RespCompras } from "../ui";
 
-type Art = { id: number; nombre: string; cantidad: number; precioUnit: number };
-type Prod = { id: number; nombre_comercial: string; precio_compra: number };
+type Art = { id: number; nombre: string; marca?: string; cantidad: number; precioUnit: number; precioVenta?: number; existencia?: number; existenciaTotal?: number; checked?: boolean };
+type Prod = { id: number; codigo?: string; codigo_barras?: string; nombre_comercial?: string; nombre_generico?: string; marca?: string; precio_compra?: number; precio_venta?: number; existencia?: number; existencia_total?: number; vencimiento?: string };
+type Col = "nombre_comercial" | "marca" | "existencia" | "vencimiento" | "existencia_total";
+const COLS: [Col, string][] = [["nombre_comercial", "NOMBRE COMERCIAL"], ["marca", "MARCA"], ["existencia", "EXISTENCIA"], ["vencimiento", "VENCIMIENTO"], ["existencia_total", "EXISTENCIA TOTAL"]];
+const TC = 6.96;
+const has = (v: unknown, q: string) => String(v ?? "").toLowerCase().includes(q);
+const MAX = 500;
+
+/** Celda numérica: se confirma al salir o con Enter, como al editar una celda en el original. */
+function Num({ valor, onOk, step }: { valor: number; onOk: (n: number) => void; step?: string }) {
+  const [t, setT] = React.useState<string | null>(null);
+  const ok = () => { if (t !== null) onOk(parseFloat(t)); setT(null); };
+  return <input type="number" step={step} min={0} style={{ ...box, width: 80, textAlign: "right" }} value={t ?? String(valor)} onChange={(e) => setT(e.target.value)} onBlur={ok} onKeyDown={(e) => e.key === "Enter" && ok()} />;
+}
+
+function Menu({ titulo, color, children }: { titulo: string; color: string; children: React.ReactNode }) {
+  const [ab, setAb] = React.useState(false);
+  return (
+    <div style={{ position: "relative", display: "inline-block" }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setAb(false); }}>
+      <button type="button" title={titulo} onClick={(e) => { e.currentTarget.focus(); setAb(!ab); }} style={{ background: "none", border: "none", cursor: "pointer", color, fontSize: "1.3rem", fontWeight: "bold" }}>⋯</button>
+      {ab && <div onClick={() => setAb(false)} style={{ position: "absolute", top: "100%", right: 0, background: "#fff", border: "1px solid #ddd", borderRadius: 6, boxShadow: "0 4px 16px rgba(0,0,0,.15)", minWidth: 180, zIndex: 100 }}>{children}</div>}
+    </div>
+  );
+}
+const item: React.CSSProperties = { display: "block", width: "100%", textAlign: "left", padding: "10px 16px", color: "#333", textDecoration: "none", fontSize: "0.93rem", background: "none", border: "none", borderBottom: "1px solid #f0f0f0", cursor: "pointer" };
 
 export default function Pedidos() {
   const [arts, setArts] = React.useState<Art[]>([]);
   const [prov, setProv] = React.useState(""); const [desc, setDesc] = React.useState(0);
-  const [prods, setProds] = React.useState<Prod[]>([]); const [q, setQ] = React.useState("");
-  const [cant, setCant] = React.useState(1); const [precio, setPrecio] = React.useState(""); const [pid, setPid] = React.useState<Prod | null>(null);
+  const [prods, setProds] = React.useState<Prod[]>([]);
+  const [campo, setCampo] = React.useState("nombre"); const [q, setQ] = React.useState(""); const [q2, setQ2] = React.useState("");
+  const [orden, setOrden] = React.useState<{ c: Col; d: 1 | -1 }>({ c: "nombre_comercial", d: 1 });
+  const [barras, setBarras] = React.useState("");
+  const [formato, setFormato] = React.useState<number | null>(null);
+  const [guardando, setGuardando] = React.useState(false);
+  const impreso = React.useRef<{ firma: string; id: number } | null>(null);
+  const barrasRef = React.useRef<HTMLInputElement>(null); const descRef = React.useRef<HTMLInputElement>(null);
+  const focoDesc = () => descRef.current?.focus();
+
   React.useEffect(() => { api("/api/compras/productos-stock").then((r) => setProds(r.data.productos ?? [])); }, []);
+  React.useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "F9") { e.preventDefault(); barrasRef.current?.focus(); } };
+    document.addEventListener("keydown", k);
+    return () => document.removeEventListener("keydown", k);
+  }, []);
   const b = useBorrador("pedidoTemporal", { arts, prov, desc }, (v) => !v.arts.length && !v.prov, (v) => { setArts(v?.arts ?? []); setProv(v?.prov ?? ""); setDesc(v?.desc ?? 0); });
-  const total = arts.reduce((s, a) => s + a.cantidad * a.precioUnit, 0);
-  const sug = q.length >= 2 ? prods.filter((p) => p.nombre_comercial?.toLowerCase().includes(q.toLowerCase())).slice(0, 15) : [];
-  const agregar = () => {
-    if (!pid) return alert("Seleccione un producto");
-    setArts([...arts, { id: pid.id, nombre: pid.nombre_comercial, cantidad: cant || 1, precioUnit: parseFloat(precio) || 0 }]);
-    setPid(null); setQ(""); setCant(1); setPrecio("");
+
+  const visibles = React.useMemo(() => {
+    const a = q.trim().toLowerCase(), c = q2.trim().toLowerCase();
+    const k = campo === "codigo" ? "codigo" : campo === "generico" ? "nombre_generico" : campo === "marca" ? "marca" : "nombre_comercial";
+    return prods
+      .filter((p) => !a || has(p[k], a))
+      .filter((p) => !c || has(p.nombre_comercial, c) || has(p.marca, c) || has(p.codigo, c) || has(p.nombre_generico, c))
+      .sort((x, y) => orden.d * (typeof x[orden.c] === "number" ? Number(x[orden.c]) - Number(y[orden.c]) : String(x[orden.c] ?? "").localeCompare(String(y[orden.c] ?? ""))));
+  }, [prods, campo, q, q2, orden]);
+
+  const agregar = (p: Prod) => setArts((l) => l.some((x) => x.id === p.id)
+    ? l.map((x) => x.id === p.id ? { ...x, cantidad: x.cantidad + 1 } : x)
+    : [...l, { id: p.id, nombre: p.nombre_comercial || "", marca: p.marca || "", cantidad: 1, precioUnit: Number(p.precio_compra) || 0, precioVenta: Number(p.precio_venta) || 0, existencia: Number(p.existencia) || 0, existenciaTotal: Number(p.existencia_total) || 0 }]);
+  const porBarras = () => {
+    const c = barras.trim().toLowerCase(); if (!c) return;
+    const p = prods.find((x) => String(x.codigo ?? "").toLowerCase() === c || String(x.codigo_barras ?? "").toLowerCase() === c);
+    if (p) agregar(p); else alert("Producto no encontrado");
+    setBarras("");
+  };
+  const upd = (i: number, patch: Partial<Art>) => setArts((l) => l.map((x, j) => j === i ? { ...x, ...patch } : x));
+  const cambiarCantidad = (i: number, n: number) => {
+    const c = Math.max(1, Math.trunc(n) || 1);
+    // Mismo tope que el original: no se puede escribir más que la existencia.
+    if (arts[i].existencia !== undefined && c > arts[i].existencia!) return alert("No puedes agregar más de la existencia disponible.");
+    upd(i, { cantidad: c });
+  };
+
+  const totalBs = arts.reduce((s, a) => s + a.cantidad * a.precioUnit, 0);
+  const cantidad = arts.reduce((s, a) => s + a.cantidad, 0);
+  const pagar = Math.max(0, totalBs - desc);
+
+  const nuevo = () => { setArts([]); setProv(""); setDesc(0); impreso.current = null; b.limpiar(); };
+  const enviar = async (proveedor: string) => {
+    setGuardando(true);
+    const r = await api("/api/compras/pedidos", "POST", { proveedor, descuento: desc, total: pagar, articulos: arts });
+    setGuardando(false);
+    return r;
   };
   const guardar = async () => {
-    if (!arts.length) return alert("Agregue al menos un artículo");
-    const r = await api("/api/compras/pedidos", "POST", { proveedor: prov, descuento: desc, total, articulos: arts });
-    if (r.data.success) { alert(`${r.data.message} — ID: ${r.data.pedido_id}`); setArts([]); setProv(""); setDesc(0); b.limpiar(); } else alert(r.data.message || "Error");
+    if (!arts.length) return alert("Agrega al menos un artículo.");
+    const r = await enviar(prov);
+    if (r.data.success) { alert("Pedido guardado. ID: " + r.data.pedido_id); nuevo(); } else alert(r.data.message || "Error al guardar");
   };
-  const imprimir = () => {
-    if (!arts.length) return alert("No hay artículos en el pedido.");
-    const w = window.open("", "_blank"); if (!w) return alert("Permite ventanas emergentes para imprimir.");
-    w.document.write(`<html><body style="font-family:Arial"><h2>PEDIDO DE COMPRA</h2><p>Proveedor: ${prov || "Sin especificar"}</p><table border=1 cellpadding=5 style="border-collapse:collapse;width:100%"><tr><th>Producto</th><th>Cantidad</th><th>P. Unitario</th><th>Subtotal</th></tr>${arts.map((a) => `<tr><td>${a.nombre}</td><td>${a.cantidad}</td><td>Bs ${money(a.precioUnit)}</td><td>Bs ${money(a.cantidad * a.precioUnit)}</td></tr>`).join("")}</table><p>Descuento: Bs ${money(desc)}<br><b>Total: Bs ${money(total - desc)}</b></p></body></html>`);
-    w.document.close(); w.print();
+  // Como el original: imprimir guarda el pedido y luego pregunta el formato. Reimprimir sin cambios no lo duplica.
+  const imprimir = async () => {
+    if (!arts.length) return alert("No hay artículos para imprimir");
+    const firma = JSON.stringify([prov, desc, arts]);
+    if (impreso.current?.firma === firma) return setFormato(impreso.current.id);
+    const r = await enviar(prov || "Sin especificar");
+    if (!r.data.success || !r.data.pedido_id) return alert("Error al guardar el pedido: " + (r.data.message || "Desconocido"));
+    impreso.current = { firma, id: r.data.pedido_id };
+    setFormato(r.data.pedido_id);
   };
+  const verFormato = (f: FormatoImpresion) => (window as any).chavixVista.abrir({ url: `/compras/pedidos/${formato}/preview-impresion?formato=${f}`, titulo: "Pedido de compra", formato: f }); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const cerrarFormato = React.useCallback(() => setFormato(null), []);
+
+  const cab: React.CSSProperties = { ...th, cursor: "pointer", whiteSpace: "nowrap" };
+  const num: React.CSSProperties = { ...td, textAlign: "right" };
   return (
-    <div className="cz-wrap" style={{ padding: 16, fontFamily: "'Segoe UI', Arial, sans-serif" }}>
+    <div className="cz-wrap" style={{ display: "flex", flexDirection: "column", height: "100%", background: "#fff", fontFamily: "'Segoe UI', Arial, sans-serif" }}>
       <RespCompras />
       {b.aviso}
-      <div style={{ background: "#fff", borderRadius: 8, padding: 14, boxShadow: "0 1px 4px rgba(0,0,0,.06)" }}>
-        <h6 style={{ fontWeight: 600, color: "#1a2836" }}>Nuevo Pedido de Compra</h6>
-        <div className="cz-bar" style={{ display: "flex", gap: 8, marginBottom: 8, alignItems: "flex-end" }}>
-          <div style={{ flex: 2 }}><small>Proveedor</small><input style={{ ...box, width: "100%" }} placeholder="Nombre del proveedor" value={prov} onChange={(e) => setProv(e.target.value)} /></div>
-          <div style={{ flex: 1 }}><small>Descuento (Bs)</small><input type="number" step="0.01" style={{ ...box, width: "100%" }} value={desc} onChange={(e) => setDesc(parseFloat(e.target.value) || 0)} /></div>
-          <button style={btn("#28a745")} onClick={guardar}>Guardar</button><button style={btn("#6c757d")} onClick={imprimir} title="Imprimir pedido">🖨</button><button style={btn("#17a2b8")} title="Imprimir el último pedido guardado" onClick={async () => { const r = await api("/api/compras/pedidos"); const u = Array.isArray(r.data) ? r.data[0] : null; u ? window.open(`/compras/pedidos/${u.id}/preview-impresion`, "_blank") : alert("No hay pedidos guardados."); }}>Ver impresión</button>
+      <div style={{ flex: 1, minHeight: 260, display: "flex", flexDirection: "column", borderBottom: "2px solid var(--primary, #1a7f8e)" }}>
+        <div className="cz-bar" style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", borderBottom: "1px solid #eee" }}>
+          <select value={campo} onChange={(e) => setCampo(e.target.value)} style={{ ...box, minWidth: 130, background: "var(--primary, #1a7f8e)", color: "#fff" }}>
+            <option value="nombre">Nombre Comercial</option><option value="codigo">Código</option><option value="generico">Nombre Genérico</option><option value="marca">Marca</option>
+          </select>
+          <input placeholder="Buscar" value={q} onChange={(e) => { setQ(e.target.value); setQ2(""); }} style={{ ...box, flex: 1 }} />
+          <input placeholder="Buscar en resultados..." value={q2} onChange={(e) => setQ2(e.target.value)} style={{ ...box, flex: 1 }} />
+          <input ref={barrasRef} placeholder="Código de barras... (F9)" value={barras} onChange={(e) => setBarras(e.target.value)} onKeyDown={(e) => e.key === "Enter" && porBarras()} style={{ ...box, width: 170 }} />
+          <Menu titulo="Opciones" color="#555">
+            <Link href="/inventario/productos" style={item}>Productos</Link>
+            <Link href="/compras/proveedores" style={item}>Proveedores</Link>
+            <Link href="/compras/registro" style={item}>Compra</Link>
+          </Menu>
         </div>
-        <div className="cz-bar" style={{ display: "flex", gap: 8, position: "relative" }}>
-          <div style={{ flex: 2, position: "relative" }}>
-            <input style={{ ...box, width: "100%" }} placeholder="Buscar producto..." value={q} onChange={(e) => { setQ(e.target.value); setPid(null); }} />
-            {sug.length > 0 && !pid && <div className="cz-sug" style={{ position: "absolute", zIndex: 10, background: "#fff", border: "1px solid #ddd", width: "100%", maxHeight: 150, overflowY: "auto", fontSize: 12 }}>
-              {sug.map((p) => <div key={p.id} style={{ padding: "4px 8px", cursor: "pointer", borderBottom: "1px solid #eee" }} onClick={() => { setPid(p); setQ(p.nombre_comercial); setPrecio(String(p.precio_compra ?? "")); }}>{p.nombre_comercial}</div>)}
-            </div>}
-          </div>
-          <input type="number" min={1} style={{ ...box, width: 70 }} value={cant} onChange={(e) => setCant(parseInt(e.target.value) || 1)} />
-          <input type="number" step="0.01" style={{ ...box, width: 110 }} placeholder="Precio Unit." value={precio} onChange={(e) => setPrecio(e.target.value)} />
-          <button style={btn("#0d6efd")} onClick={agregar}>+</button>
+        <div style={{ flex: 1, overflow: "auto", minHeight: 0 }}>
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead><tr>{COLS.map(([c, t]) => <th key={c} style={cab} onClick={() => setOrden({ c, d: orden.c === c ? (orden.d === 1 ? -1 : 1) : 1 })}>{t}{orden.c === c ? (orden.d === 1 ? " ▲" : " ▼") : ""}</th>)}</tr></thead>
+            <tbody>{visibles.slice(0, MAX).map((p) => (
+              <tr key={p.id} onClick={() => agregar(p)} style={{ cursor: "pointer" }}>
+                <td style={td}>{p.nombre_comercial}</td><td style={td}>{p.marca}</td><td style={num}>{money(p.existencia)}</td><td style={{ ...td, textAlign: "center" }}>{p.vencimiento}</td><td style={num}>{money(p.existencia_total)}</td>
+              </tr>))}</tbody>
+          </table>
+          {visibles.length > MAX && <p style={{ textAlign: "center", color: "#888", fontSize: 12 }}>Se muestran {MAX} de {visibles.length}. Use la búsqueda para ver el resto.</p>}
         </div>
-        <div style={{ marginTop: 8, height: 220, display: "flex" }}>
-          <Tabla cols={["PRODUCTO", "CANT.", "P.UNIT.", "SUBTOTAL", ""]} rows={arts.map((a, i) => [a.nombre,
-            // La tabla jspreadsheet convierte las celdas a HTML estático: un <input> controlado no funciona ahí,
-            // así que la cantidad se edita con botones −/+ (los onClick sí se re-enlazan).
-            <span key="c" style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-              <button onClick={() => setArts(arts.map((x, j) => j === i ? { ...x, cantidad: Math.max(1, x.cantidad - 1) } : x))}>−</button>
-              <b>{a.cantidad}</b>
-              <button onClick={() => setArts(arts.map((x, j) => j === i ? { ...x, cantidad: x.cantidad + 1 } : x))}>+</button>
-            </span>,
-            `Bs ${money(a.precioUnit)}`, `Bs ${money(a.cantidad * a.precioUnit)}`, <button key="x" onClick={() => setArts(arts.filter((_, j) => j !== i))}>✕</button>])} />
-        </div>
-        <div style={{ textAlign: "right", fontWeight: 700 }}>Total: Bs {money(total)}</div>
       </div>
-      <div style={{ textAlign: "center", color: "#6c757d", fontSize: 13, padding: 12 }}>Los pedidos se guardan como registro temporal para control de requerimientos de compra.</div>
+      <div style={{ flex: 1, minHeight: 320, display: "flex", flexDirection: "column" }}>
+        <div className="cz-bar" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, background: "var(--primary, #1a7f8e)", color: "#fff", padding: "6px 12px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <b>Pedido: {arts.length}</b><span>Proveedor</span>
+            <input value={prov} onChange={(e) => setProv(e.target.value)} style={{ ...box, width: 220, maxWidth: "100%" }} />
+          </div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <button title="Guardar" onClick={guardar} disabled={guardando} style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", fontSize: "1.1rem" }}><i className="fa fa-save" aria-hidden="true" /></button>
+            <Menu titulo="Opciones" color="#fff">
+              <Link href="/compras/registro" style={item}>Convertir a Compra</Link>
+              <button type="button" style={item} onClick={imprimir}>Imprimir</button>
+            </Menu>
+          </div>
+        </div>
+        <div style={{ flex: 1, overflow: "auto", minHeight: 0 }}>
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead><tr>{["Nombre Comercial", "Marca", "Cantidad Total", "Precio Unit.", "Precio Total", "P.Unit Venta", "Existencia", "Existencia Total", "☐", "Eliminar"].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
+            <tbody>{arts.map((a, i) => (
+              <tr key={a.id}>
+                <td style={td}>{a.nombre}</td><td style={td}>{a.marca}</td>
+                <td style={td}><Num valor={a.cantidad} onOk={(n) => cambiarCantidad(i, n)} /></td>
+                <td style={td}><Num valor={a.precioUnit} step="0.01" onOk={(n) => upd(i, { precioUnit: Math.max(0, n || 0) })} /></td>
+                <td style={num}>{money(a.cantidad * a.precioUnit)}</td><td style={num}>{money(a.precioVenta)}</td><td style={num}>{a.existencia}</td><td style={num}>{a.existenciaTotal}</td>
+                <td style={{ ...td, textAlign: "center" }}><input type="checkbox" checked={!!a.checked} onChange={(e) => upd(i, { checked: e.target.checked })} /></td>
+                <td style={{ ...td, textAlign: "center" }}><button aria-label="Eliminar" onClick={() => setArts(arts.filter((_, j) => j !== i))} style={{ background: "none", border: "none", cursor: "pointer" }}>🗑️</button></td>
+              </tr>))}</tbody>
+          </table>
+        </div>
+        <div className="cz-sum" style={{ display: "flex", justifyContent: "flex-end", gap: 30, padding: "5px 12px", background: "#f9f9f9", borderTop: "1px solid #ddd", fontWeight: 600 }}><span>Total: {money(totalBs)}</span><span>Importe: {money(totalBs)}</span></div>
+        <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 10, padding: "4px 12px", borderTop: "1px solid #eee" }}>
+          <button onClick={focoDesc} style={{ background: "#fff", color: "#dc3545", border: "2px solid #dc3545", padding: "3px 14px", borderRadius: 4, cursor: "pointer", fontWeight: 600 }}>Descuento</button>
+          <input ref={descRef} type="number" step="0.01" min={0} style={{ ...box, width: 80, textAlign: "right" }} value={desc} onChange={(e) => setDesc(parseFloat(e.target.value) || 0)} />
+        </div>
+        <div className="cz-sum" style={{ display: "flex", justifyContent: "space-between", padding: "6px 12px", background: "#f5f5f5", borderTop: "2px solid #ddd" }}>
+          <span className="cz-sum" style={{ display: "flex", gap: 20 }}><span>Cantidad: <b>{money(cantidad)}</b></span><span style={{ color: "#28a745" }}>$us: <b>{money(pagar / TC)}</b></span></span>
+          <span style={{ fontSize: "1.1rem", fontWeight: 700 }}>Total a pagar: {money(pagar)}</span>
+        </div>
+        <div className="cz-bar" style={{ display: "flex", justifyContent: "space-between", padding: "6px 12px", borderTop: "1px solid #eee" }}>
+          <button style={btn("#343a40")} onClick={nuevo}>+ Nuevo</button>
+          <span style={{ display: "flex", gap: 10 }}>
+            <button style={btn("#6c757d")} onClick={imprimir} disabled={guardando}><i className="fa fa-print" aria-hidden="true" /> Imprimir</button>
+            <button style={btn("var(--primary, #1a7f8e)")} onClick={guardar} disabled={guardando}><i className="fa fa-save" aria-hidden="true" /> Guardar</button>
+          </span>
+        </div>
+      </div>
+      <PrintFormatSelector abierto={formato !== null} onElegir={verFormato} onCerrar={cerrarFormato} />
     </div>
   );
 }

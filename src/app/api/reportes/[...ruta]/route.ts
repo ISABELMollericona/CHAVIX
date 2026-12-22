@@ -51,6 +51,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ ruta: string[]
     const data = res.data ?? [];
     const cab = data.length ? Object.keys(data[0]) : ["datos"];
     const cuerpo = csv(cab, data.map((f) => cab.map((c) => f[c])));
-    return new NextResponse(cuerpo, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="reporte_${g("tipo")}_${new Date().toISOString().slice(0, 10)}.csv"` } });
+    return new NextResponse(cuerpo, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="reporte_${g("tipo")}_${new Date(Date.now() - 4 * 3600_000).toISOString().slice(0, 10)}.csv"` } });
   } catch (e) { return error(e); }
 }

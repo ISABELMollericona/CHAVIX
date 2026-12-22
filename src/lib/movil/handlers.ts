@@ -159,7 +159,7 @@ async function porVencer(uid: number, dias: number, lim = 0) {
   const f = await sucFiltro(uid, "l.sucursal_id");
   return filas(sql`SELECT p.id, p."Nombre_comercial" AS nombre, l.numero_lote AS lote, l.fecha_vencimiento AS vence, l.cantidad_actual AS cantidad
     FROM lotes_medicamentos l JOIN productos p ON p.id = l.id_producto
-    WHERE l.cantidad_actual > 0 AND l.fecha_vencimiento BETWEEN CURRENT_DATE AND CURRENT_DATE + ${dias}::int ${f} ORDER BY l.fecha_vencimiento ${lim ? sql`LIMIT ${lim}` : sql``}`);
+    WHERE l.cantidad_actual > 0 AND l.fecha_vencimiento BETWEEN (now() AT TIME ZONE 'America/La_Paz')::date AND (now() AT TIME ZONE 'America/La_Paz')::date + ${dias}::int ${f} ORDER BY l.fecha_vencimiento ${lim ? sql`LIMIT ${lim}` : sql``}`);
 }
 const resumenFactura = (f: Record<string, any>) => ({ id: f.id, numero: f.numero_factura, total: N(f.total), estado: f.estado, fecha: f.fecha ? new Date(f.fecha).toISOString().replace("T", " ").slice(0, 19) : "", cliente: f.cliente ?? "S/N", nit: f.nit ?? null }); // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -352,4 +352,14 @@ export async function enviarCorreoFactura(c: Ctx) {
   const r = await enviarCorreoDocumento(Number(c.p[0]), "emision", { idUsuario: c.usuario.id, req: c.req });
   const ok = r.ok || !!r.omitido;
   return json({ ok, success: ok, message: r.ok ? "Correo enviado." : r.omitido ?? r.error ?? "No se pudo enviar el correo." }, ok ? 200 : 422);
+}
+
+/** Ticket en HTML (mismo diseño que la web) para imprimirlo desde el teléfono. */
+export async function ticketFactura(c: Ctx) {
+  const { cargarDocumento, htmlTicket } = await import("@/lib/siat/impresion");
+  const { datosEmpresaImpresion } = await import("@/lib/siat/empresa-impresion");
+  const doc = await cargarDocumento(Number(c.p[0]));
+  if (!doc) return msg("Factura no encontrada.", 404);
+  const html = await htmlTicket(doc, { paraPdf: true, anchoMm: (await datosEmpresaImpresion()).anchoMm });
+  return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
 }

@@ -69,8 +69,8 @@ export async function cerrarCaja(idUsuario: number, d: { monto_cierre: number; e
 export async function historial(f: { estado?: string | null; fecha_desde?: string | null; fecha_hasta?: string | null }) {
   const conds = [];
   if (f.estado && f.estado !== "TODOS") conds.push(eq(cajaSesiones.estado, f.estado));
-  if (f.fecha_desde) conds.push(gte(sql`${cajaSesiones.createdAt}::date`, sql`${f.fecha_desde}::date`));
-  if (f.fecha_hasta) conds.push(lte(sql`${cajaSesiones.createdAt}::date`, sql`${f.fecha_hasta}::date`));
+  if (f.fecha_desde) conds.push(gte(sql`(${cajaSesiones.createdAt} - interval '4 hours')::date`, sql`${f.fecha_desde}::date`));
+  if (f.fecha_hasta) conds.push(lte(sql`(${cajaSesiones.createdAt} - interval '4 hours')::date`, sql`${f.fecha_hasta}::date`));
   const rows = await db.select({ s: cajaSesiones, nombre: usuarios.nombre, apellidos: usuarios.apellidos })
     .from(cajaSesiones).leftJoin(usuarios, eq(usuarios.id, cajaSesiones.idUsuario)).where(conds.length ? and(...conds) : undefined).orderBy(desc(cajaSesiones.createdAt));
   const iso = (d: Date | null) => (d ? new Date(d.getTime() - 4 * 3600e3).toISOString().slice(0, 19) : "-"); // America/La_Paz = UTC-4

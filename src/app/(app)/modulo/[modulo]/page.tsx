@@ -9,6 +9,7 @@ import configuraciones from "@/legacy/nucleo/configuraciones";
 import sucursales from "@/legacy/nucleo/sucursales";
 import auditoria from "@/legacy/nucleo/auditoria";
 import { TITULOS } from "@/legacy/nucleo/layout";
+import MontarServiciosSiat from "../../configuraciones/siat/Montar";
 
 // slug → vista. Cada módulo posterior añade sus propias rutas estáticas /modulo/<slug>, que tienen prioridad sobre esta.
 const VISTAS: Record<string, { vista: VistaGenerada; permiso?: [string, string] }> = {
@@ -48,5 +49,10 @@ export default async function ModuloPage({ params }: { params: Promise<{ modulo:
     },
     reemplazos: { __USER_NAME__: usuario.nombre },
   });
-  return <VistaLegacy id={`modulo-${modulo}`} vista={def.vista} ctx={ctx} />;
+  return (
+    <>
+      <VistaLegacy id={`modulo-${modulo}`} vista={def.vista} ctx={ctx} />
+      {modulo === "configuraciones" && usuario.esAdmin && <MontarServiciosSiat />}
+    </>
+  );
 }

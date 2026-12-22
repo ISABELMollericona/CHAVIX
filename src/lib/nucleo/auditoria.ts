@@ -1,16 +1,23 @@
-import { and, desc, eq, gte, lt, sql, type SQL } from "drizzle-orm";
+import { aLaPaz } from "@/lib/siat/tiempo";
+import { and, desc, eq, gte, lt, sql, type SQL, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { auditoriaSistema, usuarios } from "@/db/schema";
 
 export type FiltroAud = { id_usuario?: string | null; modulo?: string | null; accion?: string | null; tabla?: string | null; fecha_desde?: string | null; fecha_hasta?: string | null };
 
-const dia = (s: string, mas = 0) => { const d = new Date(s + "T00:00:00"); d.setDate(d.getDate() + mas); return d; };
+// Los días se cortan en hora de Bolivia (UTC-4), no en la del servidor.
+const dia = (s: string, mas = 0) => new Date(new Date(s + "T00:00:00-04:00").getTime() + mas * 86_400_000);
 
 export function condiciones(f: FiltroAud): SQL | undefined {
   const w: SQL[] = [];
   if (f.id_usuario) w.push(eq(auditoriaSistema.idUsuario, Number(f.id_usuario)));
   if (f.modulo) w.push(eq(auditoriaSistema.modulo, f.modulo));
-  if (f.accion) w.push(eq(auditoriaSistema.accion, f.accion));
+  // La opción "Insertar" de la vista manda INSERT, pero las altas se guardan como CREATE.
+  if (f.accion) {
+    // Las vistas mandan INSERT/UPDATE/DELETE; en la base hay también las variantes en español.
+    const grupos: Record<string, string[]> = { INSERT: ["INSERT", "CREATE", "CREAR"], UPDATE: ["UPDATE", "ACTUALIZAR"], DELETE: ["DELETE", "ELIMINAR"] };
+    w.push(grupos[f.accion] ? inArray(auditoriaSistema.accion, grupos[f.accion]) : eq(auditoriaSistema.accion, f.accion));
+  }
   if (f.tabla) w.push(eq(auditoriaSistema.tabla, f.tabla));
   if (f.fecha_desde) w.push(gte(auditoriaSistema.fechaAccion, dia(f.fecha_desde)));
   if (f.fecha_hasta) w.push(lt(auditoriaSistema.fechaAccion, dia(f.fecha_hasta, 1)));
@@ -27,7 +34,7 @@ const cols = {
 function conUsuario<T extends { id_usuario: number | null; usuario_nombre: string | null; usuario_email: string | null }>(r: T) {
   const { usuario_nombre, usuario_email, ...resto } = r;
   return { ...resto, valores_anteriores: jsonStr((r as never as Record<string, unknown>).valores_anteriores), valores_nuevos: jsonStr((r as never as Record<string, unknown>).valores_nuevos),
-    usuario: r.id_usuario != null && usuario_nombre != null ? { id: r.id_usuario, nombre: usuario_nombre, email: usuario_email } : null };
+    usuario: r.id_usuario != null && usuario_nombre != null ? { id: r.id_usuario, name: usuario_nombre, nombre: usuario_nombre, email: usuario_email } : null };
 }
 // El original guardaba JSON como texto (longText); se devuelve igual para que la vista haga JSON.parse.
 const jsonStr = (v: unknown) => (v == null ? null : typeof v === "string" ? v : JSON.stringify(v));
@@ -50,8 +57,9 @@ export async function una(id: number) {
 }
 
 export async function estadisticas() {
-  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
-  const mes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+  const fecha = aLaPaz().toISOString().slice(0, 10);
+  const hoy = dia(fecha);
+  const mes = dia(fecha.slice(0, 8) + "01");
   const cuenta = async (w?: SQL) => (await db.select({ n: sql<number>`count(*)::int` }).from(auditoriaSistema).where(w))[0].n;
   return {
     total_registros: await cuenta(),

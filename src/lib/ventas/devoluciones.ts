@@ -109,7 +109,7 @@ export async function autorizar(id: number, d: { cantidad_aprobada: number; obse
       const [nota] = await tx.insert(notasCreditoDebito).values({
         tipo: "CREDITO", nroNota: nro, nitCiCex: cli?.nitCi ?? null, nombreRazonSocial: cli?.nombre ?? null,
         fechaFactura: f?.fechaEmision ? f.fechaEmision.toISOString().slice(0, 10) : null, facturaNo: String(dev.idFactura),
-        fechaNota: new Date().toISOString().slice(0, 10), glosaObservacion: "Devolución: " + dev.motivo, idFactura: dev.idFactura,
+        fechaNota: new Date(Date.now() - 4 * 3600_000).toISOString().slice(0, 10), glosaObservacion: "Devolución: " + dev.motivo, idFactura: dev.idFactura,
         importeDevolucion: String(monto), totalDevolucion: String(monto), cantidadDevolucion: String(d.cantidad_aprobada), estado: "GENERADA", idUsuario: u.id,
       }).returning({ id: notasCreditoDebito.id });
       await tx.insert(detalleNotasCreditoDebito).values({

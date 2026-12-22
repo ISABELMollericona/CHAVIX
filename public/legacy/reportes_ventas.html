@@ -86,7 +86,7 @@ async function rvCargar(){
         CHAVIXTable.destroy('#jspread-listado');
         let listadoColsBase = [{title:'#',width:40,type:'text'},{title:'Nº FACTURA',width:90,type:'text'},{title:'FECHA',width:100,type:'text'},{title:'CLIENTE',width:160,type:'text'},{title:'TOTAL',width:100,type:'text',align:'right'},{title:'ESTADO',width:85,type:'text',align:'center'}];
         const listadoColsAdj = listadoColsBase;
-        CHAVIXTable.create('#jspread-listado',{columns:listadoColsAdj,data:(list||[]).map((f,i)=>[i+1,f.numero_factura||'-',(f.fecha_emision||'').slice(0,10),f.cliente?.nombre||'S/N',fmt(f.total),f.estado]),editable:false,search:false,tableHeight:'350px'});
+        CHAVIXTable.create('#jspread-listado',{columns:listadoColsAdj,data:(list||[]).map((f,i)=>[i+1,(f.numero_factura||'-')+(f.estado==='ANULADA'?' (ANULADA)':''),(f.fecha_emision||'').slice(0,10),f.cliente?.nombre||'S/N',fmt(f.total),f.estado]),editable:false,search:false,tableHeight:'350px'});
     }catch(e){console.error(e)}
 }
 document.addEventListener('DOMContentLoaded',()=>{

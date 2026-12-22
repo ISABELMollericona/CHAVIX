@@ -10,12 +10,12 @@ export const RUTAS: Record<string, string> = {
   "/modulo/inventario_informesreportes": "/reportes/informes-inventario", "/modulo/inventario_traspasos": "/inventario/traspasos",
   "/modulo/analisis_movimientos-inventario": "/reportes/analisis/movimientos", "/modulo/analisis_clasificacion-abc": "/reportes/analisis/abc",
   "/modulo/reportes_dashboard": "/reportes/avanzados", "/modulo/reportes_ventas": "/reportes/ventas",
-  "/modulo/reportes_inventario": "/reportes/inventario", "/modulo/inicio": "/panel", "/panel": "/panel",
+  "/modulo/reportes_inventario": "/reportes/inventario",
   "/modulo/contabilidad_plancuentas": "/finanzas/plan-cuentas", "/modulo/contabilidad_librodiario": "/finanzas/libro-diario",
   "/modulo/contabilidad_libromayor": "/finanzas/libro-mayor",
   "/modulo/finanzas_cobros-ingresos": "/finanzas/cobros-ingresos", "/modulo/finanzas_pagos-compras": "/finanzas/pagos-compras",
   "/modulo/finanzas_flujo-caja": "/finanzas/flujo-caja", "/modulo/finanzas_caja-chica": "/finanzas/caja-chica",
-  "/modulo/impuestos": "/siat", "/modulo/siat_numeracion": "/admin/numeracion-facturas", "/modulo/test-panel": "/test/permisos",
+  "/modulo/impuestos": "/siat",
 };
 
 /** Reescribe los href del menú original a las rutas reales. */

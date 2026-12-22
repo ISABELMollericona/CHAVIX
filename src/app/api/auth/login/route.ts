@@ -1,10 +1,12 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { eq, or, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { db } from "@/db";
 import { usuarios } from "@/db/schema";
 import { COOKIE_SESION, firmarSesion, opcionesCookie } from "@/lib/auth/session";
 import { auditar } from "@/lib/nucleo/auditar";
+import { obtenerConfiguracionCompleta } from "@/lib/siat/credenciales";
+import { estaFueraDeLinea } from "@/lib/siat/modo-emision";
 
 // Límite de intentos: 5 por minuto por usuario+IP (en memoria por instancia; en Vercel es por lambda).
 const intentos = new Map<string, { n: number; hasta: number }>();
@@ -44,5 +46,14 @@ export async function POST(req: Request) {
   await auditar({ req, idUsuario: u.id, modulo: "auth", tabla: "usuarios", registroId: u.id, operacion: "LOGIN", accion: "LOGIN" });
   const res = NextResponse.redirect(new URL("/modulo/inicio", req.url), 303);
   res.cookies.set(COOKIE_SESION, token, opcionesCookie(maxAge));
+  // Como LoginInitializationService: si el CUFD venció se renueva al entrar. Va después de responder para no frenar el login.
+  after(async () => {
+    try {
+      if (await estaFueraDeLinea()) return; // en contingencia el CUFD queda congelado
+      await obtenerConfiguracionCompleta(0);
+    } catch (e) {
+      console.warn("login: no se pudo verificar CUIS/CUFD", e);
+    }
+  });
   return res;
 }

@@ -23,7 +23,7 @@ export async function GET(_r: Request, ctx: { params: Promise<{ id: string }> })
     .where(and(eq(lotesMedicamentos.idProducto, id), gt(lotesMedicamentos.cantidadActual, 0), inArray(lotesMedicamentos.estado, ["ACTIVO", "VENCIDO"])))
     .groupBy(lotesMedicamentos.sucursalId, lotesMedicamentos.fechaVencimiento).orderBy(asc(lotesMedicamentos.fechaVencimiento));
   const activas = await db.select().from(sucursales).where(eq(sucursales.estado, 1)).orderBy(asc(sucursales.id));
-  const hoy = new Date().toISOString().slice(0, 10);
+  const hoy = new Date(Date.now() - 4 * 3600_000).toISOString().slice(0, 10);
   const general = Number(p.precio ?? 0).toFixed(2);
 
   const ubicaciones = activas.map((s) => {

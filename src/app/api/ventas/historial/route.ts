@@ -11,7 +11,7 @@ export const GET = con("ventas_facturacion|ventas_historial", "ver", async (_a, 
       COALESCE(c.nombre, f.cliente_nombre) AS cliente, COALESCE(c.nit_ci, f.cliente_nit_ci) AS nit_ci, u.nombre AS usuario
     FROM facturas f LEFT JOIN clientes c ON c.id = f.id_cliente LEFT JOIN usuarios u ON u.id = f.id_usuario
     WHERE (${buscar}::text IS NULL OR f.numero_factura ILIKE ${buscar} OR c.nombre ILIKE ${buscar} OR c.nit_ci ILIKE ${buscar})
-      AND (${desde}::text IS NULL OR f.fecha_emision::date >= ${desde}::date) AND (${hasta}::text IS NULL OR f.fecha_emision::date <= ${hasta}::date)
+      AND (${desde}::text IS NULL OR (f.fecha_emision - interval '4 hours')::date >= ${desde}::date) AND (${hasta}::text IS NULL OR (f.fecha_emision - interval '4 hours')::date <= ${hasta}::date)
       AND (${estado}::text IS NULL OR f.estado = ${estado})
     ORDER BY f.id DESC LIMIT 200`)) as unknown as { rows: object[] };
   return { success: true, data: r.rows };

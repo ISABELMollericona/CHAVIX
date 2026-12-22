@@ -50,9 +50,9 @@ export const avanzados: Record<string, (p: URLSearchParams) => Promise<unknown>>
   },
   async "stock-vencible"() {
     const d = await filas(sql`SELECT l.numero_lote, p."Nombre_comercial" AS nombre_producto, l.cantidad_actual, l.fecha_vencimiento::text AS fecha_vencimiento,
-      (l.fecha_vencimiento - CURRENT_DATE) AS dias_vencimiento, l.cantidad_actual * COALESCE(l.costo_unitario, p."Precio_compra", 0) AS valor_lote
+      (l.fecha_vencimiento - (now() AT TIME ZONE 'America/La_Paz')::date) AS dias_vencimiento, l.cantidad_actual * COALESCE(l.costo_unitario, p."Precio_compra", 0) AS valor_lote
       FROM lotes_medicamentos l JOIN productos p ON p.id=l.id_producto WHERE l.estado='ACTIVO' AND l.cantidad_actual > 0
-      AND l.fecha_vencimiento BETWEEN CURRENT_DATE AND CURRENT_DATE + 60 ORDER BY l.fecha_vencimiento`);
+      AND l.fecha_vencimiento BETWEEN (now() AT TIME ZONE 'America/La_Paz')::date AND (now() AT TIME ZONE 'America/La_Paz')::date + 60 ORDER BY l.fecha_vencimiento`);
     const data = d.map((x) => ({ ...x, cantidad_actual: N(x.cantidad_actual), dias_vencimiento: N(x.dias_vencimiento), valor_lote: N(x.valor_lote) }));
     return { total_lotes: data.length, valor_riesgo: r2(data.reduce((s, x) => s + x.valor_lote, 0)), data };
   },

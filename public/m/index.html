@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a2647">
+<script>try{var d=document.documentElement,g=function(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},t=g('tema'),a=g('acento'),z=g('tam');if(t==='dark'||t==='light')d.setAttribute('data-theme',t);if(a&&a!=='teal')d.setAttribute('data-accent',a);if(z==='large'||z==='xlarge')d.setAttribute('data-size',z);var f=g('fuente'),n=g('dens');if(f==='clasica'||f==='legible'||f==='serif')d.setAttribute('data-font',f);if(n==='compact')d.setAttribute('data-density',n)}catch(e){}</script>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CHAVIX">
+<title>CHAVIX Móvil</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css?v=1.12.0">
+</head>
+<body>
+<div id="update-banner" class="update-banner" hidden>
+  <span>Hay una nueva versión de CHAVIX</span>
+  <button id="btn-update" type="button">Actualizar</button>
+</div>
+<div id="offline-banner" class="offline-banner" hidden>Sin conexión — mostrando datos guardados</div>
+<div id="app"></div>
+<div id="toast" class="toast" hidden></div>
+<script src="device.js?v=1.12.0"></script>
+<script src="app.js?v=1.12.0"></script>
+<script src="ops.js?v=1.12.0"></script>
+<script src="ops2.js?v=1.12.0"></script>
+<script src="seguridad.js?v=1.12.0"></script>
+<script src="catalogo.js?v=1.12.0"></script>
+<script src="gestion.js?v=1.12.0"></script>
+<script src="admin.js?v=1.12.0"></script>
+<script src="fiscal.js?v=1.12.0"></script>
+</body>
+</html>

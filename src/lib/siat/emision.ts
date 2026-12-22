@@ -35,6 +35,9 @@ export async function emitirFactura(idFactura: number, o: { idUsuario?: number |
   if (!datos) return { success: false, error: "Factura no encontrada" };
   const { f, xml: fx } = datos;
   if (!fx.detalles.length) return { success: false, error: "Factura sin detalles" };
+  // Una factura ya emitida fuera de línea (CUF tipoEmision=2, ya impresa) solo viaja por paquete: reenviarla en línea cambiaría su CUF
+  const [previa] = await db.select({ e: siatFacturas.codigoEmision, cuf: siatFacturas.cuf }).from(siatFacturas).where(eq(siatFacturas.idFactura, idFactura)).limit(1);
+  if (previa?.e === 2) return { success: false, offline: true, error: "Factura emitida fuera de línea: se envía solo por paquete de contingencia.", cuf: previa.cuf ?? undefined };
   const sector = o.sector ?? (f.codigoDocumentoSector && f.codigoDocumentoSector > 1 ? f.codigoDocumentoSector : sectorParaEmision(fx));
   const errores = validarDetalleContraSector(fx, sector);
   if (errores.length) return { success: false, error: `Detalle de factura no válido para el sector ${sector}: ${errores.join("; ")}`, errores };
@@ -46,8 +49,11 @@ export async function emitirFactura(idFactura: number, o: { idUsuario?: number |
 
   // Estado de emisión (ModoEmisionService): si estamos FUERA DE LÍNEA se intenta volver cuando toca; si sigue fuera,
   // se emite directamente en contingencia con el CUFD congelado al entrar (sin golpear al SIAT en cada venta).
-  if (await modo.estaFueraDeLinea()) {
-    if (await modo.debeReintentarConexion()) await modo.intentarVolverEnLinea();
+  if (await modo.simulandoDesconexion()) {
+    await modo.entrarFueraDeLinea({ cufd: cfg.cufd, codigoControlCufd: cfg.codigoControlCufd, cuis: cfg.cuis, codigoPuntoVenta: pv }, modo.MOTIVO_SERVICIO_CAIDO, modo.DETALLE_INSPECCION);
+  } else if (await modo.estaFueraDeLinea()) {
+    // Si la contingencia fue simulada, al apagar el simulador se vuelve sin esperar el próximo chequeo
+    await modo.intentarVolverEnLinea(await modo.entradaSimulada());
   }
   const forzadoOffline = await modo.estaFueraDeLinea();
   if (forzadoOffline) {

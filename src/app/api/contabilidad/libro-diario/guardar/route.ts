@@ -15,6 +15,7 @@ export async function POST(req: Request) {
     const detalles = Array.isArray(b.detalles) ? (b.detalles as Record<string, unknown>[]) : [];
     if (!b.fecha || !b.glosa || String(b.glosa).length > 500 || detalles.length < 2 || detalles.some((d) => !d.id_cuenta))
       return err("Datos inválidos: fecha, glosa y al menos 2 detalles con cuenta son obligatorios", 422);
+    if (detalles.some((d) => n(d.debe) < 0 || n(d.haber) < 0)) return err("Los montos del asiento no pueden ser negativos", 422);
     const ids = detalles.map((d) => Number(d.id_cuenta));
     const ex = await db.execute(sql`SELECT id FROM plan_cuentas WHERE id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`);
     if (new Set(ex.rows.map((r) => Number((r as { id: number }).id))).size !== new Set(ids).size) return err("Alguna cuenta no existe", 422);

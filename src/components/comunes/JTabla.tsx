@@ -99,5 +99,7 @@ export default function JTabla({ cols, rows, onRow, onDbl, buscar = false, clave
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firma, buscar, clave, alto]);
 
-  return <div style={{ flex: 1, minHeight: Math.min(alto, 300) }}><div ref={ref} className="jx-tabla" /></div>;
+  // jexcel deja en el contenedor su listener de "focus" aunque se destruya la tabla; al reutilizarlo, las
+  // instancias viejas seleccionaban la primera fila. Por eso cada tabla nueva estrena un elemento.
+  return <div style={{ flex: 1, minHeight: Math.min(alto, 300) }}><div key={`${firma}|${buscar}|${clave}|${alto}`} ref={ref} className="jx-tabla" /></div>;
 }

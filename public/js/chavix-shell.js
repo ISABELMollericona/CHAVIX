@@ -153,6 +153,17 @@
 }catch(e){console.error('[chavix-shell]',e)}})();
 (function(){try{
 
+        // Convierte el valor a Date en hora local (Bolivia): "YYYY-MM-DD" es un día sin hora (no se desplaza);
+        // una marca de tiempo sin zona se interpreta como UTC.
+        const _aFechaBo = function(f) {
+            if (f instanceof Date) return f;
+            const s = String(f).trim();
+            let m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+            m = s.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(:\d{2}(\.\d+)?)?)$/);
+            if (m) return new Date(m[1] + 'T' + m[2] + 'Z');
+            return new Date(s);
+        };
         /**
          * Formatea una fecha ISO o timestamp al formato dd/mm/yyyy (Bolivia)
          * @param {string|Date} fecha - Fecha ISO (YYYY-MM-DD) o Date object
@@ -161,7 +172,7 @@
         window.formatearFechaBolivia = function(fecha) {
             if (!fecha) return '';
             try {
-                const date = typeof fecha === 'string' ? new Date(fecha) : fecha;
+                const date = _aFechaBo(fecha);
                 if (isNaN(date.getTime())) return fecha; // Si no es válida, retorna el valor original
                 
                 const day = String(date.getDate()).padStart(2, '0');
@@ -183,7 +194,7 @@
         window.formatearFechaHoraBolivia = function(fecha) {
             if (!fecha) return '';
             try {
-                const date = typeof fecha === 'string' ? new Date(fecha) : fecha;
+                const date = _aFechaBo(fecha);
                 if (isNaN(date.getTime())) return fecha;
                 
                 const day = String(date.getDate()).padStart(2, '0');

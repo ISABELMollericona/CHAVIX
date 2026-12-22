@@ -10,7 +10,7 @@ export function cifrar(t: string) {
   const d = Buffer.concat([c.update(t, "utf8"), c.final()]);
   return [iv, c.getAuthTag(), d].map((b) => b.toString("base64")).join(".");
 }
-function descifrar(s: string) {
+export function descifrar(s: string) {
   try {
     const [iv, tag, d] = s.split(".").map((x) => Buffer.from(x, "base64"));
     const c = createDecipheriv("aes-256-gcm", clave(), iv); c.setAuthTag(tag);

@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { movilTokens, movilLimites, dispositivosMoviles, codigosVerificacion } from "@/db/schema";
 import { filas } from "@/lib/reportes/q";
 import { getPermisosDeUsuario } from "./permisos";
+import { licenciaActiva, licenciaMovil } from "@/lib/licencia";
 
 export const DIAS_TOKEN = 30;
 export const json = (d: unknown, status = 200) => NextResponse.json(d, { status });
@@ -60,6 +61,11 @@ export const registroDispositivo = async (id: string) => (await db.select().from
 
 type Veredicto = { ok: boolean; code: string; message: string };
 export async function dispositivoAutorizado(id: string | null, usuario?: string): Promise<Veredicto> {
+  if (licenciaActiva()) { // licencia por equipo (servidor de licencias); independiente de LICENCIA_MOVIL
+    if (!idValido(id)) return { ok: false, code: "LICENCIA_INVALIDA", message: "La app no envió la identificación del dispositivo. Actualice la app." };
+    const l = await licenciaMovil(id!, !!usuario);
+    if (!l.ok) return { ok: false, code: "LICENCIA_INVALIDA", message: l.message };
+  }
   if (!obligatoria()) return { ok: true, code: "OK", message: "Licencia por dispositivo desactivada." };
   if (!idValido(id)) return { ok: false, code: "DISPOSITIVO_NO_ACTIVADO", message: "La app no envió la identificación del dispositivo. Actualice la app." };
   const r = await registroDispositivo(id!);

@@ -26,8 +26,8 @@ export const GET = con("ventas_historial|ventas_facturacion|impuestos", "ver", a
     LEFT JOIN clientes c ON c.id = f.id_cliente
     LEFT JOIN usuarios u ON u.id = f.id_usuario
     WHERE (${estado}::text IS NULL OR f.estado = ${estado})
-      AND (${desde}::text IS NULL OR COALESCE(f.fecha_emision, f.fecha)::date >= ${desde}::date)
-      AND (${hasta}::text IS NULL OR COALESCE(f.fecha_emision, f.fecha)::date <= ${hasta}::date)
+      AND (${desde}::text IS NULL OR (COALESCE(f.fecha_emision, f.fecha) - interval '4 hours')::date >= ${desde}::date)
+      AND (${hasta}::text IS NULL OR (COALESCE(f.fecha_emision, f.fecha) - interval '4 hours')::date <= ${hasta}::date)
       AND (${like}::text IS NULL OR f.numero_factura ILIKE ${like} OR f.id::text ILIKE ${like} OR c.nombre ILIKE ${like} OR c.nit_ci ILIKE ${like} OR f.cliente_nombre ILIKE ${like} OR f.cliente_nit_ci ILIKE ${like})
     ORDER BY f.id DESC LIMIT 500`);
 

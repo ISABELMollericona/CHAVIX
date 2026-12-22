@@ -77,6 +77,13 @@ export async function registrar(d: Record<string, any>) { // eslint-disable-line
   if (!v.valido) throw new VentaError("Documento inválido: " + v.errores.join(" "), 422, undefined, { errores: v.errores });
   const [ex] = await db.select().from(clientes).where(eq(clientes.nitCi, nit)).limit(1);
   if (ex) throw new VentaError("El número de documento ya está registrado. Cliente: " + ex.nombre, 409, undefined, { cliente_existente: apiCliente(ex) });
-  const [c] = await db.insert(clientes).values({ tipoDocumento: tipo, nitCi: nit, nombre, correo: String(d.correo ?? "").trim() || null, complemento: String(d.complemento ?? "").trim() || null }).returning();
-  return c;
+  try {
+    const [c] = await db.insert(clientes).values({ tipoDocumento: tipo, nitCi: nit, nombre, correo: String(d.correo ?? "").trim() || null, complemento: String(d.complemento ?? "").trim() || null }).returning();
+    return c;
+  } catch (e) {
+    // registro simultáneo del mismo documento (carrera entre el SELECT y el INSERT): responder 409 con el cliente existente, no 500
+    const [ya] = await db.select().from(clientes).where(eq(clientes.nitCi, nit)).limit(1);
+    if (ya) throw new VentaError("El número de documento ya está registrado. Cliente: " + ya.nombre, 409, undefined, { cliente_existente: apiCliente(ya) });
+    throw e;
+  }
 }

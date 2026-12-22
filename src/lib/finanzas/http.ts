@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { autorizar, type Autorizado } from "@/lib/auth/guard";
 
-export const hoy = () => new Date().toISOString().slice(0, 10);
+export const hoy = () => new Date(Date.now() - 4 * 3600_000).toISOString().slice(0, 10);
 export const inicioMes = () => { const d = new Date(); return new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1)).toISOString().slice(0, 10); };
 export const sumaMeses = (n: number) => { const d = new Date(); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); };
 export const r2 = (n: unknown) => Math.round((Number(n) || 0) * 100) / 100;

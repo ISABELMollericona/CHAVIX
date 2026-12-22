@@ -321,7 +321,7 @@
     }
 
     async function generarAnalisis() {
-        if (!confirm('¿Generar análisis ABC? (Basado en últimos 90 días)')) return;
+        if (!(await confirm('¿Generar análisis ABC? (Basado en últimos 90 días)'))) return;
 
         try {
             const response = await fetch('/api/clasificacion-abc/generar', {

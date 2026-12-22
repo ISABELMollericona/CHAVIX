@@ -1,6 +1,7 @@
 /** Eventos significativos (port de EventoSignificativoService). */
-import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, gte, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/db";
+import { q, sql } from "./db";
 import { siatEventos } from "@/db/schema";
 import { registrarEventoSignificativo } from "./operaciones-soap";
 import { filaConfig, obtenerConfiguracionCompleta, renovarCufd } from "./credenciales";
@@ -64,9 +65,14 @@ export async function registrarVentanaCerrada(ev: typeof siatEventos.$inferSelec
 /** Todas las ventanas cerradas sin registrar (SIAT caído al cerrarlas, etc.). */
 export async function registrarVentanasPendientes() {
   const rows = await db.select().from(siatEventos).where(and(inArray(siatEventos.estadoEvento, ["pendiente", "error"]), isNull(siatEventos.codigoRecepcion),
-    isNotNull(siatEventos.fechaFinEvento), isNotNull(siatEventos.cufdEvento))).orderBy(siatEventos.fechaInicioEvento);
+    isNotNull(siatEventos.fechaFinEvento), isNotNull(siatEventos.cufdEvento),
+    // solo ventanas recientes: hay miles de eventos viejos en error (984) que bloqueaban cada envío durante minutos
+    gte(siatEventos.fechaInicioEvento, new Date(Date.now() - 72 * 3600_000)))).orderBy(siatEventos.fechaInicioEvento).limit(20);
+  // siat_eventos no guarda el punto de venta: la ventana de la contingencia automática usa el que se congeló al entrar
+  const [m] = await q<{ pv: string | null; cufd: string | null }>(sql`SELECT (SELECT valor FROM configuraciones WHERE clave = 'siat_modo_punto_venta') AS pv,
+    (SELECT valor FROM configuraciones WHERE clave = 'siat_modo_cufd') AS cufd`);
   const out = [];
-  for (const ev of rows) out.push(await registrarVentanaCerrada(ev, 0));
+  for (const ev of rows) out.push(await registrarVentanaCerrada(ev, m?.cufd && ev.cufdEvento === m.cufd ? Number(m.pv ?? 0) : 0));
   return out;
 }
 

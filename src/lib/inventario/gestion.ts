@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { registrarAuditoria } from "@/lib/audit";
 import { HttpError, requerir } from "./acceso";
-import { ajusteTx, devolucionTx, enTransaccion, ingresoTx, salidaDocumentoTx, salidaTx, StockException } from "./stock";
+import { ajusteTx, descarteTx, devolucionTx, enTransaccion, ingresoTx, salidaDocumentoTx, salidaTx, StockException } from "./stock";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
@@ -16,15 +16,16 @@ export async function listarLotes(q: { id_producto?: string; estado?: string; pa
   const w = sql`l.sucursal_id = ${suc} AND (${q.id_producto || null}::int IS NULL OR l.id_producto = ${q.id_producto || null}::int) AND (${q.estado || null}::text IS NULL OR l.estado = ${q.estado || null})`;
   const total = n(rows(await db.execute(sql`SELECT count(*) AS n FROM lotes_medicamentos l WHERE ${w}`))[0].n);
   const data = rows(await db.execute(sql`SELECT l.*, l.fecha_vencimiento::text AS fecha_vencimiento, l.fecha_fabricacion::text AS fecha_fabricacion,
-      (l.fecha_vencimiento - current_date)::int AS dias_para_vencer,
-      json_build_object('id', p.id, 'Nombre_comercial', p."Nombre_comercial", 'codigo', p.codigo) AS producto
+      (l.fecha_vencimiento - (now() AT TIME ZONE 'America/La_Paz')::date)::int AS dias_para_vencer,
+      json_build_object('id', p.id, 'Nombre_comercial', p."Nombre_comercial", 'codigo', p.codigo) AS producto,
+      (SELECT nombre_fiscal FROM proveedores WHERE id = l.id_proveedor) AS proveedor
     FROM lotes_medicamentos l LEFT JOIN productos p ON p.id = l.id_producto WHERE ${w} ORDER BY l.fecha_vencimiento LIMIT 50 OFFSET ${(page - 1) * 50}`));
   return { success: true, data, pagination: { total, per_page: 50, current_page: page, last_page: Math.max(1, Math.ceil(total / 50)) } };
 }
 
 export async function detalleLote(id: number) {
   await requerir("inventario_lotes", "ver");
-  const [l] = rows(await db.execute(sql`SELECT l.*, l.fecha_vencimiento::text AS fecha_vencimiento, (l.fecha_vencimiento - current_date)::int AS dias FROM lotes_medicamentos l WHERE id = ${id}`));
+  const [l] = rows(await db.execute(sql`SELECT l.*, l.fecha_vencimiento::text AS fecha_vencimiento, (l.fecha_vencimiento - (now() AT TIME ZONE 'America/La_Paz')::date)::int AS dias FROM lotes_medicamentos l WHERE id = ${id}`));
   if (!l) throw new HttpError(404, "Lote no encontrado");
   const movimientos = rows(await db.execute(sql`SELECT * FROM movimientos_inventario WHERE id_producto = ${l.id_producto} AND documento_referencia ILIKE ${"%" + l.numero_lote + "%"} ORDER BY created_at DESC`));
   const trazabilidad = rows(await db.execute(sql`SELECT m.* FROM movimientos_inventario m WHERE m.id_lote = ${id} ORDER BY m.created_at DESC`));
@@ -65,30 +66,38 @@ export async function actualizarCantidadLote(id: number, b: Record<string, unkno
 export async function descartarLote(id: number, motivo: string, req: Request) {
   const u = await requerir("inventario_lotes", "estado");
   if (!motivo || motivo.length > 500) throw new HttpError(422, "El motivo es obligatorio (máx. 500).");
-  const [antes] = rows(await db.execute(sql`SELECT * FROM lotes_medicamentos WHERE id = ${id}`));
-  if (!antes) throw new HttpError(404, "Lote no encontrado");
-  const [d] = rows(await db.execute(sql`UPDATE lotes_medicamentos SET estado='DESCARTADO', observacion=${motivo}, fecha_descarte=now(), cantidad_actual=0, updated_at=now() WHERE id=${id} RETURNING *`));
+  const { antes, d } = await enTransaccion(async (tx) => {
+    const [antes] = rows(await tx.execute(sql`SELECT *, fecha_vencimiento <= (now() AT TIME ZONE 'America/La_Paz')::date AS por_vencimiento FROM lotes_medicamentos WHERE id = ${id} FOR UPDATE`));
+    if (!antes) throw new HttpError(404, "Lote no encontrado");
+    if (antes.estado === "DESCARTADO") throw new HttpError(422, "El lote ya está descartado.");
+    // Las unidades que quedan salen del stock, con su movimiento en el kardex.
+    if (n(antes.cantidad_actual) > 0)
+      await descarteTx(tx, n(antes.id_producto), n(antes.cantidad_actual), antes.por_vencimiento ? "vencimiento" : "otro",
+        { idUsuario: u.id, sucursalId: n(antes.sucursal_id) || 1, idLote: id, observacion: motivo, documentoReferencia: `LOTE#${id}` });
+    const [d] = rows(await tx.execute(sql`UPDATE lotes_medicamentos SET estado='DESCARTADO', observacion=${motivo}, fecha_descarte=now(), cantidad_actual=0, updated_at=now() WHERE id=${id} RETURNING *`));
+    return { antes, d };
+  });
   await registrarAuditoria({ idUsuario: u.id, modulo: "inventario_lotes", tabla: "lotes_medicamentos", registroId: id, accion: "DESCARTAR", antes, despues: d, req });
   return { message: "Lote descartado", data: d };
 }
 
 export async function lotesPorVencer(dias: number, suc = 1) {
   await requerir("inventario_lotes", "ver");
-  return rows(await db.execute(sql`SELECT l.*, l.fecha_vencimiento::text AS fecha_vencimiento, (l.fecha_vencimiento - current_date)::int AS dias_para_vencer,
+  return rows(await db.execute(sql`SELECT l.*, l.fecha_vencimiento::text AS fecha_vencimiento, (l.fecha_vencimiento - (now() AT TIME ZONE 'America/La_Paz')::date)::int AS dias_para_vencer,
     json_build_object('id', p.id, 'Nombre_comercial', p."Nombre_comercial") AS producto FROM lotes_medicamentos l LEFT JOIN productos p ON p.id = l.id_producto
-    WHERE l.estado <> 'DESCARTADO' AND l.sucursal_id = ${suc} AND l.fecha_vencimiento BETWEEN current_date AND current_date + ${dias}::int ORDER BY l.fecha_vencimiento`));
+    WHERE l.estado <> 'DESCARTADO' AND l.sucursal_id = ${suc} AND l.fecha_vencimiento BETWEEN (now() AT TIME ZONE 'America/La_Paz')::date AND (now() AT TIME ZONE 'America/La_Paz')::date + ${dias}::int ORDER BY l.fecha_vencimiento`));
 }
 export async function lotesVencidos(suc = 1) {
   await requerir("inventario_lotes", "ver");
   return rows(await db.execute(sql`SELECT l.*, l.fecha_vencimiento::text AS fecha_vencimiento, json_build_object('id', p.id, 'Nombre_comercial', p."Nombre_comercial") AS producto
-    FROM lotes_medicamentos l LEFT JOIN productos p ON p.id = l.id_producto WHERE l.fecha_vencimiento < current_date AND l.estado <> 'DESCARTADO' AND l.sucursal_id = ${suc} ORDER BY l.fecha_vencimiento`));
+    FROM lotes_medicamentos l LEFT JOIN productos p ON p.id = l.id_producto WHERE l.fecha_vencimiento < (now() AT TIME ZONE 'America/La_Paz')::date AND l.estado <> 'DESCARTADO' AND l.sucursal_id = ${suc} ORDER BY l.fecha_vencimiento`));
 }
 export async function resumenAlertasLotes(suc = 1) {
   await requerir("inventario_lotes", "ver");
   const [r] = rows(await db.execute(sql`SELECT
-    count(*) FILTER (WHERE fecha_vencimiento BETWEEN current_date AND current_date + 7)::int AS criticos,
-    count(*) FILTER (WHERE fecha_vencimiento > current_date + 7 AND fecha_vencimiento <= current_date + 30)::int AS "proximosVencer",
-    count(*) FILTER (WHERE fecha_vencimiento < current_date)::int AS vencidos
+    count(*) FILTER (WHERE fecha_vencimiento BETWEEN (now() AT TIME ZONE 'America/La_Paz')::date AND (now() AT TIME ZONE 'America/La_Paz')::date + 7)::int AS criticos,
+    count(*) FILTER (WHERE fecha_vencimiento > (now() AT TIME ZONE 'America/La_Paz')::date + 7 AND fecha_vencimiento <= (now() AT TIME ZONE 'America/La_Paz')::date + 30)::int AS "proximosVencer",
+    count(*) FILTER (WHERE fecha_vencimiento < (now() AT TIME ZONE 'America/La_Paz')::date)::int AS vencidos
     FROM lotes_medicamentos WHERE estado <> 'DESCARTADO' AND sucursal_id = ${suc}`));
   return { ...r, total: r.criticos + r.proximosVencer + r.vencidos };
 }
@@ -138,7 +147,7 @@ export async function estadisticasAlertas() {
     (SELECT count(*)::int FROM alertas_stock_bajo WHERE estado='ACTIVA' AND stock_actual <= stock_minimo) AS total_criticas,
     (SELECT count(DISTINCT id_producto)::int FROM alertas_stock_bajo WHERE estado='ACTIVA') AS productos_afectados,
     (SELECT count(*)::int FROM productos WHERE "Cant_min_inventario" > 0) AS total_productos_stock_minimo,
-    (SELECT count(*)::int FROM alertas_stock_bajo WHERE estado='RESUELTA' AND fecha_resolucion::date = current_date) AS resueltas_hoy`));
+    (SELECT count(*)::int FROM alertas_stock_bajo WHERE estado='RESUELTA' AND (fecha_resolucion - interval '4 hours')::date = (now() AT TIME ZONE 'America/La_Paz')::date) AS resueltas_hoy`));
   return r;
 }
 export async function alertasCriticas() {
@@ -155,10 +164,10 @@ export async function reporteAlertas(estado: string | null) {
 export async function lotesProximosPeriodo(periodo: string) {
   await requerir("inventario_lotes", "ver");
   const dias = ({ "7": 7, "30": 30, "60": 60, "90": 90, "150": 150 } as Record<string, number>)[periodo] ?? 30;
-  const prox = rows(await db.execute(sql`SELECT l.*, l.fecha_vencimiento::text AS fecha_vencimiento, json_build_object('id', p.id, 'Nombre_comercial', p."Nombre_comercial") AS producto FROM lotes_medicamentos l LEFT JOIN productos p ON p.id=l.id_producto
-    WHERE l.estado='ACTIVO' AND l.fecha_vencimiento > current_date AND l.fecha_vencimiento <= current_date + ${dias}::int ORDER BY l.fecha_vencimiento`));
-  const ven = rows(await db.execute(sql`SELECT l.*, l.fecha_vencimiento::text AS fecha_vencimiento, json_build_object('id', p.id, 'Nombre_comercial', p."Nombre_comercial") AS producto FROM lotes_medicamentos l LEFT JOIN productos p ON p.id=l.id_producto
-    WHERE l.estado='ACTIVO' AND l.fecha_vencimiento <= current_date ORDER BY l.fecha_vencimiento DESC`));
+  const prox = rows(await db.execute(sql`SELECT l.*, l.fecha_vencimiento::text AS fecha_vencimiento, json_build_object('id', p.id, 'Nombre_comercial', p."Nombre_comercial") AS producto, (SELECT nombre_fiscal FROM proveedores WHERE id = l.id_proveedor) AS proveedor FROM lotes_medicamentos l LEFT JOIN productos p ON p.id=l.id_producto
+    WHERE l.estado='ACTIVO' AND l.fecha_vencimiento > (now() AT TIME ZONE 'America/La_Paz')::date AND l.fecha_vencimiento <= (now() AT TIME ZONE 'America/La_Paz')::date + ${dias}::int ORDER BY l.fecha_vencimiento`));
+  const ven = rows(await db.execute(sql`SELECT l.*, l.fecha_vencimiento::text AS fecha_vencimiento, json_build_object('id', p.id, 'Nombre_comercial', p."Nombre_comercial") AS producto, (SELECT nombre_fiscal FROM proveedores WHERE id = l.id_proveedor) AS proveedor FROM lotes_medicamentos l LEFT JOIN productos p ON p.id=l.id_producto
+    WHERE l.estado='ACTIVO' AND l.fecha_vencimiento <= (now() AT TIME ZONE 'America/La_Paz')::date ORDER BY l.fecha_vencimiento DESC`));
   return { success: true, data: prox, vencidos: ven, periodo, dias, total_proximos: prox.length, total_vencidos: ven.length };
 }
 
@@ -166,7 +175,7 @@ export async function lotesProximosPeriodo(periodo: string) {
 export async function generarAbc(dias: number, req?: Request) {
   const u = await requerir("reportes_inventario", "editar");
   const ventas = rows(await db.execute(sql`SELECT d.id_producto, sum(d.cantidad)::int AS cantidad, sum(d.cantidad * d.precio_unitario) AS monto
-    FROM detalle_factura d JOIN facturas f ON f.id = d.id_factura WHERE f.fecha::date >= current_date - ${dias}::int AND d.precio_unitario IS NOT NULL AND d.precio_unitario > 0
+    FROM detalle_factura d JOIN facturas f ON f.id = d.id_factura WHERE (COALESCE(f.fecha_emision, f.fecha) - interval '4 hours')::date >= (now() AT TIME ZONE 'America/La_Paz')::date - ${dias}::int AND d.precio_unitario IS NOT NULL AND d.precio_unitario > 0
     GROUP BY d.id_producto ORDER BY monto DESC`));
   const total = ventas.reduce((s, v) => s + Number(v.monto), 0);
   let acum = 0, gen = 0;
@@ -177,7 +186,7 @@ export async function generarAbc(dias: number, req?: Request) {
     const cl = acum <= 80 ? "A" : acum <= 95 ? "B" : "C";
     const inv = p.st * Number(p.pc ?? 0);
     await db.execute(sql`INSERT INTO clasificacion_abc (id_producto, clasificacion, monto_total_vendido, cantidad_vendida, porcentaje_ventas, valor_inventario, fecha_calculo, created_at, updated_at)
-      VALUES (${v.id_producto}, ${cl}, ${v.monto}, ${v.cantidad}, ${pct}, ${inv}, current_date, now(), now())
+      VALUES (${v.id_producto}, ${cl}, ${v.monto}, ${v.cantidad}, ${pct}, ${inv}, (now() AT TIME ZONE 'America/La_Paz')::date, now(), now())
       ON CONFLICT (id_producto) DO UPDATE SET clasificacion=EXCLUDED.clasificacion, monto_total_vendido=EXCLUDED.monto_total_vendido, cantidad_vendida=EXCLUDED.cantidad_vendida,
       porcentaje_ventas=EXCLUDED.porcentaje_ventas, valor_inventario=EXCLUDED.valor_inventario, fecha_calculo=EXCLUDED.fecha_calculo, updated_at=now()`);
     gen++;
@@ -224,7 +233,7 @@ const MOD_R = "compras_pedidos";
 export async function listarSugerencias(f: { estado?: string; id_producto?: string; fecha_desde?: string; fecha_hasta?: string; page?: number }) {
   await requerir(MOD_R, "ver");
   const page = Math.max(1, f.page ?? 1);
-  const w = sql`s.estado = ${f.estado || "PENDIENTE"} AND (${f.id_producto || null}::int IS NULL OR s.id_producto=${f.id_producto || null}::int) AND (${f.fecha_desde || null}::date IS NULL OR s.created_at::date >= ${f.fecha_desde || null}::date) AND (${f.fecha_hasta || null}::date IS NULL OR s.created_at::date <= ${f.fecha_hasta || null}::date)`;
+  const w = sql`(${f.estado || "PENDIENTE"} = 'TODAS' OR s.estado = ${f.estado || "PENDIENTE"}) AND (${f.id_producto || null}::int IS NULL OR s.id_producto=${f.id_producto || null}::int) AND (${f.fecha_desde || null}::date IS NULL OR s.created_at::date >= ${f.fecha_desde || null}::date) AND (${f.fecha_hasta || null}::date IS NULL OR s.created_at::date <= ${f.fecha_hasta || null}::date)`;
   const total = rows(await db.execute(sql`SELECT count(*)::int AS n FROM sugerencias_reorden s WHERE ${w}`))[0].n;
   const data = rows(await db.execute(sql`SELECT s.*, json_build_object('id', p.id, 'Nombre_comercial', p."Nombre_comercial") AS producto, pr.nombre_fiscal AS proveedor FROM sugerencias_reorden s LEFT JOIN productos p ON p.id=s.id_producto LEFT JOIN proveedores pr ON pr.id=s.id_proveedor_principal WHERE ${w} ORDER BY s.created_at DESC LIMIT 50 OFFSET ${(page - 1) * 50}`));
   return { data, total, per_page: 50, current_page: page };
@@ -269,10 +278,17 @@ export async function aceptarSugerencia(id: number, cantidad: number | null, req
   const u = await requerir(MOD_R, "editar");
   const s = await sugerenciaPorId(id);
   if (s.estado !== "PENDIENTE") throw new HttpError(400, "Sugerencia ya procesada");
-  const cant = cantidad ?? s.cantidad_sugerida;
+  const cant = Number(cantidad ?? s.cantidad_sugerida);
+  if (!Number.isInteger(cant) || cant < 1) throw new HttpError(422, "La cantidad debe ser un entero mayor o igual a 1.");
   const total = cant * Number(s.costo_unitario);
+  if (!Number.isFinite(total)) throw new HttpError(422, "No se pudo calcular el total del pedido.");
   const [ped] = rows(await db.execute(sql`INSERT INTO pedidos (fecha, id_proveedor, total, descuento) VALUES (now(), ${s.id_proveedor_principal}, ${total}, 0) RETURNING id`));
-  await db.execute(sql`INSERT INTO detalle_pedidos (pedido_id, id_producto, cantidad, precio_unitario, precio_total) VALUES (${ped.id}, ${s.id_producto}, ${cant}, ${s.costo_unitario}, ${total})`);
+  try {
+    await db.execute(sql`INSERT INTO detalle_pedidos (pedido_id, id_producto, cantidad, precio_unitario, precio_total) VALUES (${ped.id}, ${s.id_producto}, ${cant}, ${s.costo_unitario}, ${total})`);
+  } catch (e) {
+    await db.execute(sql`DELETE FROM pedidos WHERE id=${ped.id}`);
+    throw e;
+  }
   await db.execute(sql`UPDATE sugerencias_reorden SET estado='PROCESADA', id_orden_compra=${ped.id}, fecha_procesamiento=now(), updated_at=now() WHERE id=${id}`);
   await registrarAuditoria({ idUsuario: u.id, modulo: MOD_R, tabla: "sugerencias_reorden", registroId: id, accion: "ACEPTAR", antes: s, despues: { pedido: ped.id, cantidad: cant }, req });
   return { message: "Pedido creado exitosamente", pedido_id: ped.id };
@@ -333,6 +349,7 @@ export async function crearTraspaso(b: Record<string, unknown>, origen: number, 
     const sal = await salidaDocumentoTx(tx, items.map((i) => ({ id_producto: n(i.id_producto), cantidad: String(i.cantidad), id_lote: i.id_lote ? n(i.id_lote) : null })),
       { idUsuario: u.id, sucursalId: origen, subtipo: "TRASPASO_SALIDA", motivo: "traspaso", documentoReferencia: `TRASPASO #${t.id}`, observacion: `Envío a ${destino}` });
     for (const l of sal.lineas) for (const p of l.porciones) {
+      if (!p.id_lote) throw new StockException(`El producto #${l.id_producto} tiene ${p.cantidad} unidades sin lote: regularícelas (Inventario → Stock sin lote) o elija un lote antes de traspasar.`, 422, { id_producto: l.id_producto });
       const [lt] = p.id_lote ? rows(await tx.execute(sql`SELECT fecha_vencimiento::text AS fv FROM lotes_medicamentos WHERE id=${p.id_lote}`)) : [null];
       await tx.execute(sql`INSERT INTO detalle_traspasos (id_traspaso, id_producto, cantidad, id_lote, numero_lote, fecha_vencimiento) VALUES (${t.id}, ${l.id_producto}, ${p.cantidad}, ${p.id_lote}, ${p.id_lote ? p.numero_lote : null}, ${lt?.fv ?? null})`);
     }

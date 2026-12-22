@@ -1,4 +1,5 @@
-export const TIPOS = ["NIT", "CI", "CEX", "PASAPORTE", "OD"];
+// "PAS" es el código de pasaporte del original; "PASAPORTE" se sigue aceptando por los registros creados en esta app.
+export const TIPOS = ["NIT", "CI", "CEX", "PAS", "PASAPORTE", "OD"];
 export type DatosProv = { tipo_documento?: string; numero_documento?: string; nombre_fiscal?: string; telefono?: string | null; estado?: string; direccion?: string | null; email?: string | null; contacto?: string | null };
 
 export function validarDocumento(tipo: string, num: string): string[] {
@@ -10,6 +11,7 @@ export function validarDocumento(tipo: string, num: string): string[] {
     CI: [/^\d{7,10}$/, "El CI debe tener solo dígitos (7 a 10)."],
     CEX: [/^[A-Za-z0-9-]{3,20}$/, "El CEX no tiene un formato válido (3 a 20)."],
     PASAPORTE: [/^[A-Za-z0-9]{5,20}$/, "El pasaporte no tiene un formato válido (5 a 20)."],
+    PAS: [/^[A-Za-z0-9]{5,20}$/, "El pasaporte no tiene un formato válido (5 a 20)."],
     OD: [/^[A-Za-z0-9-]{1,15}$/, "El documento no tiene un formato válido (hasta 15)."],
   };
   const r = reglas[tipo];
@@ -29,6 +31,7 @@ export function validarProveedor(d: DatosProv): { status: number; body: object }
   if (ev.length) return { status: 422, body: { success: false, message: "Documento inválido", errores: ev } };
   return null;
 }
+export const NIT_REPETIDO = { success: false, message: "Ya existe un proveedor con ese número de documento." };
 export const valoresProv = (d: DatosProv) => ({
   tipoDocumento: d.tipo_documento!, numeroDocumento: d.numero_documento!.toUpperCase(), nombreFiscal: d.nombre_fiscal!, telefono: d.telefono || null,
   estado: d.estado || "ACTIVO", direccion: d.direccion || null, email: d.email || null, contacto: d.contacto || null,

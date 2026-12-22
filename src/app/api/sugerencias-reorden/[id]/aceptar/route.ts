@@ -9,5 +9,5 @@ const ctx = async (p: Promise<Record<string, string>>) => Number((await p).id);
 void sp; void suc; void cuerpo; void ctx;
 
 export async function PUT(req: Request, { params }: { params: Promise<Record<string, string>> }) {
-  try { return NextResponse.json({ success: true, ...(await g.aceptarSugerencia(await ctx(params), (await cuerpo(req)).cantidad ? Number((await cuerpo(req)).cantidad) : null, req)) }); } catch (e) { return manejar(e); }
+  try { const b = await cuerpo(req); return NextResponse.json({ success: true, ...(await g.aceptarSugerencia(await ctx(params), b.cantidad ? Number(b.cantidad) : null, req)) }); } catch (e) { return manejar(e); }
 }

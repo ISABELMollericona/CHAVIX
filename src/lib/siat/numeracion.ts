@@ -6,7 +6,7 @@ export const numeroDe = (nf?: string | null) => { const m = String(nf ?? "").mat
 export const formatear = (n: number) => "F-" + String(n).padStart(6, "0");
 
 export async function mayorUsado(): Promise<number> {
-  const [r] = await q<{ m: string | null }>(sql`SELECT MAX(NULLIF(regexp_replace(numero_factura, '\D', '', 'g'), '')::bigint)::text AS m FROM facturas WHERE numero_factura LIKE 'F-%'`);
+  const [r] = await q<{ m: string | null }>(sql`SELECT MAX(NULLIF(regexp_replace(numero_factura, '[^0-9]', '', 'g'), '')::bigint)::text AS m FROM facturas WHERE numero_factura LIKE 'F-%'`);
   return Number(r?.m ?? 0);
 }
 export async function ultimo(amb: number): Promise<number> {

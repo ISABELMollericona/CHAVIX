@@ -10,3 +10,9 @@ export async function guardaPanelOculto(req: Request) {
     return { res: NextResponse.json({ success: false, message: "Acceso avanzado requerido.", codigo: "ACCESO_AVANZADO_REQUERIDO" }, { status: 403 }) };
   return a;
 }
+
+/** Solo `acceso.avanzado`: 403 con el código que la pantalla reconoce para abrir la ventana del correo. */
+export async function exigirCodigo(uid: number, req: Request) {
+  if (await activo(uid, req.headers.get("user-agent"))) return null;
+  return NextResponse.json({ success: false, message: "Se requiere el código enviado al correo.", codigo: "ACCESO_AVANZADO_REQUERIDO" }, { status: 403 });
+}

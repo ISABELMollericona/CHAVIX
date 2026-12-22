@@ -4,6 +4,7 @@ import { dbTx } from "@/db/tx";
 import { clientes, facturas, detalleFactura, cajaSesiones, productos, ventasTransacciones } from "@/db/schema";
 import { salidaTx } from "@/lib/inventario/stock";
 import { auditar } from "@/lib/nucleo/auditar";
+import { contabilizarVenta } from "@/lib/finanzas/contabilidad-automatica";
 import { VentaError, n, r2, sucursalActual, configValor } from "./comun";
 import { emitirFacturaSiat, type ResultadoEmisionSiat } from "./integracion-siat";
 
@@ -177,11 +178,13 @@ export async function registrarVenta(e: EntradaVenta, u: { id: number; puedeDesc
         totalVentas: sql`${cajaSesiones.totalVentas} + ${total}`, cantidadVentas: sql`${cajaSesiones.cantidadVentas} + 1`, updatedAt: new Date(),
       }).where(eq(cajaSesiones.id, caja.id));
       await tx.update(ventasTransacciones).set({ estado: "procesada", idFactura: f.id }).where(eq(ventasTransacciones.transactionId, e.transaction_id));
-      return { id: f.id, numero, esNota, total };
+      return { id: f.id, numero, esNota, total, cliente: cli.nombre };
     });
 
     await auditar({ req, idUsuario: u.id, modulo: "ventas_facturacion", tabla: "facturas", registroId: out.id, operacion: "EMITIR_FACTURA", accion: "CREATE",
       despues: { total: out.total, descuento_global: e.descuento_valor ?? 0, items: e.productos.length, transaction_id: e.transaction_id } });
+
+    await contabilizarVenta({ facturaId: out.id, total: out.total, cliente: out.cliente, idUsuario: u.id, sucursalId: suc });
 
     let siat: ResultadoEmisionSiat | undefined;
     if (!out.esNota) {

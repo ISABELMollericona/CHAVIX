@@ -10,19 +10,34 @@ const VACIO: Form = {
   codigo: "", Cod_barrras: "", Nombre_comercial: "", Nombre_generico: "", id_forma_farmaceutica: "", Concentracion: "", Accion_terapeutica: "", Presentacion: "",
   id_laboratorio: "", id_marca: "", id_categoria: "", id_subcategoria: "", id_unidad_medida: "", registro_sanitario: "",
   Control_inventario: false, Receta_medica: false, Favorito: false, Medicamento_controlado: false, Solo_compra: false, mostrar_en_tienda: true,
-  Precio_compra: "", Margen_utilidad: "", Precio_venta: "", Cantidad_minima_inventario: "", Cantidad_maxima_inventario: "", tiempo_sin_movimiento: "", Alerta_caducidad_dias: "",
+  Precio_compra: "", Margen_utilidad: "", Precio_venta: "", Cantidad_minima_inventario: "", Cantidad_maxima_inventario: "", tiempo_sin_movimiento: "", Alerta_caducidad_dias: "", codigo_producto_sin: "",
 };
+type Sin = { codigo_producto: string | number; descripcion_producto: string };
+const NUEVOS = { formafarmaceutica: ["id_forma_farmaceutica", "forma farmacéutica"], laboratorio: ["id_laboratorio", "laboratorio"], marca: ["id_marca", "marca"], categoria: ["id_categoria", "categoría"], subcategoria: ["id_subcategoria", "subcategoría"] } as const;
+type TipoNuevo = keyof typeof NUEVOS;
 const s = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 const lista = async (tipo: string): Promise<Opt[]> => { try { const r = await fetch(`/api/catalogos/${tipo}`); const j = await r.json(); return Array.isArray(j) ? j : []; } catch { return []; } };
 
-export default function ProductoEditarModal({ productoId, abierto, puedeEditar, onCerrar, onGuardado }: {
-  productoId: number | null; abierto: boolean; puedeEditar: boolean; onCerrar: () => void; onGuardado?: () => void;
+export default function ProductoEditarModal({ productoId, abierto, puedeEditar, nuevo, onCerrar, onGuardado }: {
+  productoId: number | null; abierto: boolean; puedeEditar: boolean; nuevo?: boolean; onCerrar: () => void; onGuardado?: () => void;
 }) {
   const [cat, setCat] = useState<{ lab: Opt[]; marca: Opt[]; categoria: Opt[]; forma: Opt[]; unidad: Opt[]; sub: Sub[] }>({ lab: [], marca: [], categoria: [], forma: [], unidad: [], sub: [] });
   const [f, setF] = useState<Form>(VACIO);
   const [tab, setTab] = useState<"general" | "precios" | "reglas">("general");
   const [msg, setMsg] = useState<{ t: string; c: string } | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [listo, setListo] = useState(false); // sin los datos cargados no se guarda: un formulario vacío pisaría el producto
+  const [sins, setSins] = useState<Sin[]>([]);
+  const [buscaSin, setBuscaSin] = useState("");
+  const [alta, setAlta] = useState<{ tipo: TipoNuevo; nombre: string; error: string } | null>(null);
+
+  useEffect(() => {
+    if (!abierto) return;
+    const t = setTimeout(async () => {
+      try { const j = await (await fetch(`/api/siat/productos-servicios?buscar=${encodeURIComponent(buscaSin)}`)).json(); setSins(Array.isArray(j.data) ? j.data : []); } catch { setSins([]); }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [abierto, buscaSin]);
 
   useEffect(() => {
     if (!abierto || cat.lab.length) return;
@@ -32,6 +47,7 @@ export default function ProductoEditarModal({ productoId, abierto, puedeEditar, 
 
   const cargar = useCallback(async (id: number, subs: Sub[]) => {
     setMsg({ t: "Cargando datos...", c: "#888" });
+    setListo(false);
     try {
       const r = await fetch(`/api/productos/${id}`); const p = await r.json();
       if (!r.ok) throw new Error(p.message);
@@ -44,19 +60,20 @@ export default function ProductoEditarModal({ productoId, abierto, puedeEditar, 
         Control_inventario: !!p.controlInventario, Receta_medica: !!p.recetaMedica, Favorito: !!p.favorito, Medicamento_controlado: !!p.medicamentoControlado,
         Solo_compra: !!p.soloCompra, mostrar_en_tienda: p.mostrarEnTienda !== false && p.mostrarEnTienda !== null,
         Precio_compra: s(p.precioCompra), Margen_utilidad: s(p.margenUtilidad), Precio_venta: s(p.precioVenta),
-        Cantidad_minima_inventario: s(p.cantMinInventario), Cantidad_maxima_inventario: s(p.cantMaxInventario), tiempo_sin_movimiento: s(p.tiempoSinMovimiento), Alerta_caducidad_dias: s(p.alertaCaducidadDias),
+        Cantidad_minima_inventario: s(p.cantMinInventario), Cantidad_maxima_inventario: s(p.cantMaxInventario), tiempo_sin_movimiento: s(p.tiempoSinMovimiento), Alerta_caducidad_dias: s(p.alertaCaducidadDias), codigo_producto_sin: s(p.codigoProductoSin),
       });
-      setMsg(null);
+      setMsg(null); setListo(true);
     } catch { setMsg({ t: "Error al cargar datos del producto.", c: "red" }); }
   }, []);
 
   useEffect(() => {
     if (!abierto) return;
-    setTab("general"); setF(VACIO); setMsg(null);
+    setTab("general"); setF(VACIO); setMsg(null); setAlta(null); setBuscaSin(""); setListo(!!nuevo);
+    if (nuevo) return;
     if (!productoId) { setMsg({ t: "No se pudo determinar el producto seleccionado.", c: "red" }); return; }
     // las subcategorías (con su categoría) hacen falta para preseleccionar la categoría
     lista("subcategoria").then((subs) => cargar(productoId, subs as Sub[]));
-  }, [abierto, productoId, cargar]);
+  }, [abierto, productoId, nuevo, cargar]);
 
   if (!abierto) return null;
   const set = (k: string, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
@@ -70,38 +87,58 @@ export default function ProductoEditarModal({ productoId, abierto, puedeEditar, 
   }
   async function guardar() {
     if (!puedeEditar) { alert("No tienes permiso para editar productos."); return; }
+    if (!listo || guardando) return;
     const err: string[] = [];
+    if (!String(f.codigo).trim()) err.push("Código es obligatorio");
     if (!String(f.Nombre_comercial).trim()) err.push("Nombre Comercial es obligatorio");
     if (!f.Precio_compra) err.push("Precio de Compra es obligatorio");
     if (!f.Margen_utilidad) err.push("Margen de Utilidad es obligatorio");
     if (!f.Precio_venta) err.push("Precio de Venta es obligatorio");
     if (err.length) { setMsg({ t: err.join(" · "), c: "red" }); return; }
-    if (!productoId) { setMsg({ t: "ID de producto no encontrado.", c: "red" }); return; }
+    if (!nuevo && !productoId) { setMsg({ t: "ID de producto no encontrado.", c: "red" }); return; }
     setGuardando(true); setMsg({ t: "Guardando...", c: "#666" });
     try {
-      const r = await fetch(`/api/productos/${productoId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
+      const r = await fetch(nuevo ? "/api/productos" : `/api/productos/${productoId}`, { method: nuevo ? "POST" : "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
       const d = await r.json().catch(() => ({}));
       if (r.ok && (d.success !== false)) {
-        setMsg({ t: "¡Producto actualizado correctamente!", c: "green" });
+        setMsg({ t: nuevo ? "¡Producto guardado correctamente!" : "¡Producto actualizado correctamente!", c: "green" });
         setTimeout(() => { onCerrar(); onGuardado?.(); setGuardando(false); }, 1200);
       } else { setMsg({ t: "Error: " + (d.message || "Verifica los datos"), c: "red" }); setGuardando(false); }
     } catch { setMsg({ t: "Error de conexión al guardar.", c: "red" }); setGuardando(false); }
   }
+  async function crearElemento(e: React.FormEvent) {
+    e.preventDefault(); e.stopPropagation(); if (!alta) return;
+    const { tipo, nombre } = alta;
+    try {
+      const r = await fetch(`/api/catalogos/${tipo}`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nombre, estado: "ACTIVO", mostrar_en_tienda: 1, id_categoria: f.id_categoria || undefined }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.success === false) throw new Error(d.message || d.error || "No se pudo guardar");
+      const items = await lista(tipo);
+      const creado = items.filter((x) => x.nombre.trim().toUpperCase() === nombre.trim().toUpperCase()).sort((a, b) => b.id - a.id)[0];
+      const clave = ({ formafarmaceutica: "forma", laboratorio: "lab", marca: "marca", categoria: "categoria", subcategoria: "sub" } as const)[tipo];
+      setCat((c) => ({ ...c, [clave]: items }));
+      if (creado) setF((x) => ({ ...x, [NUEVOS[tipo][0]]: String(creado.id), ...(tipo === "categoria" ? { id_subcategoria: "" } : {}) }));
+      setAlta(null);
+    } catch (er) { setAlta({ tipo, nombre, error: (er as Error).message }); }
+  }
+  const mas = (tipo: TipoNuevo) => puedeEditar && <button type="button" className="pedit-add" title={`Agregar ${NUEVOS[tipo][1]}`} aria-label={`Agregar ${NUEVOS[tipo][1]}`}
+    onClick={() => (tipo === "subcategoria" && !f.id_categoria ? setMsg({ t: "Seleccione primero una categoría.", c: "red" }) : setAlta({ tipo, nombre: "", error: "" }))}>+</button>;
   const subsDeCat = cat.sub.filter((x) => String(x.idCategoria ?? x.id_categoria) === f.id_categoria);
   const campo = (k: string, label: string, o: { tipo?: string; req?: boolean; full?: boolean; ph?: string; on?: (v: string) => void } = {}) => (
     <div className={"pedit-field" + (o.full ? " full" : "")}><label>{label}{o.req && <span style={{ color: "red" }}> *</span>}</label>
       <input type={o.tipo ?? "text"} step={o.tipo === "number" ? "0.01" : undefined} min={o.tipo === "number" ? 0 : undefined} placeholder={o.ph} value={String(f[k])}
         style={o.req && !f[k] && msg?.c === "red" ? { borderColor: "red" } : undefined} onChange={(e) => (o.on ? o.on(e.target.value) : set(k, e.target.value))} /></div>);
-  const sel = (k: string, label: string, opts: Opt[], on?: (v: string) => void, vacio = "Seleccione...") => (
-    <div className="pedit-field"><label>{label}</label><select value={String(f[k])} onChange={(e) => (on ? on(e.target.value) : set(k, e.target.value))}>
-      <option value="">{vacio}</option>{opts.map((o) => <option key={o.id} value={o.id}>{o.nombre}</option>)}</select></div>);
+  const sel = (k: string, label: string, opts: Opt[], on?: (v: string) => void, vacio = "Seleccione...", add?: TipoNuevo) => (
+    <div className="pedit-field"><label>{label}</label><div className="pedit-sel"><select value={String(f[k])} onChange={(e) => (on ? on(e.target.value) : set(k, e.target.value))}>
+      <option value="">{vacio}</option>{opts.map((o) => <option key={o.id} value={o.id}>{o.nombre}</option>)}</select>{add && mas(add)}</div></div>);
   const cb = (k: string, label: string) => <label><input type="checkbox" checked={!!f[k]} onChange={(e) => set(k, e.target.checked)} /> {label}</label>;
 
   return (
     <div className="pedit-overlay open" onClick={(e) => { if (e.target === e.currentTarget) onCerrar(); }}>
       <style>{CSS}</style>
       <div className="pedit-box">
-        <div className="pedit-header"><h3><i className="fas fa-box" /> <span>{puedeEditar ? "Editar Producto" : "Ver Producto"}</span></h3>
+        <div className="pedit-header"><h3><i className="fas fa-box" /> <span>{nuevo ? "Crear Producto" : puedeEditar ? "Editar Producto" : "Ver Producto"}</span></h3>
           <button aria-label="Cerrar" className="pedit-close" onClick={onCerrar}><i className="fa-solid fa-xmark" aria-hidden="true" /></button></div>
         <div className="pedit-tabs">
           {([["general", "Información General"], ["precios", "Precios y Costos"], ["reglas", "Reglas y Parámetros"]] as const).map(([k, t]) =>
@@ -110,11 +147,16 @@ export default function ProductoEditarModal({ productoId, abierto, puedeEditar, 
         {tab === "general" && <div className="pedit-tab-pane active"><div className="pedit-grid">
           {campo("codigo", "Código", { req: true })}{campo("Cod_barrras", "Código de Barras")}
           {campo("Nombre_comercial", "Nombre Comercial", { req: true, full: true })}{campo("Nombre_generico", "Nombre Genérico", { full: true })}
-          {sel("id_forma_farmaceutica", "Forma Farmacéutica", cat.forma)}{campo("Concentracion", "Concentración")}
+          {sel("id_forma_farmaceutica", "Forma Farmacéutica", cat.forma, undefined, undefined, "formafarmaceutica")}{campo("Concentracion", "Concentración")}
           {campo("Accion_terapeutica", "Acción Terapéutica", { ph: "Ej: Antibiótico, Analgésico, Antiinflamatorio..." })}{campo("Presentacion", "Presentación")}
-          {sel("id_laboratorio", "Laboratorio", cat.lab)}{sel("id_marca", "Marca", cat.marca)}
-          {sel("id_categoria", "Categoría", cat.categoria, (v) => setF((x) => ({ ...x, id_categoria: v, id_subcategoria: "" })))}
-          {sel("id_subcategoria", "Sub Categoría", subsDeCat, undefined, f.id_categoria ? "Seleccione..." : "Seleccione una categoría primero")}
+          <div className="pedit-field full"><label>Código de Producto SIN (Impuestos)</label><div className="pedit-sel">
+            <input placeholder="Buscar por nombre o código..." value={buscaSin} onChange={(e) => setBuscaSin(e.target.value)} />
+            <select value={String(f.codigo_producto_sin)} onChange={(e) => set("codigo_producto_sin", e.target.value)}><option value="">Seleccione...</option>
+              {!!f.codigo_producto_sin && !sins.some((x) => String(x.codigo_producto) === f.codigo_producto_sin) && <option value={String(f.codigo_producto_sin)}>{String(f.codigo_producto_sin)}</option>}
+              {sins.map((x, i) => <option key={i} value={String(x.codigo_producto)}>{x.codigo_producto} — {x.descripcion_producto}</option>)}</select></div></div>
+          {sel("id_laboratorio", "Laboratorio", cat.lab, undefined, undefined, "laboratorio")}{sel("id_marca", "Marca", cat.marca, undefined, undefined, "marca")}
+          {sel("id_categoria", "Categoría", cat.categoria, (v) => setF((x) => ({ ...x, id_categoria: v, id_subcategoria: "" })), undefined, "categoria")}
+          {sel("id_subcategoria", "Sub Categoría", subsDeCat, undefined, f.id_categoria ? "Seleccione..." : "Seleccione una categoría primero", "subcategoria")}
           {sel("id_unidad_medida", "Unidad de Medida", cat.unidad)}{campo("registro_sanitario", "Registro Sanitario")}
           <div className="pedit-field full"><div className="pedit-cb-grid">{cb("Control_inventario", "Control Inventario")}{cb("Receta_medica", "Requiere Receta")}{cb("Favorito", "Favorito")}
             {cb("Medicamento_controlado", "Controlado")}{cb("Solo_compra", "Solo Compra")}{cb("mostrar_en_tienda", "Mostrar en Tienda")}</div></div>
@@ -131,16 +173,26 @@ export default function ProductoEditarModal({ productoId, abierto, puedeEditar, 
         {msg && <div className="pedit-msg" style={{ color: msg.c }}>{msg.t}</div>}
         <div className="pedit-actions">
           {puedeEditar
-            ? <button type="button" className="pedit-btn-save" disabled={guardando} onClick={guardar}><i className="fas fa-check" /> Guardar cambios</button>
+            ? <button type="button" className="pedit-btn-save" disabled={guardando || !listo} onClick={guardar}><i className="fas fa-check" /> {nuevo ? "Guardar" : "Guardar cambios"}</button>
             : <span className="pedit-permiso-aviso"><i className="fas fa-lock" /> Solo lectura — sin permiso de edición de productos</span>}
           <button type="button" className="pedit-btn-cancel" onClick={onCerrar}>Cancelar</button>
         </div>
       </div>
+      {alta && <div className="pedit-sub" onClick={(e) => e.target === e.currentTarget && setAlta(null)}>
+        <form onSubmit={crearElemento}>
+          <h4>Agregar {NUEVOS[alta.tipo][1]}</h4>
+          <div className="pedit-field"><label>Nombre</label><input autoFocus required value={alta.nombre} onChange={(e) => setAlta({ ...alta, nombre: e.target.value })} /></div>
+          {alta.error && <div style={{ color: "red", fontSize: ".83rem", marginTop: 6 }}>{alta.error}</div>}
+          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 12 }}>
+            <button type="button" className="pedit-btn-cancel" onClick={() => setAlta(null)}>Cancelar</button><button type="submit" className="pedit-btn-save">Guardar</button></div>
+        </form>
+      </div>}
     </div>
   );
 }
 
-const CSS = `.pedit-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9000;display:flex;align-items:center;justify-content:center}
+const CSS = `.pedit-sel{display:flex;gap:6px}.pedit-add{border:1px solid #4aa8a2;background:#fff;color:#3b8f8a;border-radius:5px;padding:0 12px;cursor:pointer;font-weight:700}.pedit-sub{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:9100;display:flex;align-items:center;justify-content:center}.pedit-sub form{background:#fff;border-radius:10px;padding:18px 20px;width:min(380px,92vw)}.pedit-sub h4{margin:0 0 10px}
+.pedit-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9000;display:flex;align-items:center;justify-content:center}
 .pedit-box{background:#fff;border-radius:10px;width:min(780px,96vw);max-height:90vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,.25);font-family:'Segoe UI',Arial,sans-serif}
 .pedit-header{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid #e5e7eb;background:linear-gradient(135deg,#3b8f8a,#4aa8a2);border-radius:10px 10px 0 0}
 .pedit-header h3{color:#fff;font-size:1rem;margin:0;display:flex;align-items:center;gap:8px}.pedit-close{background:none;border:none;color:#fff;font-size:1.4rem;cursor:pointer;opacity:.8}.pedit-close:hover{opacity:1}

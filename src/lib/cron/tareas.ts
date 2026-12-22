@@ -63,7 +63,7 @@ export async function verificarComunicacionSiat(forzar = false) {
 
 /** lotes:update-vencimientos (no estaba en el schedule original; se programa diario). */
 export async function actualizarLotesVencimientos() {
-  const hoy = new Date().toISOString().slice(0, 10);
+  const hoy = new Date(Date.now() - 4 * 3600_000).toISOString().slice(0, 10);
   const vencidos = await db.update(lotesMedicamentos).set({ estado: "VENCIDO", fechaDescarte: new Date() })
     .where(and(lt(lotesMedicamentos.fechaVencimiento, hoy), eq(lotesMedicamentos.estado, "ACTIVO"), gt(lotesMedicamentos.cantidadActual, 0)))
     .returning({ id: lotesMedicamentos.id });
@@ -73,7 +73,7 @@ export async function actualizarLotesVencimientos() {
     WHERE EXISTS (SELECT 1 FROM stock_lote WHERE id_lote = lm.id)`);
   const limpiados = await db.delete(stockLote)
     .where(and(eq(stockLote.cantidadDisponible, 0), eq(stockLote.cantidadVendida, 0), eq(stockLote.cantidadReservada, 0))).returning({ id: stockLote.id });
-  const proximos: any = await db.execute(sql`SELECT count(*)::int AS n FROM lotes_medicamentos WHERE estado='ACTIVO' AND fecha_vencimiento BETWEEN CURRENT_DATE AND CURRENT_DATE + 30`);
+  const proximos: any = await db.execute(sql`SELECT count(*)::int AS n FROM lotes_medicamentos WHERE estado='ACTIVO' AND fecha_vencimiento BETWEEN (now() AT TIME ZONE 'America/La_Paz')::date AND (now() AT TIME ZONE 'America/La_Paz')::date + 30`);
   await registrarAuditoria({ modulo: "inventario", tabla: "lotes_medicamentos", accion: "CRON_VENCIMIENTOS", despues: { vencidos: vencidos.length, agotados: agotados.length } });
   return { vencidos: vencidos.length, agotados: agotados.length, stockVaciosEliminados: limpiados.length, proximosAVencer30d: (proximos.rows ?? proximos)[0]?.n ?? 0 };
 }
@@ -83,7 +83,7 @@ export async function alertasInventario() {
   const { enviarCorreo, smtpConfigurado } = await import("@/lib/mail/enviar");
   const venc: any = await db.execute(sql`SELECT p.nombre_comercial AS producto, lm.numero_lote AS lote, lm.cantidad_actual AS cantidad, lm.fecha_vencimiento AS vence
     FROM lotes_medicamentos lm JOIN productos p ON p.id = lm.id_producto
-    WHERE lm.estado='ACTIVO' AND lm.cantidad_actual>0 AND lm.fecha_vencimiento BETWEEN CURRENT_DATE AND CURRENT_DATE + 30 ORDER BY lm.fecha_vencimiento LIMIT 50`);
+    WHERE lm.estado='ACTIVO' AND lm.cantidad_actual>0 AND lm.fecha_vencimiento BETWEEN (now() AT TIME ZONE 'America/La_Paz')::date AND (now() AT TIME ZONE 'America/La_Paz')::date + 30 ORDER BY lm.fecha_vencimiento LIMIT 50`);
   const filas = (venc.rows ?? venc) as any[];
   const para = process.env.ALERTAS_EMAIL;
   if (!filas.length) return { proximos: 0 };

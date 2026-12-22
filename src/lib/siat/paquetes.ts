@@ -35,7 +35,8 @@ export async function generarPaquete(p: { idEvento: number; sector?: number; pv?
   const cfg = await obtenerConfiguracionCompleta(pv);
   if (!cfg) return { success: false as const, error: "Sin CUIS/CUFD" };
   const cafc = p.cafc ?? siatParams.cafc(sector);
-  if (!cafc) return { success: false as const, error: "Falta el CAFC del sector (SIAT_CAFC_VALOR_SECTOR1 / SECTOR35)" };
+  // El CAFC solo corresponde a la contingencia con talonario (eventos 5, 6 y 7); en 1-4 las facturas digitales offline van sin CAFC
+  if (!cafc && [5, 6, 7].includes(ev.codigoEvento)) return { success: false as const, error: "Falta el CAFC del sector (SIAT_CAFC_VALOR_SECTOR1 / SECTOR35)" };
   const tar = crearTarGz(pend.map((s) => ({ nombre: `${s.cuf}.xml`, contenido: s.xmlGenerado ?? "" })));
   const [paq] = await db.insert(siatPaquetes).values({ idEvento: ev.id, cantidadFacturas: pend.length, hashPaquete: sha256(tar), cufdPaquete: ev.cufdEvento, cuisPaquete: cfg.cuis,
     codigoDocumentoSector: sector, tipoFacturaDocumento: 1, codigoPuntoVenta: pv, cafc, codigoRecepcionEventoSiat: ev.codigoRecepcion, estadoPaquete: "pendiente", estadoEnvio: "pendiente",

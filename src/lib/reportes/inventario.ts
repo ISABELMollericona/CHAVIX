@@ -64,10 +64,10 @@ export async function movimientosInv(p: URLSearchParams) {
   const t = tipo === "ingreso" ? sql`AND m.tipo='INGRESO'` : tipo === "salida" ? sql`AND m.tipo='SALIDA'` : sql``;
   const ms = await filas(sql`SELECT m.created_at, m.tipo, m.cantidad, pr."Nombre_comercial" AS producto, u.nombre AS resp
     FROM movimientos_inventario m LEFT JOIN productos pr ON pr.id=m.id_producto LEFT JOIN usuarios u ON u.id=m.id_usuario
-    WHERE m.created_at BETWEEN ${inicio}::timestamp AND ${fin}::timestamp ${t} ORDER BY m.created_at DESC LIMIT 500`);
+    WHERE m.created_at - interval '4 hours' BETWEEN ${inicio}::timestamp AND ${fin}::timestamp ${t} ORDER BY m.created_at DESC LIMIT 500`);
   const ing = ms.filter((m) => m.tipo === "INGRESO"), sal = ms.filter((m) => m.tipo === "SALIDA");
   return {
-    movimientos: ms.map((m) => ({ fecha: new Date(m.created_at).toISOString().slice(0, 16).replace("T", " "), tipo: m.tipo ?? "movimiento", producto: m.producto ?? "N/A", cantidad: N(m.cantidad), responsable: m.resp ?? "Sistema" })),
+    movimientos: ms.map((m) => ({ fecha: new Date(new Date(m.created_at).getTime() - 4 * 3600_000).toISOString().slice(0, 16).replace("T", " "), tipo: m.tipo ?? "movimiento", producto: m.producto ?? "N/A", cantidad: N(m.cantidad), responsable: m.resp ?? "Sistema" })),
     total_movimientos: ms.length, total_ingresos: ing.reduce((s, m) => s + N(m.cantidad), 0), total_salidas: sal.reduce((s, m) => s + N(m.cantidad), 0),
     entradas: ing.length, salidas: sal.length,
   };
@@ -85,11 +85,11 @@ export async function entradasSalidas(p: URLSearchParams) {
   const rg = (col: string) => sql.raw(`DATE(${col}) BETWEEN '${inicio.replace(/[^0-9-]/g, "")}' AND '${fin.replace(/[^0-9-]/g, "")}'`);
   const mapa = async (q: SQL) => new Map((await filas(q)).map((x) => [Number(x.id_producto), N(x.total)]));
   const [compras, ingresos, ventas, salidas, venc] = await Promise.all([
-    mapa(sql`SELECT dc.id_producto, SUM(dc.cantidad) AS total FROM detalle_compras dc JOIN compras c ON c.id=dc.id_compra WHERE c.estado='ACTIVO' AND ${rg("c.created_at")} GROUP BY 1`),
-    mapa(sql`SELECT id_producto, SUM(cantidad) AS total FROM movimientos_inventario WHERE tipo='INGRESO' AND ${rg("created_at")} GROUP BY 1`),
-    mapa(sql`SELECT d.id_producto, SUM(d.cantidad) AS total FROM detalle_factura d JOIN facturas f ON f.id=d.id_factura WHERE COALESCE(f.estado,'')<>'ANULADA' AND ${rg("f.fecha")} GROUP BY 1`),
-    mapa(sql`SELECT id_producto, SUM(cantidad) AS total FROM movimientos_inventario WHERE tipo='SALIDA' AND ${rg("created_at")} GROUP BY 1`),
-    filas(sql`SELECT id_producto, MIN(fecha_vencimiento)::text AS v FROM lotes_medicamentos WHERE fecha_vencimiento >= CURRENT_DATE GROUP BY 1`),
+    mapa(sql`SELECT dc.id_producto, SUM(dc.cantidad) AS total FROM detalle_compras dc JOIN compras c ON c.id=dc.id_compra WHERE c.estado='ACTIVO' AND ${rg("c.created_at - interval '4 hours'")} GROUP BY 1`),
+    mapa(sql`SELECT id_producto, SUM(cantidad) AS total FROM movimientos_inventario WHERE tipo='INGRESO' AND ${rg("created_at - interval '4 hours'")} GROUP BY 1`),
+    mapa(sql`SELECT d.id_producto, SUM(d.cantidad) AS total FROM detalle_factura d JOIN facturas f ON f.id=d.id_factura WHERE COALESCE(f.estado,'')<>'ANULADA' AND ${rg("COALESCE(f.fecha_emision, f.fecha) - interval '4 hours'")} GROUP BY 1`),
+    mapa(sql`SELECT id_producto, SUM(cantidad) AS total FROM movimientos_inventario WHERE tipo='SALIDA' AND ${rg("created_at - interval '4 hours'")} GROUP BY 1`),
+    filas(sql`SELECT id_producto, MIN(fecha_vencimiento)::text AS v FROM lotes_medicamentos WHERE fecha_vencimiento >= (now() AT TIME ZONE 'America/La_Paz')::date GROUP BY 1`),
   ]);
   const vm = new Map(venc.map((x) => [Number(x.id_producto), x.v as string]));
   const data = prods.map((p) => {
@@ -104,14 +104,14 @@ export async function entradasSalidas(p: URLSearchParams) {
 
 export async function caducidades(p: URLSearchParams) {
   const rango = p.get("rango") || "vencido";
-  const cond = rango === "vencido" ? sql`l.fecha_vencimiento < CURRENT_DATE`
-    : rango === "mes" ? sql`l.fecha_vencimiento BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '1 month'`
-    : rango === "trimestre" ? sql`l.fecha_vencimiento BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '3 months'`
-    : rango === "semestre" ? sql`l.fecha_vencimiento BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '6 months'` : sql`TRUE`;
+  const cond = rango === "vencido" ? sql`l.fecha_vencimiento < (now() AT TIME ZONE 'America/La_Paz')::date`
+    : rango === "mes" ? sql`l.fecha_vencimiento BETWEEN (now() AT TIME ZONE 'America/La_Paz')::date AND (now() AT TIME ZONE 'America/La_Paz')::date + INTERVAL '1 month'`
+    : rango === "trimestre" ? sql`l.fecha_vencimiento BETWEEN (now() AT TIME ZONE 'America/La_Paz')::date AND (now() AT TIME ZONE 'America/La_Paz')::date + INTERVAL '3 months'`
+    : rango === "semestre" ? sql`l.fecha_vencimiento BETWEEN (now() AT TIME ZONE 'America/La_Paz')::date AND (now() AT TIME ZONE 'America/La_Paz')::date + INTERVAL '6 months'` : sql`TRUE`;
   try {
     const d = await filas(sql`SELECT p."Nombre_comercial" AS nombre, l.numero_lote AS lote, l.fecha_vencimiento::text AS fecha_vencimiento, l.cantidad_actual AS stock
       FROM lotes_medicamentos l JOIN productos p ON p.id=l.id_producto WHERE ${cond} ORDER BY l.fecha_vencimiento LIMIT 500`);
-    const [v] = await filas(sql`SELECT COUNT(*) AS n FROM lotes_medicamentos WHERE fecha_vencimiento < CURRENT_DATE`);
+    const [v] = await filas(sql`SELECT COUNT(*) AS n FROM lotes_medicamentos WHERE fecha_vencimiento < (now() AT TIME ZONE 'America/La_Paz')::date`);
     return { productos: d.map((x) => ({ ...x, stock: N(x.stock) })), vencidos: N(v.n) };
   } catch { return { productos: [], vencidos: 0, error: "Tabla de lotes no disponible" }; }
 }
@@ -133,29 +133,29 @@ export async function kardex(p: URLSearchParams) {
     return sql`AND FALSE`;
   };
   try {
-    const cs = await filas(sql`SELECT COALESCE(c.fecha_factura, c.created_at::date) AS f, p."Nombre_comercial" AS nombre, p."Precio_venta" AS pv, dc.cantidad, dc.precio_unitario,
+    const cs = await filas(sql`SELECT COALESCE(c.fecha_factura, (c.created_at - interval '4 hours')::date) AS f, p."Nombre_comercial" AS nombre, p."Precio_venta" AS pv, dc.cantidad, dc.precio_unitario,
         COALESCE(c.nro_factura,'') AS nro, COALESCE(u.nombre,'') AS un, COALESCE(u.apellidos,'') AS ua, COALESCE(lm.fecha_vencimiento::text,'') AS venc
       FROM detalle_compras dc JOIN compras c ON c.id=dc.id_compra JOIN productos p ON p.id=dc.id_producto LEFT JOIN usuarios u ON u.id=c.id_usuario
       LEFT JOIN lotes_medicamentos lm ON lm.id=dc.id_lote
-      WHERE c.estado='ACTIVO' AND DATE(COALESCE(c.fecha_factura, c.created_at)) BETWEEN ${inicio}::date AND ${fin}::date
+      WHERE c.estado='ACTIVO' AND DATE(COALESCE(c.fecha_factura, c.created_at - interval '4 hours')) BETWEEN ${inicio}::date AND ${fin}::date
       ${campo === "documento" ? sql`AND c.nro_factura ILIKE ${like}` : pf("p", [sql`c.nro_factura ILIKE ${like}`])} ORDER BY 1 LIMIT 500`);
     for (const c of cs) out.push({ ts: +new Date(c.f), fecha: fmt(c.f), producto: c.nombre ?? "", tipo: "Compra", descripcion: "Compra" + (c.nro ? " - " + c.nro : ""), entrada: N(c.cantidad), salida: 0, precio_compra: N(c.precio_unitario), precio_venta: N(c.pv), vencimiento: c.venc, usuario: `${c.un} ${c.ua}`.trim() });
   } catch (e) { warnings.push("Compras: " + (e as Error).message); }
   try {
-    const vs = await filas(sql`SELECT COALESCE(f.fecha_emision, f.fecha) AS fm, p."Nombre_comercial" AS nombre, p."Precio_compra" AS pc, p."Precio_venta" AS pv, df.cantidad,
+    const vs = await filas(sql`SELECT COALESCE(f.fecha_emision, f.fecha) - interval '4 hours' AS fm, p."Nombre_comercial" AS nombre, p."Precio_compra" AS pc, p."Precio_venta" AS pv, df.cantidad,
         'F-' || f.id AS nf, COALESCE(u.nombre,'') AS un, COALESCE(u.apellidos,'') AS ua,
         COALESCE((SELECT MIN(fecha_vencimiento)::text FROM lotes_medicamentos WHERE id_producto=p.id),'') AS venc
       FROM detalle_factura df JOIN facturas f ON f.id=df.id_factura JOIN productos p ON p.id=df.id_producto LEFT JOIN usuarios u ON u.id=f.id_usuario
-      WHERE COALESCE(f.fecha_emision, f.fecha) BETWEEN ${inicio + " 00:00:00"}::timestamp AND ${fin + " 23:59:59"}::timestamp AND COALESCE(f.estado,'')<>'ANULADA'
+      WHERE COALESCE(f.fecha_emision, f.fecha) - interval '4 hours' BETWEEN ${inicio + " 00:00:00"}::timestamp AND ${fin + " 23:59:59"}::timestamp AND COALESCE(f.estado,'')<>'ANULADA'
       ${campo === "documento" || campo === "lote" ? sql`AND FALSE` : pf("p")} ORDER BY 1 LIMIT 1000`);
     for (const v of vs) out.push({ ts: +new Date(v.fm), fecha: fmt(v.fm), producto: v.nombre ?? "", tipo: "Venta", descripcion: "Venta - " + v.nf, entrada: 0, salida: N(v.cantidad), precio_compra: N(v.pc), precio_venta: N(v.pv), vencimiento: v.venc, usuario: `${v.un} ${v.ua}`.trim() });
   } catch (e) { warnings.push("Ventas: " + (e as Error).message); }
   try {
     const campoMov = campo === "documento" ? sql`AND m.documento_referencia ILIKE ${like}` : campo === "lote" ? sql`AND m.numero_lote ILIKE ${like}` : pf("p", [sql`m.documento_referencia ILIKE ${like}`, sql`m.numero_lote ILIKE ${like}`]);
-    const ms = await filas(sql`SELECT m.created_at, m.tipo, m.motivo, m.observacion, m.cantidad, m.costo_unitario, p."Nombre_comercial" AS nombre, p."Precio_venta" AS pv,
+    const ms = await filas(sql`SELECT m.created_at - interval '4 hours' AS created_at, m.tipo, m.motivo, m.observacion, m.cantidad, m.costo_unitario, p."Nombre_comercial" AS nombre, p."Precio_venta" AS pv,
         COALESCE(m.fecha_vencimiento_lote::text, lm.fecha_vencimiento::text, '') AS venc, TRIM(COALESCE(u.nombre,'') || ' ' || COALESCE(u.apellidos,'')) AS usr
       FROM movimientos_inventario m LEFT JOIN productos p ON p.id=m.id_producto LEFT JOIN usuarios u ON u.id=m.id_usuario LEFT JOIN lotes_medicamentos lm ON lm.id=m.id_lote
-      WHERE m.created_at BETWEEN ${inicio + " 00:00:00"}::timestamp AND ${fin + " 23:59:59"}::timestamp
+      WHERE m.created_at - interval '4 hours' BETWEEN ${inicio + " 00:00:00"}::timestamp AND ${fin + " 23:59:59"}::timestamp
       AND (m.motivo IS NULL OR m.motivo NOT LIKE 'Compra%') AND (m.subtipo IS NULL OR m.subtipo <> 'Factura') ${campoMov} ORDER BY m.created_at, m.id LIMIT 500`);
     for (const m of ms) out.push({ ts: +new Date(m.created_at), fecha: fmt(m.created_at), producto: m.nombre ?? "", tipo: m.motivo ?? m.tipo,
       descripcion: m.observacion || (m.motivo ? m.motivo.charAt(0) + m.motivo.slice(1).toLowerCase() : "") || (m.tipo === "INGRESO" ? "Ingreso manual" : "Salida manual"),

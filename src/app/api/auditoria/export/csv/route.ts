@@ -1,3 +1,4 @@
+import { aLaPaz } from "@/lib/siat/tiempo";
 import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -15,7 +16,7 @@ export async function GET(req: Request) {
     .from(auditoriaSistema).leftJoin(usuarios, eq(usuarios.id, auditoriaSistema.idUsuario))
     .where(condiciones({ fecha_desde: sp.get("fecha_desde"), fecha_hasta: sp.get("fecha_hasta") })).orderBy(desc(auditoriaSistema.fechaAccion));
   const lineas = [["ID", "Usuario", "Módulo", "Tabla", "Acción", "IP", "Fecha"].map(csv).join(";")];
-  for (const r of filas) lineas.push([r.id, r.u ?? "N/A", r.modulo, r.tabla, r.accion, r.ip, r.f.toISOString().replace("T", " ").slice(0, 19)].map(csv).join(";"));
-  const nombre = `auditoria_${new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14)}.csv`;
+  for (const r of filas) lineas.push([r.id, r.u ?? "N/A", r.modulo, r.tabla, r.accion, r.ip, aLaPaz(r.f).toISOString().replace("T", " ").slice(0, 19)].map(csv).join(";"));
+  const nombre = `auditoria_${aLaPaz().toISOString().replace(/[-:T]/g, "").slice(0, 14)}.csv`;
   return new NextResponse("\uFEFF" + lineas.join("\r\n"), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${nombre}"` } });
 }

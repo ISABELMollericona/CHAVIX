@@ -3,6 +3,7 @@ import { compras, detalleCompras, proveedores } from "@/db/schema";
 import { enTransaccion } from "@/lib/inventario/stock";
 import { ingresoTx, revertirIngresoCompraTx, StockException } from "@/lib/inventario/stock";
 import type { Tx } from "@/db/tx";
+import { contabilizarCompra } from "@/lib/finanzas/contabilidad-automatica";
 
 export class CompraError extends Error { constructor(m: string, public status = 422, public contexto?: object) { super(m); } }
 
@@ -62,7 +63,7 @@ function cabecera(d: DatosCompra, prov: { id: number | null; nit: string; razon:
 
 export async function crearCompra(d: DatosCompra, u: { id: number; nombre: string }, sucursalId = 1) {
   const err = validar(d); if (err) throw new CompraError(err);
-  return enTransaccion(async (tx) => {
+  const r = await enTransaccion(async (tx) => {
     // Doble envío: las compras del mismo usuario se registran de a una (el candado vale en todas las instancias).
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"compra:" + u.id}))`);
     const prov = await resolverProveedor(tx, d, true);
@@ -94,6 +95,9 @@ export async function crearCompra(d: DatosCompra, u: { id: number; nombre: strin
     }
     return { compra: c, proveedorId: prov.id, proveedorCreado: prov.creado, movimientos: Object.keys(movimientos).map(Number).sort((a, b) => a - b).map((k) => movimientos[k]) };
   });
+  // Fuera de la transacción: un fallo contable no debe deshacer la compra.
+  await contabilizarCompra({ compraId: r.compra.id, total: Number(r.compra.totalPagar), proveedor: r.compra.razonSocial, idUsuario: u.id, sucursalId });
+  return r;
 }
 
 const huellaLinea = (id: number, cant: number, precio: number, lote: string, venc: string) => [id, cant, f2(precio), lote.trim(), venc.slice(0, 10)].join("|");
@@ -129,7 +133,7 @@ function errorStock(e: StockException, nombre: string, lote: string, requerida: 
 
 export async function actualizarCompra(id: number, d: DatosCompra, u: { id: number; nombre: string }, sucursalId = 1) {
   const err = validar(d); if (err) throw new CompraError(err);
-  return enTransaccion(async (tx) => {
+  const r = await enTransaccion(async (tx) => {
     const [c] = (await tx.execute(sql`SELECT id, estado, estado_envio AS "estadoEnvio", created_at AS "createdAt" FROM compras WHERE id = ${id} FOR UPDATE`)).rows as never[];
     if (!c) throw new CompraError("Compra no encontrada.", 404);
     const cc = c as { estado: string; estadoEnvio: string; createdAt: Date | string };
@@ -173,6 +177,8 @@ export async function actualizarCompra(id: number, d: DatosCompra, u: { id: numb
     await tx.execute(sql`UPDATE libro_diario SET estado = 'ANULADO', updated_at = now() WHERE documento_referencia = ${"COMP-" + id} AND estado <> 'ANULADO'`).catch(() => {});
     return { antes: cc, despues: nueva };
   });
+  await contabilizarCompra({ compraId: id, total: Number(r.despues.totalPagar), proveedor: r.despues.razonSocial, idUsuario: u.id, sucursalId });
+  return r;
 }
 
 export async function anularCompra(id: number, u: { id: number }, sucursalId = 1) {

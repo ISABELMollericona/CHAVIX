@@ -772,8 +772,11 @@
         const tablas = cont ? Array.from(cont.querySelectorAll('table')) : [];
         const limpia = t => (t || '').replace(/\s+/g, ' ').trim();
         return tablas.map(t => {
-            const cab = Array.from(t.querySelectorAll('thead th')).map(th => limpia(th.textContent));
-            const filas = Array.from(t.querySelectorAll('tbody tr')).map(tr => Array.from(tr.children).map(td => limpia(td.textContent)));
+            // Las tablas de jspreadsheet usan <td> en la cabecera y una columna de numeración que no se exporta.
+            const celdas = tr => Array.from(tr.children).filter(td => !td.classList.contains('jexcel_row') && !td.classList.contains('jexcel_selectall'));
+            const primera = t.querySelector('thead tr:last-child');
+            const cab = primera ? celdas(primera).map(th => limpia(th.textContent)) : [];
+            const filas = Array.from(t.querySelectorAll('tbody tr')).map(tr => celdas(tr).map(td => limpia(td.textContent))).filter(f => f.some(c => c));
             return { cab, filas };
         }).filter(x => x.cab.length);
     }

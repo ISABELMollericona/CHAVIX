@@ -90,7 +90,7 @@ export function reporte(kind: Kind) {
     const t = sql.raw(T[kind]);
     const resumen = await db.execute(sql`SELECT estado, COUNT(*)::int AS cantidad, SUM(monto_pendiente) AS total FROM ${t} WHERE fecha_creacion::date BETWEEN ${desde} AND ${hasta} GROUP BY estado`);
     const rangos = kind === "cobrar" ? RANGOS_COBRAR : RANGOS_PAGAR;
-    const dias = sql`(CURRENT_DATE - fecha_vencimiento)`;
+    const dias = sql`((now() AT TIME ZONE 'America/La_Paz')::date - fecha_vencimiento)`;
     const caso = sql.join(rangos.map(([nom, a, b]) => sql`WHEN ${dias} BETWEEN ${a} AND ${b} THEN ${nom}`), sql` `);
     const edad = await db.execute(sql`SELECT CASE ${caso} END AS rango, COUNT(*)::int AS cantidad, SUM(monto_pendiente) AS total FROM ${t} WHERE estado <> 'PAGADA' GROUP BY 1`);
     const top = kind === "cobrar"

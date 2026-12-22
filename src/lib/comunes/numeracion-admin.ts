@@ -37,7 +37,7 @@ const enAmbiente = (amb: number) => sql`(EXISTS (SELECT 1 FROM siat_facturas s W
   OR NOT EXISTS (SELECT 1 FROM siat_facturas s WHERE s.id_factura = f.id))`;
 
 async function mayorUsadoAmb(amb: number) {
-  const r = await q<{ m: string | null }>(sql`SELECT MAX(regexp_replace(f.numero_factura, '\D', '', 'g')::bigint)::text AS m FROM facturas f WHERE f.numero_factura ~ '^F-[0-9]+$' AND ${enAmbiente(amb)}`);
+  const r = await q<{ m: string | null }>(sql`SELECT MAX(regexp_replace(f.numero_factura, '[^0-9]', '', 'g')::bigint)::text AS m FROM facturas f WHERE f.numero_factura ~ '^F-[0-9]+$' AND ${enAmbiente(amb)}`);
   return Number(r[0]?.m ?? 0);
 }
 
@@ -149,4 +149,41 @@ export async function idsDesde(inicio: number): Promise<number[]> {
   const r = await q<Record<string, any>>(sql`SELECT f.id, f.numero_factura, f.estado, f.estado_siat, sf.estado_siat AS reg FROM facturas f LEFT JOIN siat_facturas sf ON sf.id_factura = f.id
     WHERE f.id >= ${inicio} AND f.numero_factura LIKE 'F-%' AND ${enAmbiente(amb)} ORDER BY f.id LIMIT 500`);
   return r.filter((f) => motivoBloqueoRenumerar(f.numero_factura, f.estado, f.estado_siat, f.reg) === null).map((f) => Number(f.id));
+}
+
+// ── Panel «Numeración de Facturas» (menú SIAT): el contador de cada ambiente ──
+const CLAVE_HIST_CONTADOR = "siat_numeracion_historial";
+/** Mayor número ya usado por el ambiente. En el inactivo solo cuentan las facturas que declaran haber ido a ese ambiente. */
+async function mayorContador(amb: number) {
+  if (amb === ambienteActivo()) return mayorUsadoAmb(amb);
+  const r = await q<{ m: string | null }>(sql`SELECT MAX(regexp_replace(f.numero_factura, '[^0-9]', '', 'g')::bigint)::text AS m FROM facturas f
+    WHERE f.numero_factura ~ '^F-[0-9]+$' AND EXISTS (SELECT 1 FROM siat_facturas s WHERE s.id_factura = f.id AND s.codigo_ambiente_usado = ${amb})`);
+  return Number(r[0]?.m ?? 0);
+}
+export async function contadores() {
+  const activoAmb = ambienteActivo();
+  const ambientes = [];
+  for (const [amb, nombre] of [[2, "Pruebas / Piloto"], [1, "Producción"]] as const) {
+    const mayor = await mayorContador(amb);
+    const v = await leerCfg(clave(amb), "");
+    const ult = v === "" ? mayor : Number(v);
+    ambientes.push({ ambiente: amb, nombre, activo: amb === activoAmb, ultimo: ult, proximo: ult + 1, mayor_usado: mayor });
+  }
+  let historial: Record<string, unknown>[] = [];
+  try { const h = JSON.parse(await leerCfg(CLAVE_HIST_CONTADOR, "[]")); if (Array.isArray(h)) historial = h.reverse().slice(0, 10); } catch { historial = []; }
+  return { ambientes, historial };
+}
+export async function establecerContador(amb: number, nuevo: number, usuario: string): Promise<string[]> {
+  if (amb !== 1 && amb !== 2) return ["Ambiente inválido."];
+  if (!Number.isInteger(nuevo) || nuevo < 0 || nuevo > 2_000_000_000) return ["El último número debe ser un entero entre 0 y 2.000.000.000."];
+  const usado = await mayorContador(amb);
+  if (nuevo < usado) return [`Ya existen facturas de este ambiente hasta el número ${usado}: el último número no puede ser menor (se repetirían números).`];
+  const anterior = await leerCfg(clave(amb), "");
+  await ponerCfg(clave(amb), String(nuevo), "facturacion", `Último número de factura SIAT usado (ambiente ${amb})`);
+  let h: unknown[] = [];
+  try { const x = JSON.parse(await leerCfg(CLAVE_HIST_CONTADOR, "[]")); if (Array.isArray(x)) h = x; } catch { h = []; }
+  const fecha = new Date().toLocaleString("sv-SE", { timeZone: "America/La_Paz" });
+  h.push({ fecha, usuario, ambiente: amb, anterior: anterior === "" ? null : Number(anterior), nuevo });
+  await ponerCfg(CLAVE_HIST_CONTADOR, JSON.stringify(h.slice(-50)), "facturacion", "Historial de cambios del contador de facturas");
+  return [];
 }

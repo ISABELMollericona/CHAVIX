@@ -29,7 +29,7 @@ export async function crearAsientoCobroPago(tx: Tx, tipo: "COBRO" | "PAGO", mont
   if (!d || !h) return null;
   const numero = await siguienteNumeroAsiento(tx);
   const [a] = await tx.insert(libroDiario).values({
-    numeroAsiento: numero, fecha: new Date().toISOString().slice(0, 10), glosa: `${tipo} automático`, tipoAsiento: "DIARIO",
+    numeroAsiento: numero, fecha: new Date(Date.now() - 4 * 3600_000).toISOString().slice(0, 10), glosa: `${tipo} automático`, tipoAsiento: "DIARIO",
     documentoReferencia: ref, totalDebe: String(r2(monto)), totalHaber: String(r2(monto)), estado: "APROBADO", idUsuario,
   }).returning({ id: libroDiario.id });
   await tx.insert(detalleLibroDiario).values([

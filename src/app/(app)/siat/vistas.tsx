@@ -1,20 +1,22 @@
 "use client";
 import React from "react";
-import { P, api, btn, box, Tabla } from "../compras/ui";
+import { api, Tabla } from "../compras/ui";
+import { Cabecera, Card, Estado, EstilosSiat, Icono, Stats } from "./estilos";
+import Modal, { campoM, Codigo, Etiqueta, Pestanas } from "./Modal";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const fecha = (v: unknown) => { if (!v) return "—"; const s = String(v); const d = new Date(/^\d{4}-\d\d-\d\d[ T][\d:.]+$/.test(s) ? s.replace(" ", "T") + "Z" : s); return isNaN(d.getTime()) ? String(v) : d.toLocaleString("es-BO", { timeZone: "America/La_Paz", hour12: false }); };
-
-function Marco({ titulo, sub, children }: { titulo: string; sub?: string; children: React.ReactNode }) {
+const json = (v: unknown) => (v ? (typeof v === "string" ? v : JSON.stringify(v, null, 2)) : "");
+function Marco({ icono, titulo, sub, acciones, children }: { icono: string; titulo: string; sub?: string; acciones?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="cz-wrap" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
-      <h2 style={{ color: P, margin: 0 }}>{titulo}</h2>
-      {sub && <div style={{ fontSize: 13, opacity: 0.75 }}>{sub}</div>}
+    <div className="st-wrap cz-wrap">
+      <EstilosSiat />
+      <Cabecera icono={icono} titulo={titulo} sub={sub}>{acciones}</Cabecera>
       {children}
     </div>
   );
 }
-const Msg = ({ m, err }: { m: string; err?: boolean }) => (m ? <div style={{ background: err ? "#fdecea" : "#eef6ff", padding: 8, borderRadius: 4 }}>{m}</div> : null);
+const Msg = ({ m, err }: { m: string; err?: boolean }) => (m ? <div className={`st-msg${err ? " err" : ""}`}>{m}</div> : null);
 
 /** Mensaje claro si la API devuelve error (p. ej. SIAT sin conexión/credenciales). */
 const err = (r: { ok: boolean; status: number; data: any }) => r.data?.message ?? r.data?.error ?? (r.ok ? "" : `Error ${r.status}`);
@@ -26,35 +28,44 @@ export function Homologacion() {
   const [cat, setCat] = React.useState<any[]>([]);
   const [edit, setEdit] = React.useState<Record<number, string>>({});
   const [msg, setMsg] = React.useState(""); const [cargando, setCargando] = React.useState(true);
+  const [sinc, setSinc] = React.useState(false);
   const cargar = React.useCallback(async () => {
     setCargando(true);
     const r = await api("/api/siat/productos-servicios/homologacion");
     setRows(r.data?.data ?? []); setMsg(err(r)); setCargando(false);
   }, []);
+  const catalogo = React.useCallback(() => api("/api/siat/productos-servicios?buscar=").then((r) => setCat(r.data?.data ?? [])), []);
   React.useEffect(() => { void cargar(); }, [cargar]);
-  React.useEffect(() => { api("/api/siat/productos-servicios?buscar=").then((r) => setCat(r.data?.data ?? [])); }, []);
+  React.useEffect(() => { void catalogo(); }, [catalogo]);
   const con = rows.filter((r) => r.codigo_producto_sin).length;
   const vis = rows.filter((r) => (filtro === "con" ? r.codigo_producto_sin : filtro === "sin" ? !r.codigo_producto_sin : true) &&
     (!q || `${r.nombre_generico} ${r.nombre_comercial} ${r.codigo}`.toLowerCase().includes(q.toLowerCase())));
-  const guardar = async (id: number) => {
-    const r = await api("/api/siat/productos-servicios", "POST", { id_producto: id, codigo_producto_sin: edit[id] || null });
-    setMsg(r.ok ? "Código SIAT guardado" : err(r)); if (r.ok) { setEdit((e) => { const n = { ...e }; delete n[id]; return n; }); await cargar(); }
+  const guardar = async (id: number, codigo: string | null) => {
+    const r = await api("/api/siat/productos-servicios", "POST", { id_producto: id, codigo_producto_sin: codigo });
+    setMsg(r.ok ? (codigo ? "Código SIAT guardado" : "Código SIAT quitado") : err(r)); if (r.ok) { setEdit((e) => { const n = { ...e }; delete n[id]; return n; }); await cargar(); }
+  };
+  const sincronizar = async () => {
+    setSinc(true); setMsg("Sincronizando catálogos con SIAT…");
+    const r = await api("/api/siat/sincronizar", "POST", {});
+    await catalogo(); await cargar(); setSinc(false); setMsg(r.ok ? "Catálogos sincronizados" : err(r));
   };
   return (
-    <Marco titulo="Homologación de productos — SIAT" sub="Vincula cada producto con su código del catálogo SIN para la facturación electrónica">
+    <Marco icono="link" titulo="Homologación de productos — SIAT" sub="Vincula cada producto con su código del catálogo SIN para la facturación electrónica"
+      acciones={<button type="button" className="st-btn" disabled={sinc} onClick={sincronizar}><Icono i="arrows-rotate" />Sincronizar catálogo</button>}>
       <datalist id="cat-sin">{cat.map((c) => <option key={c.id} value={c.codigo_producto}>{c.descripcion_producto}</option>)}</datalist>
-      <div className="cz-bar" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <span>Total: <b>{rows.length}</b> · Con código: <b>{con}</b> · Sin código: <b>{rows.length - con}</b></span>
-        <select style={box} value={filtro} onChange={(e) => setFiltro(e.target.value)}><option value="todos">Todos los productos</option><option value="con">Con código SIAT</option><option value="sin">Sin código SIAT</option></select>
-        <input style={box} placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button style={btn(P)} onClick={cargar}>Refrescar</button>
+      <Stats lista={[["Total productos", rows.length], ["Con código SIAT", con], ["Sin código SIAT", rows.length - con]]} />
+      <div className="st-barra">
+        <select className="st-campo" value={filtro} onChange={(e) => setFiltro(e.target.value)}><option value="todos">Todos los productos</option><option value="con">Con código SIAT</option><option value="sin">Sin código SIAT</option></select>
+        <input className="st-campo" placeholder="Buscar por nombre o código…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button type="button" className="st-btn claro" onClick={cargar}><Icono i="rotate-right" />Refrescar</button>
       </div>
-      <Msg m={msg} err />
+      <Msg m={msg} err={!/guardado|quitado|sincronizad|Sincronizando/i.test(msg)} />
       {cargando ? <div>Cargando productos…</div> : (
         <Tabla cols={["Nombre genérico", "Nombre comercial", "Cód. interno", "Código SIAT actual", "Asignar código SIN", ""]}
           rows={vis.map((r) => [r.nombre_generico ?? "", r.nombre_comercial ?? "", r.codigo, r.codigo_producto_sin || "SIN ASIGNAR",
-            <input key="i" list="cat-sin" style={{ ...box, width: 130 }} value={edit[r.id] ?? ""} placeholder="código" onChange={(e) => setEdit({ ...edit, [r.id]: e.target.value })} />,
-            <button key="g" disabled={edit[r.id] === undefined} style={{ ...btn(P), padding: "3px 10px" }} onClick={() => guardar(r.id)}>Guardar</button>])} />
+            <input key="i" list="cat-sin" className="st-campo" style={{ width: 130 }} value={edit[r.id] ?? ""} placeholder="código" onChange={(e) => setEdit({ ...edit, [r.id]: e.target.value })} />,
+            <span key="g" style={{ whiteSpace: "nowrap" }}><button disabled={!edit[r.id]} className="st-btn chico" onClick={() => guardar(r.id, edit[r.id])}>Guardar</button>{" "}
+              {r.codigo_producto_sin && <button title="Quitar código" aria-label="Quitar código" className="st-btn chico rojo" onClick={async () => await confirm("¿Quitar el código SIAT de este producto?") && guardar(r.id, null)}>✕</button>}</span>])} />
       )}
     </Marco>
   );
@@ -62,78 +73,169 @@ export function Homologacion() {
 
 export function Inspector() {
   const [d, setD] = React.useState<any>(null); const [msg, setMsg] = React.useState("");
-  const cargar = React.useCallback(async () => { const r = await api("/api/siat/inspector"); setD(r.data); setMsg(err(r)); }, []);
-  React.useEffect(() => { void cargar(); const t = setInterval(cargar, 15000); return () => clearInterval(t); }, [cargar]);
+  const [auto, setAuto] = React.useState(true);
+  const [estado, setEstado] = React.useState(""); const [buscar, setBuscar] = React.useState("");
+  const [det, setDet] = React.useState<any>(null); const [tab, setTab] = React.useState("xml");
+  const [ver, setVer] = React.useState(false); const [pv, setPv] = React.useState("envelope");
+  const cargar = React.useCallback(async () => { const r = await api(`/api/siat/inspector?estado=${estado}&buscar=${encodeURIComponent(buscar)}`); setD(r.data); setMsg(err(r)); }, [estado, buscar]);
+  React.useEffect(() => { void cargar(); if (!auto) return; const t = setInterval(cargar, 15000); return () => clearInterval(t); }, [cargar, auto]);
+  const abrir = async (id: number) => { setTab("xml"); const r = await api(`/api/siat/inspector/${id}`); if (r.data?.factura) setDet(r.data.factura); else setMsg(err(r)); };
+  const cerrar = React.useCallback(() => setDet(null), []);
   const c = d?.config;
+  // Estructura del sobre SOAP que se manda en la recepción de una factura, con los valores actuales (sin token).
+  const campos: [string, unknown][] = [["codigoAmbiente", d?.ambiente], ["codigoDocumentoSector", 1], ["codigoEmision", 1], ["codigoModalidad", d?.modalidad], ["codigoPuntoVenta", c?.codigo_punto_venta],
+    ["codigoSistema", d?.codigo_sistema], ["codigoSucursal", c?.codigo_sucursal], ["cufd", "(CUFD vigente)"], ["cuis", c?.cuis], ["nit", d?.nit], ["tipoFacturaDocumento", 1],
+    ["archivo", "(XML de la factura en gzip + base64)"], ["fechaEnvio", "(fecha y hora del envío)"], ["hashArchivo", "(SHA-256 del archivo)"]];
+  const envelope = `<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:siat="https://siat.impuestos.gob.bo/">\n  <soapenv:Body>\n    <siat:recepcionFactura>\n      <SolicitudServicioRecepcionFactura>\n${campos.map(([k, v]) => `        <${k}>${v ?? ""}</${k}>`).join("\n")}\n      </SolicitudServicioRecepcionFactura>\n    </siat:recepcionFactura>\n  </soapenv:Body>\n</soapenv:Envelope>`;
+  const resumen = det ? { id_factura: det.id_factura, numero: det.numero_factura, cuf: det.cuf, ambiente: det.codigo_ambiente_usado, sector: det.codigo_documento_sector, punto_venta: det.codigo_punto_venta,
+    emision: det.codigo_emision, cuis: det.cuis_usado, cufd: det.cufd_usado, hash_xml: det.xml_hash } : {};
+  const linea: [string, unknown][] = det ? [["Registro creado", det.created_at], ["CUF generado", det.fecha_generacion_cuf], ["Enviada al SIN", det.fecha_envio_siat], ["Respuesta del SIN", det.fecha_respuesta_siat], ["Última actualización", det.updated_at]] : [];
   return (
-    <Marco titulo="Monitor de envíos — lo que se manda al SIAT" sub="Datos de conexión y últimos envíos de facturas (solo lectura)">
-      <div><button style={btn(P)} onClick={cargar}>Refrescar</button></div>
+    <Marco icono="tower-broadcast" titulo="Monitor de envíos — lo que se manda al SIAT" sub="Datos de conexión y últimos envíos de facturas (solo lectura)"
+      acciones={<>
+        <button type="button" className="st-btn" onClick={() => setAuto(!auto)}><Icono i={auto ? "pause" : "play"} />{auto ? "Pausar monitor" : "Reanudar monitor"}</button>
+        <button type="button" className="st-btn" onClick={cargar}><Icono i="rotate-right" />Refrescar</button>
+      </>}>
       <Msg m={msg} err />
       {d && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 10 }}>
-          <Card t="Servicio">Ambiente: {d.ambiente ?? "no definido"} · Modalidad: {d.modalidad}<div style={{ fontSize: 12, wordBreak: "break-all" }}>WSDL: {d.wsdl ?? "no configurado"}</div></Card>
-          <Card t="Identificación">NIT: {d.nit ?? "—"}<div>Sistema: {d.codigo_sistema ?? "—"}</div><div>Sucursal {c?.codigo_sucursal ?? "—"} · PV {c?.codigo_punto_venta ?? "—"}</div></Card>
-          <Card t="CUIS / CUFD">CUIS: {c?.cuis ?? "—"}<div>Vence: {fecha(c?.fecha_vigencia_cuis)}</div><div>CUFD vence: {fecha(c?.fecha_vigencia_cufd)}</div></Card>
+        <div className="st-grid">
+          <Card t="Servicio" icono="server">Ambiente: {d.ambiente ?? "no definido"} · Modalidad: {d.modalidad}<div style={{ fontSize: 12, wordBreak: "break-all" }}>WSDL: {d.wsdl ?? "no configurado"}</div></Card>
+          <Card t="Identificación" icono="id-card">NIT: {d.nit ?? "—"}<div>Sistema: {d.codigo_sistema ?? "—"}</div><div>Sucursal {c?.codigo_sucursal ?? "—"} · PV {c?.codigo_punto_venta ?? "—"}</div></Card>
+          <Card t="CUIS / CUFD" icono="key">CUIS: {c?.cuis ?? "—"}<div>Vence: {fecha(c?.fecha_vigencia_cuis)}</div><div>CUFD vence: {fecha(c?.fecha_vigencia_cufd)}</div></Card>
         </div>
       )}
-      <Tabla cols={["ID", "Factura", "CUF", "Estado", "Recepción", "Envío", "Intentos", "Error"]}
-        rows={(d?.facturas ?? []).map((f: any) => [f.id, f.id_factura, String(f.cuf ?? "").slice(0, 20) + "…", f.estado_siat ?? "", f.numero_recepcion ?? "", fecha(f.fecha_envio_siat), f.intentos_envio ?? 0, String(f.mensaje_error ?? "").slice(0, 80)])} />
+      <div className="st-card" style={{ padding: 0, overflow: "hidden" }}>
+        <button type="button" onClick={() => setVer(!ver)} style={{ width: "100%", textAlign: "left", background: "none", border: "none", padding: 10, fontWeight: 700, color: "var(--primary-dark)", cursor: "pointer" }}>{ver ? "▾" : "▸"} Qué se envía al SIAT — estructura SOAP</button>
+        {ver && <div style={{ background: "#0f1b2d", padding: 10 }}>
+          <Pestanas lista={[["envelope", "Envelope SOAP"], ["params", "Parámetros"]]} activa={pv} onChange={setPv} />
+          <Codigo texto={pv === "envelope" ? envelope : json(Object.fromEntries(campos))} />
+        </div>}
+      </div>
+      <div className="st-barra">
+        <select className="st-campo" value={estado} onChange={(e) => setEstado(e.target.value)}><option value="">Todos los estados</option><option value="ENVIADA">Enviada</option><option value="PENDIENTE">Pendiente</option><option value="EN_PAQUETE">En Paquete</option><option value="RECHAZADA">Rechazada</option><option value="VALIDADA">Validada</option><option value="ERROR">Con Error</option></select>
+        <input className="st-campo" placeholder="CUF o ID de factura" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
+      </div>
+      <Tabla cols={["ID", "Factura", "CUF", "Estado", "Recepción", "Envío", "Intentos", "Error", ""]}
+        rows={(d?.facturas ?? []).map((f: any) => [f.id, f.id_factura, String(f.cuf ?? "").slice(0, 20) + "…", <Estado key="e" v={f.estado_siat} />, f.numero_recepcion ?? "", fecha(f.fecha_envio_siat), f.intentos_envio ?? 0, String(f.mensaje_error ?? "").slice(0, 80),
+          <button type="button" key="v" className="st-btn chico" onClick={() => abrir(Number(f.id))}><Icono i="eye" />Ver</button>])} />
+      {det && (
+        <Modal titulo={`Detalle factura SIAT ${det.numero_factura ?? "#" + det.id_factura}`} ancho={860} onClose={cerrar}>
+          <Pestanas lista={[["xml", "XML Enviado"], ["soap", "Qué se envió"], ["resp", "Respuesta SIAT"], ["tl", "Timeline"]]} activa={tab} onChange={setTab} />
+          {tab === "xml" && <Codigo texto={det.xml_generado ?? ""} />}
+          {tab === "soap" && <Codigo texto={json(resumen)} />}
+          {tab === "resp" && <>{det.mensaje_error && <p style={{ color: "#f1948a" }}>{det.mensaje_error}</p>}<Codigo texto={json(det.respuesta_siat)} /></>}
+          {tab === "tl" && <ul>{linea.map(([t, v]) => <li key={t}>{t}: {fecha(v)}</li>)}<li>Intentos de envío: {det.intentos_envio ?? 0}</li></ul>}
+        </Modal>)}
     </Marco>
   );
 }
 
 export function Masiva() {
   const [pend, setPend] = React.useState<any[]>([]); const [lotes, setLotes] = React.useState<any[]>([]);
-  const [msg, setMsg] = React.useState(""); const [tab, setTab] = React.useState<"pend" | "lotes">("pend"); const [sel, setSel] = React.useState<number[]>([]);
+  const [msg, setMsg] = React.useState(""); const [tab, setTab] = React.useState<"pend" | "lotes">("pend");
+  const [cufd, setCufd] = React.useState<any>(null);
+  const [envio, setEnvio] = React.useState(false); const [f, setF] = React.useState({ sector: "1", pv: "0", cantidad: "1000" });
+  const [busy, setBusy] = React.useState(false);
+  const [det, setDet] = React.useState<any>(null); const [dt, setDt] = React.useState("params");
   const cargar = React.useCallback(async () => {
-    const [p, l] = await Promise.all([api("/api/siat/masiva/pendientes"), api("/api/siat/masiva/lotes")]);
-    setPend(p.data?.data ?? []); setLotes(l.data?.data ?? []); setMsg(err(p) || err(l));
+    const [p, l, s] = await Promise.all([api("/api/siat/masiva/pendientes"), api("/api/siat/masiva/lotes"), api("/api/siat/panel")]);
+    setPend(p.data?.data ?? []); setLotes(l.data?.data ?? []); setCufd(s.data?.cufd ?? null); setMsg(err(p) || err(l));
   }, []);
   React.useEffect(() => { void cargar(); }, [cargar]);
+  const cerrarEnvio = React.useCallback(() => setEnvio(false), []);
+  const cerrarDet = React.useCallback(() => setDet(null), []);
+  const elegidas = pend.filter((r) => Number(r.codigo_documento_sector ?? 1) === Number(f.sector) && Number(r.codigo_punto_venta ?? 0) === Number(f.pv))
+    .slice(0, Math.max(0, Math.min(1000, Number(f.cantidad) || 0))).map((r) => Number(r.id_factura));
+  const ver = async (id: number) => { setDt("params"); const r = await api(`/api/siat/masiva/detalle/${id}`); if (r.data?.lote) setDet(r.data); else setMsg(err(r)); };
   const enviar = async () => {
-    if (!sel.length || !confirm(`¿Enviar ${sel.length} factura(s) a SIAT en un lote masivo?`)) return;
-    const r = await api("/api/siat/masiva/enviar", "POST", { ids: sel }); setMsg(r.data?.message ?? r.data?.mensaje ?? (r.ok ? "Lote enviado" : err(r))); setSel([]); await cargar();
+    setBusy(true); setMsg("Enviando lote a SIAT…");
+    const r = await api("/api/siat/masiva/enviar", "POST", { ids: elegidas, sector: Number(f.sector), pv: Number(f.pv) });
+    setBusy(false); setEnvio(false); await cargar(); setMsg(r.data?.message ?? r.data?.mensaje ?? r.data?.error ?? (r.ok ? "Lote enviado" : err(r)));
+    if (r.data?.id_paquete) await ver(Number(r.data.id_paquete));
   };
-  const validar = async (id: number) => { const r = await api(`/api/siat/masiva/validar/${id}`, "POST"); setMsg(r.data?.message ?? (r.ok ? "Validación solicitada" : err(r))); await cargar(); };
+  const validar = async (id: number) => {
+    if (!await confirm(`¿Validar recepción del lote #${id} en SIAT? (puede tardar hasta 2 minutos)`)) return;
+    const r = await api(`/api/siat/masiva/validar/${id}`, "POST"); await cargar(); setMsg(r.data?.message ?? r.data?.mensaje ?? r.data?.error ?? (r.ok ? "Validación solicitada" : err(r)));
+  };
+  const l = det?.lote;
   return (
-    <Marco titulo="Emisión masiva SIAT" sub="Facturas emitidas en modalidad masiva pendientes de envío">
-      <div className="cz-bar" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button style={btn(tab === "pend" ? P : "#888")} onClick={() => setTab("pend")}>Facturas pendientes ({pend.length})</button>
-        <button style={btn(tab === "lotes" ? P : "#888")} onClick={() => setTab("lotes")}>Historial de lotes ({lotes.length})</button>
-        <button style={btn("#555")} onClick={cargar}>Refrescar</button>
-        <button style={btn("#c0392b")} disabled={!sel.length} onClick={enviar}>Enviar lote masivo ({sel.length})</button>
+    <Marco icono="layer-group" titulo="Emisión masiva SIAT — Computarizada en línea"
+      acciones={<button type="button" className="st-btn" title="Enviar lote de facturas pendientes al SIAT por emisión masiva" onClick={() => setEnvio(true)}><Icono i="paper-plane" />Enviar lote masivo</button>} sub={cufd ? `CUFD activo (vence ${cufd.fecha_vigencia}): ${String(cufd.codigo).slice(0, 24)}…` : "Sin CUFD activo"}>
+      <Stats lista={[["Pendientes", pend.length], ["Lotes", lotes.length], ["Validados", lotes.filter((x) => x.estado_paquete === "validado").length], ["Con error", lotes.filter((x) => ["rechazado", "observado", "error"].includes(x.estado_paquete)).length]]} />
+      <div className="st-barra">
+        <button type="button" className={`st-tab${tab === "pend" ? " on" : ""}`} onClick={() => setTab("pend")}><Icono i="hourglass-half" />Facturas pendientes ({pend.length})</button>
+        <button type="button" className={`st-tab${tab === "lotes" ? " on" : ""}`} onClick={() => setTab("lotes")}><Icono i="inbox" />Historial de lotes ({lotes.length})</button>
+        <button type="button" className="st-btn claro chico" style={{ marginLeft: "auto" }} onClick={cargar}><Icono i="rotate-right" />Refrescar</button>
       </div>
       <Msg m={msg} err />
-      {tab === "pend" ? (pend.length ? <Tabla cols={["Sel", "ID", "Factura", "CUF", "Estado"]} rows={pend.map((r) => [
-        <input key="c" type="checkbox" checked={sel.includes(Number(r.id))} onChange={(e) => setSel(e.target.checked ? [...sel, Number(r.id)] : sel.filter((x) => x !== Number(r.id)))} />,
-        r.id, r.id_factura, String(r.cuf ?? "").slice(0, 16) + "…", r.estado_general ?? ""])} /> : <div>Sin facturas pendientes.</div>)
-        : <Tabla cols={["ID", "Facturas", "Estado", "Recepción", "Creado", ""]} rows={lotes.map((r) => [r.id, r.cantidad_facturas, r.estado_paquete, r.codigo_recepcion ?? "", fecha(r.created_at),
-          <button key="v" style={{ ...btn("#e67e22"), padding: "3px 10px" }} onClick={() => validar(Number(r.id))}>Validar</button>])} />}
+      {tab === "pend" ? (pend.length ? <Tabla cols={["ID", "Factura", "CUF", "Sector", "PV", "Estado"]} rows={pend.map((r) => [r.id, r.id_factura, String(r.cuf ?? "").slice(0, 16) + "…", r.codigo_documento_sector ?? 1, r.codigo_punto_venta ?? 0, <Estado key="e" v={r.estado_general} />])} /> : <div>Sin facturas pendientes.</div>)
+        : <Tabla cols={["ID", "Facturas", "Estado", "Recepción", "Creado", ""]} rows={lotes.map((r) => [r.id, r.cantidad_facturas, <Estado key="e" v={r.estado_paquete} />, r.codigo_recepcion ?? "", fecha(r.created_at),
+          <span key="a"><button type="button" className="st-btn chico" onClick={() => ver(Number(r.id))}><Icono i="terminal" />Ver</button>{" "}
+            {r.codigo_recepcion && r.estado_paquete !== "validado" && <button className="st-btn chico ambar" onClick={() => validar(Number(r.id))}>Validar</button>}</span>])} />}
+      {envio && (
+        <Modal titulo="Enviar lote masivo" onClose={cerrarEnvio}>
+          <Etiqueta t="SECTOR DOCUMENTO"><select style={campoM} value={f.sector} onChange={(e) => setF({ ...f, sector: e.target.value })}><option value="1">1 · Factura compra-venta</option><option value="35">35 · Compra-venta bonificaciones</option></select></Etiqueta>
+          <Etiqueta t="PUNTO DE VENTA"><input style={campoM} type="number" min={0} value={f.pv} onChange={(e) => setF({ ...f, pv: e.target.value })} /></Etiqueta>
+          <Etiqueta t="CANTIDAD DE FACTURAS (máx. 1000)"><input style={campoM} type="number" min={1} max={1000} value={f.cantidad} onChange={(e) => setF({ ...f, cantidad: e.target.value })} /></Etiqueta>
+          <p>Se enviarán <b>{elegidas.length}</b> factura(s) pendientes.</p>
+          <button className="st-btn" disabled={busy || !elegidas.length} onClick={enviar}>Confirmar envío</button>
+        </Modal>)}
+      {det && (
+        <Modal titulo={`Lote masivo #${l.id}`} ancho={860} onClose={cerrarDet}>
+          <Pestanas lista={[["params", "Parámetros"], ["response", "XML Response"], ["parsed", "Respuesta"], ["facturas", "Facturas XML"]]} activa={dt} onChange={setDt} />
+          {dt === "params" && <Codigo texto={json({ codigoDocumentoSector: l.codigo_documento_sector, codigoPuntoVenta: l.codigo_punto_venta, codigoEmision: 3, tipoFacturaDocumento: l.tipo_factura_documento, cantidadFacturas: l.cantidad_facturas, hashArchivo: l.hash_paquete, cuis: l.cuis_paquete, cufd: l.cufd_paquete, fechaEnvio: l.fecha_envio })} />}
+          {dt === "response" && <Codigo texto={json(l.respuesta_siat)} />}
+          {dt === "parsed" && <ul><li>Estado: {l.estado_paquete}</li><li>Código de recepción: {l.codigo_recepcion ?? "—"}</li><li>Procesadas: {l.cantidad_procesadas ?? 0} · Exitosas: {l.cantidad_exitosas ?? 0} · Rechazadas: {l.cantidad_rechazadas ?? 0}</li><li>Error: {l.mensaje_error ?? "—"}</li></ul>}
+          {dt === "facturas" && det.facturas.map((x: any) => <details key={x.id} style={{ marginBottom: 6 }}><summary style={{ cursor: "pointer" }}>Factura #{x.id_factura} · {x.estado_siat ?? "—"}</summary><Codigo texto={x.xml_generado ?? ""} /></details>)}
+        </Modal>)}
     </Marco>
   );
 }
 
 export function Solucionador() {
   const [d, setD] = React.useState<any>(null); const [msg, setMsg] = React.useState(""); const [busy, setBusy] = React.useState(false);
-  const diag = async () => { setBusy(true); const r = await api("/api/siat/solucionador"); setD(r.data); setMsg(err(r)); setBusy(false); };
+  const [q, setQ] = React.useState(""); const [found, setFound] = React.useState<any[] | null>(null); const [sel, setSel] = React.useState<any>(null);
+  const [pasos, setPasos] = React.useState<string[]>([]);
+  const diag = React.useCallback(async () => { setBusy(true); const r = await api("/api/siat/solucionador"); setD(r.data); setMsg(err(r)); setBusy(false); }, []);
   const reparar = async () => {
-    if (!confirm("Reparar ahora: modifica SOLO la base local (no llama al SIN). ¿Continuar?")) return;
-    setBusy(true); const r = await api("/api/siat/solucionador", "POST", {}); setD(r.data); setMsg(err(r) || "Reparación aplicada"); setBusy(false);
+    if (!await confirm("Reparar ahora: modifica SOLO la base local (no llama al SIN). ¿Continuar?")) return;
+    setBusy(true); setPasos([]); const r = await api("/api/siat/solucionador", "POST", {}); setD(r.data); setMsg(err(r) || "Reparación aplicada"); setBusy(false);
   };
-  React.useEffect(() => { void diag(); }, []);
+  const todo = async () => {
+    if (!await confirm("Esto repara la base, renueva el CUFD si hace falta, arma los paquetes pendientes y los envía a SIAT. ¿Continuar?")) return;
+    setBusy(true); setPasos([]); const r = await api("/api/siat/solucionador/todo", "POST", {});
+    if (r.ok) { setD(r.data); setPasos(r.data?.pasos ?? []); } setMsg(err(r) || "Proceso terminado"); setBusy(false);
+  };
+  const buscar = async () => { const r = await api(`/api/siat/solucionador/buscar?q=${encodeURIComponent(q)}`); setFound(r.data?.facturas ?? []); setSel(null); if (!r.ok) setMsg(err(r)); };
+  React.useEffect(() => { void diag(); }, [diag]);
   const hs: any[] = d?.hallazgos ?? [];
   return (
-    <Marco titulo="Solucionador de envío SIAT" sub="Detecta lo que bloquea el envío de paquetes (paquetes atascados, facturas huérfanas, eventos sin respuesta…). Solo toca la base local; nunca llama al SIAT.">
-      <div className="cz-bar" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button style={btn(P)} disabled={busy} onClick={diag}>Diagnosticar</button>
-        <button style={btn("#e67e22")} disabled={busy} onClick={reparar}>Reparar ahora</button>
+    <Marco icono="screwdriver-wrench" titulo="Solucionador de envío SIAT" sub="Detecta lo que bloquea el envío de paquetes (paquetes atascados, facturas huérfanas, eventos sin respuesta…).">
+      <div className="st-card">
+        <h6><Icono i="magnifying-glass" />Buscar una factura</h6>
+        <form className="st-barra" onSubmit={(e) => { e.preventDefault(); void buscar(); }}>
+          <input type="search" className="st-campo" style={{ flex: 1, minWidth: 200 }} placeholder="Número, ID, CUF, cliente, NIT o código de recepción" value={q} onChange={(e) => setQ(e.target.value)} />
+          <button type="submit" className="st-btn">Buscar</button>
+        </form>
+        {found && !found.length && <div style={{ marginTop: 6 }}>Sin resultados.</div>}
+        {!!found?.length && <Tabla cols={["ID", "Número", "Fecha", "Estado", "Estado SIAT", ""]} rows={found.map((x) => [x.id, x.numero_factura, fecha(x.fecha_emision), <Estado key="a" v={x.estado} />, <Estado key="b" v={x.estado_envio ?? x.estado_siat} />,
+          <button type="button" key="d" className="st-btn chico" onClick={() => setSel(x)}>Detalle</button>])} />}
+        {sel && <div style={{ fontSize: 13, marginTop: 8, wordBreak: "break-all" }}>
+          <b>Factura {sel.numero_factura} (#{sel.id})</b><div>CUF: {sel.cuf ?? "—"}</div><div>Recepción: {sel.numero_recepcion ?? "—"} · Paquete: {sel.paquete_id ?? "—"} · Intentos: {sel.intentos_envio ?? 0}</div>
+          <div>Error: {sel.mensaje_error ?? "sin errores registrados"}</div></div>}
+      </div>
+      <div className="st-barra">
+        <button type="button" className="st-btn" disabled={busy} onClick={diag}><Icono i="stethoscope" />Diagnosticar</button>
+        <button type="button" className="st-btn" disabled={busy} onClick={reparar}><Icono i="wrench" />Reparar ahora</button>
+        <button type="button" className="st-btn ambar" disabled={busy} onClick={todo} title="Repara, renueva CUFD, arma paquetes y envía a SIAT">Solucionar todo (envía a SIAT)</button>
       </div>
       <Msg m={busy ? "Procesando…" : msg} err={!!msg && !busy} />
+      {!!pasos.length && <ul>{pasos.map((p) => <li key={p}>{p}</li>)}</ul>}
       {d && <div>Hallazgos: <b>{hs.length}</b> · Acción manual: <b>{hs.filter((h) => h.manual).length}</b> · Reparados: <b>{hs.reduce((s, h) => s + (h.reparados ?? 0), 0)}</b></div>}
-      {d?.errores && Object.keys(d.errores).length > 0 && <Msg err m={"Chequeos con error: " + Object.entries(d.errores).map(([k, v]) => `${k}: ${v}`).join(" · ")} />}
+      {d?.chequeosConError && Object.keys(d.chequeosConError).length > 0 && <Msg err m={"Chequeos con error: " + Object.entries(d.chequeosConError).map(([k, v]) => `${k}: ${v}`).join(" · ")} />}
       {d && !hs.length && <div>✅ Sin hallazgos.</div>}
       {hs.map((h) => (
-        <div key={h.codigo} style={{ border: "1px solid #ddd", borderRadius: 6, padding: 10 }}>
+        <div key={h.codigo} className="st-card" style={{ borderLeft: `5px solid ${h.severidad === "alta" ? "var(--danger)" : h.severidad === "media" ? "var(--warning)" : "#94a3b8"}` }}>
           <b>{h.titulo}</b> <span style={{ fontSize: 12, opacity: 0.7 }}>({h.severidad}{h.manual ? " · acción manual" : ""})</span>
           <div style={{ fontSize: 13 }}>{h.accion}</div>
           <div style={{ fontSize: 12, opacity: 0.7 }}>{h.ids.length} afectado(s): {h.ids.slice(0, 15).join(", ")}{h.ids.length > 15 ? "…" : ""}{h.reparados ? ` · reparados: ${h.reparados}` : ""}</div>
@@ -141,8 +243,4 @@ export function Solucionador() {
       ))}
     </Marco>
   );
-}
-
-function Card({ t, children }: { t: string; children: React.ReactNode }) {
-  return <div style={{ border: "1px solid #ddd", borderRadius: 6, padding: 12 }}><div style={{ fontWeight: 700, color: P, marginBottom: 6 }}>{t}</div>{children}</div>;
 }

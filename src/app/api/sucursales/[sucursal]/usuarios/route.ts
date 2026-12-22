@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
 import { db } from "@/db";
 import { sucursales, sucursalUsuario, usuarios } from "@/db/schema";
 import { autorizarAdmin } from "@/lib/auth/guard";
+import { exigirCodigo } from "@/lib/comunes/guard-oculto";
 import { auditar } from "@/lib/nucleo/auditar";
 import { leerJson, validacion } from "@/lib/nucleo/http";
 import { multisucursalHabilitado } from "@/lib/nucleo/sucursales-modo";
@@ -11,10 +12,12 @@ async function existe(id: number) {
   return (await db.select({ id: sucursales.id }).from(sucursales).where(eq(sucursales.id, id))).length > 0;
 }
 
-export async function GET(_r: Request, ctx: { params: Promise<{ sucursal: string }> }) {
+export async function GET(req: Request, ctx: { params: Promise<{ sucursal: string }> }) {
   if (!(await multisucursalHabilitado())) return NextResponse.json({ message: "No encontrado." }, { status: 404 });
   const a = await autorizarAdmin();
   if ("res" in a) return a.res;
+  const sinCodigo = await exigirCodigo(a.ok.usuario.id, req);
+  if (sinCodigo) return sinCodigo;
   const id = Number((await ctx.params).sucursal);
   if (!(await existe(id))) return NextResponse.json({ message: "No encontrado." }, { status: 404 });
   const asig = new Set((await db.select().from(sucursalUsuario).where(eq(sucursalUsuario.sucursalId, id))).map((x) => x.usuarioId));
@@ -26,6 +29,8 @@ export async function PUT(req: Request, ctx: { params: Promise<{ sucursal: strin
   if (!(await multisucursalHabilitado())) return NextResponse.json({ message: "No encontrado." }, { status: 404 });
   const a = await autorizarAdmin();
   if ("res" in a) return a.res;
+  const sinCodigo = await exigirCodigo(a.ok.usuario.id, req);
+  if (sinCodigo) return sinCodigo;
   const id = Number((await ctx.params).sucursal);
   if (!(await existe(id))) return NextResponse.json({ message: "No encontrado." }, { status: 404 });
   const b = await leerJson<{ usuarios?: unknown }>(req);

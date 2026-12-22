@@ -33,7 +33,7 @@ export async function cargarFactura(id: number): Promise<{ f: FacturaRow; xml: F
     detalles: dets.map((d) => {
       const p = pm.get(Number(d.idProducto));
       return {
-        id: d.id, cantidad: num(d.cantidad, 1), precioUnitario: num(d.precioUnitario), descuentoValor: num(d.descuentoValor), idProducto: d.idProducto,
+        id: d.id, cantidad: num(d.cantidad, 1), precioUnitario: num(d.precioUnitario), descuentoValor: num(d.descuentoValor), idProducto: d.idProducto, numeroLote: d.numeroLote ?? null, fechaVencimiento: d.fechaVencimiento ?? null,
         producto: p ? { id: p.id, codigo: p.codigo, nombreComercial: p.nombre, codigoActividad: p.codigo_actividad, codigoProductoSin: p.codigo_producto_sin, unidadCodigoSiat: p.codigo_siat } : null,
       };
     }),

@@ -1,5 +1,5 @@
-import { Movimientos } from "../Paneles";
+import Documento from "../Documento";
 
 export default function Page() {
-  return <Movimientos tipo="INGRESO" />;
+  return <Documento tipo="INGRESO" />;
 }

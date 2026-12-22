@@ -60,6 +60,7 @@ export const RUTAS: Ruta[] = [
   R("GET", "facturas", { permiso: "ventas_facturacion,ver", fn: h.facturas }),
   R("POST", "facturas/emitir", { permiso: "ventas_facturacion,crear", puente: web("/api/facturas/emitir") }),
   R("GET", "facturas/{id}/pdf", { permiso: "ventas_facturacion,ver", puente: { web: (p) => `/api/facturas/${p[0]}/pdf` } }),
+  R("GET", "facturas/{id}/ticket", { permiso: "ventas_facturacion,ver", fn: h.ticketFactura }),
   R("POST", "facturas/{id}/anular", { permiso: "ventas_facturacion,ver", puente: { web: (p) => `/api/facturas/${p[0]}/anular` } }),
   R("POST", "facturas/{id}/revertir", { permiso: "ventas_facturacion,ver", puente: { web: (p) => `/api/facturas/${p[0]}/revertir` } }),
   R("POST", "facturas/{id}/enviar-correo", { permiso: "ventas_facturacion,ver", fn: h.enviarCorreoFactura }),

@@ -401,12 +401,16 @@
     async function exportarExcel() {
         // El endpoint export/excel responde JSON; antes se navegaba a él y se mostraba el JSON.
         // Se consume el JSON y se genera un .xlsx real con exportarXLSX (menu.blade.php).
-        // El endpoint solo admite filtros de fecha.
+        // Exporta todo lo filtrado, no solo la página visible.
         const params = new URLSearchParams();
         const fd = document.getElementById('fechaDesde')?.value || '';
         const fh = document.getElementById('fechaHasta')?.value || '';
         if (fd) params.append('fecha_inicio', fd);
         if (fh) params.append('fecha_fin', fh);
+        const tp = document.getElementById('tipoMovimiento')?.value || '';
+        const bq = document.getElementById('buscarProducto')?.value || '';
+        if (tp) params.append('tipo', tp);
+        if (bq) params.append('busqueda', bq);
         try {
             const response = await fetch('/api/movimientos-inventario/export/excel?' + params, { headers: { 'Accept': 'application/json' } });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -418,7 +422,7 @@
                 filas.push([
                     m.created_at ? new Date(m.created_at).toLocaleDateString('es-BO') : '',
                     m.subtipo || m.tipo || '',
-                    m.producto?.nombre_comercial || m.producto?.nombre || '',
+                    m.producto?.Nombre_comercial || m.producto?.nombre_comercial || '',
                     Number(m.cantidad) || 0,
                     Number(m.stock_anterior) || 0,
                     Number(m.stock_posterior) || 0,

@@ -9,7 +9,13 @@ const MOD = "catalogo_productos";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
 const rows = (r: unknown): Row[] => (r as { rows: Row[] }).rows ?? (r as Row[]);
-const fecha = (v: unknown) => { if (!v) return ""; const d = new Date(String(v)); return isNaN(+d) ? String(v) : d.toISOString().slice(0, 16).replace("T", " "); };
+// La base guarda las marcas de tiempo en UTC (sin zona): se muestran en hora de Bolivia (UTC-4).
+const fecha = (v: unknown) => {
+  if (!v) return "";
+  const t = v instanceof Date ? v.toISOString() : String(v).trim().replace(" ", "T");
+  const d = new Date(/(Z|[+-]\d\d(:?\d\d)?)$/.test(t) ? t : `${t}Z`);
+  return isNaN(+d) ? String(v) : new Date(+d - 4 * 3600_000).toISOString().slice(0, 16).replace("T", " ");
+};
 
 export type FiltrosProducto = { marca?: string; categoria?: string; subcategoria?: string; forma?: string; laboratorio?: string; buscar?: string; receta_medica?: boolean; medicamento_controlado?: boolean };
 
@@ -105,7 +111,14 @@ async function validar(b: Row, actual: Row | null) {
     if (!s) (e.id_subcategoria ??= []).push("La subcategoría seleccionada no existe.");
     else if (s.estado !== "ACTIVO" || s.cat !== "ACTIVO") (e.id_subcategoria ??= []).push("La subcategoría seleccionada o su categoría está inactiva.");
   }
-  if (Object.keys(e).length) throw new HttpError(422, "Error de validación", { errors: e });
+  // Solo se comprueba lo que cambia, para poder seguir editando los repetidos que ya existen.
+  const repetido = async (col: ReturnType<typeof sql>, valor: string) =>
+    rows(await db.execute(sql`SELECT id FROM productos WHERE upper(trim(${col})) = upper(${valor}) AND id <> ${actual?.id ?? 0} LIMIT 1`)).length > 0;
+  const igual = (a: unknown, c: string) => txt(a).trim().toUpperCase() === c.toUpperCase();
+  if (codigo && !igual(actual?.codigo, codigo) && await repetido(sql`codigo`, codigo)) (e.codigo ??= []).push("Ya existe un producto con ese código.");
+  const barras = txt(b.Cod_barrras).trim();
+  if (barras && !igual(actual?.cod_barras, barras) && await repetido(sql`"Cod_barrras"`, barras)) (e.Cod_barrras ??= []).push("Ya existe un producto con ese código de barras.");
+  if (Object.keys(e).length) throw new HttpError(422, "Error de validación: " + Object.values(e)[0][0], { errors: e });
   return { codigo, nombre, idMarca, idLab, idSub, vals };
 }
 
@@ -127,6 +140,22 @@ function payload(b: Row, v: Awaited<ReturnType<typeof validar>>) {
     granel: bool(b.Granel), medicamentoControlado: bool(b.Medicamento_controlado), soloCompra: bool(b.Solo_compra), mostrarEnTienda: bool(b.mostrar_en_tienda),
   };
 }
+
+/** Claves del formulario que alimentan cada columna: al editar, lo que no llega en la petición no se toca. */
+const ORIGEN: Partial<Record<keyof ReturnType<typeof payload>, string[]>> = {
+  nombreGenerico: ["Nombre_generico"], concentracion: ["Concentracion"], accionTerapeutica: ["Accion_terapeutica"], presentacion: ["Presentacion"],
+  codBarras: ["Cod_barrras"], registroSanitario: ["registro_sanitario"], codNandina: ["Cod_nandina"], precioCompra: ["Precio_compra"], precioVenta: ["Precio_venta"],
+  margenUtilidad: ["Margen_utilidad"], cantMinimaPedido: ["Cantidad_minima_pedido", "Cant_minima_pedido"], cantMaxInventario: ["Cantidad_maxima_inventario", "Cant_max_inventario"],
+  cantMinInventario: ["Cantidad_minima_inventario", "Cant_min_inventario"], tiempoSinMovimiento: ["Tiempo_sin_movimiento", "tiempo_sin_movimiento"],
+  alertaCaducidadDias: ["Alerta_caducidad_dias"], codImpuestosNacionales: ["cod_impuestos_nacionales", "Cod_imp_nacionales"], productoImpuestos: ["producto_impuestos"],
+  codigoActividad: ["codigo_actividad"], codigoProductoSin: ["codigo_producto_sin"], idSubcategoria: ["id_subcategoria"], idFormaFarmaceutica: ["id_forma_farmaceutica"],
+  idUnidadMedida: ["id_unidad_medida"], controlInventario: ["Control_inventario"], recetaMedica: ["Receta_medica", "receta_medica"], favorito: ["Favorito", "favorito"],
+  granel: ["Granel"], medicamentoControlado: ["Medicamento_controlado"], soloCompra: ["Solo_compra"], mostrarEnTienda: ["mostrar_en_tienda"],
+};
+const soloEnviados = (b: Row, datos: ReturnType<typeof payload>) => Object.fromEntries(Object.entries(datos).filter(([col]) => {
+  const claves = ORIGEN[col as keyof typeof datos];
+  return !claves || claves.some((k) => b[k] !== undefined);
+})) as Partial<ReturnType<typeof payload>>;
 
 async function sincronizarRelaciones(id: number, b: Row) {
   if (Array.isArray(b.acciones_terapeuticas)) {
@@ -154,8 +183,8 @@ export async function actualizarProducto(id: number, b: Row, req: Request) {
   const u = await requerir(MOD, "editar");
   const [antes] = await db.select().from(productos).where(eq(productos.id, id)).limit(1);
   if (!antes) throw new HttpError(404, "El producto no existe.");
-  const v = await validar(b, { id_marca: antes.idMarca, id_subcategoria: antes.idSubcategoria });
-  const [despues] = await db.update(productos).set({ ...payload(b, v), updatedAt: new Date() }).where(eq(productos.id, id)).returning();
+  const v = await validar(b, { id, codigo: antes.codigo, cod_barras: antes.codBarras, id_marca: antes.idMarca, id_subcategoria: antes.idSubcategoria });
+  const [despues] = await db.update(productos).set({ ...soloEnviados(b, payload(b, v)), updatedAt: new Date() }).where(eq(productos.id, id)).returning();
   await sincronizarRelaciones(id, b);
   await registrarAuditoria({ idUsuario: u.id, modulo: MOD, tabla: "productos", registroId: id, accion: "ACTUALIZAR", antes, despues, req });
   return { message: "Producto actualizado correctamente" };

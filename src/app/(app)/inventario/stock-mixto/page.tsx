@@ -1,5 +1,5 @@
-import { SinLote } from "../Paneles";
+import StockPanel from "../StockPaneles";
 
 export default function Page() {
-  return <SinLote mixto />;
+  return <StockPanel mixto />;
 }

@@ -12,5 +12,6 @@ export const POST = con<{ id: string }>("ventas_facturacion|impuestos", "editar"
   if (!f?.cuf) return Response.json({ success: false, message: "La factura no tiene CUF" }, { status: 422 });
   const r = await revertir(f.cuf, { idUsuario: a.usuario.id, req });
   if (r.success) await enviarCorreoDocumento(Number(p.id), "reversion", { idUsuario: a.usuario.id, req });
-  return Response.json(r, { status: r.success ? 200 : 422 });
+  if (r.success) return Response.json({ ...r, message: "Anulación revertida en el SIN. La factura vuelve a estar vigente." });
+  return Response.json({ ...r, message: r.error }, { status: 422 });
 });

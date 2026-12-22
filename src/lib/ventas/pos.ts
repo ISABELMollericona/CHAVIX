@@ -17,7 +17,7 @@ export async function productosPos(p: { search?: string | null; solo_tienda?: bo
       p."Control_inventario" AS control_inventario, p.estado,
       COALESCE((SELECT SUM(st.cantidad_disponible) FROM stock st WHERE st.id_producto = p.id AND st.sucursal_id = ${suc}), 0)::int AS existencia,
       COALESCE((SELECT json_agg(json_build_object('id_stock', lm.id, 'id_lote', lm.id, 'numero_lote', lm.numero_lote, 'fecha_vencimiento', to_char(lm.fecha_vencimiento,'YYYY-MM-DD'),
-        'cantidad_disponible', lm.cantidad_actual, 'dias_vencimiento', (lm.fecha_vencimiento - CURRENT_DATE)) ORDER BY lm.fecha_vencimiento)
+        'cantidad_disponible', lm.cantidad_actual, 'dias_vencimiento', (lm.fecha_vencimiento - (now() AT TIME ZONE 'America/La_Paz')::date)) ORDER BY lm.fecha_vencimiento)
         FROM lotes_medicamentos lm WHERE lm.id_producto = p.id AND lm.sucursal_id = ${suc} AND lm.cantidad_actual > 0), '[]'::json) AS lotes
     FROM productos p
       LEFT JOIN forma_farmaceutica ff ON ff.id = p.id_forma_farmaceutica LEFT JOIN laboratorios l ON l.id = p.id_laboratorio LEFT JOIN marca m ON m.id = p.id_marca
@@ -33,10 +33,11 @@ export async function productosPos(p: { search?: string | null; solo_tienda?: bo
   const data = r.rows.map((x) => {
     const lotes = (x.lotes as { cantidad_disponible: number; dias_vencimiento: number }[]) ?? [];
     const enLotes = lotes.reduce((a, l) => a + l.cantidad_disponible, 0);
-    const sinLote = x.existencia - enLotes;
-    const todos = sinLote > 0 ? [...lotes, { id_stock: 0, numero_lote: "SIN LOTE", fecha_vencimiento: "", cantidad_disponible: sinLote, dias_vencimiento: 0 }] : lotes;
+    // Regla: no existe producto sin lote. El stock sin lote (legado) no se ofrece ni cuenta como vendible hasta regularizarlo
+    // en Inventario → Stock sin lote. (El Laravel original lo mostraba como fila «SIN LOTE».)
+    const todos = lotes;
     const prox = lotes[0] as { fecha_vencimiento?: string; dias_vencimiento?: number } | undefined;
-    return { ...x, precio_venta: x.precio_venta, existencia: Math.max(0, x.existencia), vencimiento: prox?.fecha_vencimiento ?? "", dias_vencimiento: n(prox?.dias_vencimiento), lotes: todos };
+    return { ...x, precio_venta: x.precio_venta, existencia: Math.max(0, Math.min(x.existencia, enLotes)), vencimiento: prox?.fecha_vencimiento ?? "", dias_vencimiento: n(prox?.dias_vencimiento), lotes: todos };
   });
   return { sucursal_id: suc, total_productos: data.length, data };
 }

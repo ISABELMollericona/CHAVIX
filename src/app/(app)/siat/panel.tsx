@@ -1,22 +1,38 @@
 "use client";
 import React from "react";
-import { P, api, btn, box, Tabla, money, RespCompras } from "../compras/ui";
+import { api, Tabla, money, RespCompras } from "../compras/ui";
+import { Cabecera, Card, Estado, EstilosSiat, Icono, Stats } from "./estilos";
+import Modal, { campoM, Codigo, Etiqueta } from "./Modal";
 
+/* eslint-disable @typescript-eslint/no-explicit-any */
 type Tab = "estado" | "pendientes" | "eventos" | "paquetes" | "notas";
-const TABS: [Tab, string][] = [["estado", "Estado SIAT"], ["pendientes", "Contingencia"], ["eventos", "Eventos"], ["paquetes", "Paquetes"], ["notas", "Notas C/D"]];
+const TABS: [Tab, string, string][] = [["pendientes", "Facturas pendientes", "clock-rotate-left"], ["paquetes", "Historial paquetes", "inbox"], ["eventos", "Eventos SIAT", "calendar-days"], ["estado", "Estado del sistema", "arrow-trend-up"], ["notas", "Notas C/D", "file-invoice"]];
+type Ventana = "" | "cuis" | "cufd" | "paquete" | "evento";
 
 export default function PanelSiat() {
-  const [tab, setTab] = React.useState<Tab>("estado");
+  const [tab, setTab] = React.useState<Tab>("pendientes");
   const [msg, setMsg] = React.useState("");
-  const [d, setD] = React.useState<any>({}); // eslint-disable-line @typescript-eslint/no-explicit-any
-  const [rows, setRows] = React.useState<any[]>([]); // eslint-disable-line @typescript-eslint/no-explicit-any
-  const [ev, setEv] = React.useState({ codigo_evento: "1", descripcion: "", inicio: "" });
+  const [d, setD] = React.useState<any>({});
+  const [rows, setRows] = React.useState<any[]>([]);
+  const [ev, setEv] = React.useState({ codigo_evento: "1", descripcion: "", inicio: "", fin: "", pv: "0" });
+  const [modal, setModal] = React.useState<Ventana>("");
+  const [gen, setGen] = React.useState({ id_evento: 0, sector: "1", pv: "0" });
+  const [eventos, setEventos] = React.useState<any[]>([]);
+  const [res, setRes] = React.useState(""); const [busy, setBusy] = React.useState(false);
+  const [xml, setXml] = React.useState<{ id: number; filas: any[] } | null>(null);
+  const abrir = (m: Ventana) => { setRes(""); setModal(m); };
+  const cerrar = React.useCallback(() => setModal(""), []);
+  const cerrarXml = React.useCallback(() => setXml(null), []);
 
+  const [resumen, setResumen] = React.useState<any>({});
+  const [cufd, setCufd] = React.useState<any>(null);
   const cargar = React.useCallback(async () => {
     setRows([]);
+    void api("/api/siat/contingencias/resumen").then((r) => setResumen(r.data ?? {}));
+    void api("/api/siat/panel").then((r) => setCufd(r.data?.cufd ?? null));
     if (tab === "estado") {
-      const [c, e, r] = await Promise.all([api("/api/siat/connection-status"), api("/api/siat-config/estado"), api("/api/siat/contingencias/resumen")]);
-      setD({ con: c.data, cfg: e.data, res: r.data });
+      const [c, e] = await Promise.all([api("/api/siat/connection-status"), api("/api/siat-config/estado")]);
+      setD({ con: c.data, cfg: e.data });
     } else {
       const url = { pendientes: "/api/siat/contingencias/pendientes", eventos: "/api/siat/contingencias/eventos", paquetes: "/api/siat/contingencias/paquetes", notas: "/api/notas-credito-debito/listar" }[tab];
       const r = await api(url); setRows(r.data?.data ?? []);
@@ -28,57 +44,112 @@ export default function PanelSiat() {
     const r = await api(url, method, body);
     setMsg(r.data?.message ?? r.data?.error ?? (r.ok ? "Operación realizada" : "Error")); await cargar();
   };
+  /** Acción de una ventana: la respuesta queda dentro de ella. */
+  const enModal = async (url: string, body?: unknown) => {
+    setBusy(true); setRes("Procesando…");
+    const r = await api(url, "POST", body ?? {});
+    const ok = r.ok && r.data?.success !== false;
+    setRes(r.data?.mensaje ?? r.data?.message ?? r.data?.error ?? (ok ? "Operación realizada" : `Error ${r.status}`));
+    setBusy(false); await cargar(); return ok;
+  };
+  // Como en Laravel: al renovar el CUIS también se pide un CUFD nuevo.
+  const renovarCuis = async (pv: number) => { if (await enModal(`/api/siat/renovar-cuis/${pv}`)) await enModal(`/api/siat/cufd?pv=${pv}`); };
+  const verXml = async (id: number) => { const r = await api(`/api/siat/contingencias/paquete/${id}`); setXml({ id, filas: r.data?.data ?? [] }); };
+  const abrirPaquete = (evento?: any) => {
+    setGen({ id_evento: evento?.id ?? 0, sector: "1", pv: "0" }); abrir("paquete");
+    if (evento) setEventos([evento]); else void api("/api/siat/contingencias/eventos").then((r) => setEventos(r.data?.data ?? []));
+  };
 
   return (
-    <div className="cz-wrap" style={{ padding: 16, display: "flex", flexDirection: "column", height: "100%", gap: 10 }}>
+    <div className="st-wrap cz-wrap">
       <RespCompras />
-      <h2 style={{ color: P, margin: 0 }}>SIAT — Facturación electrónica</h2>
-      <div className="cz-tabs" style={{ display: "flex", gap: 6 }}>
-        {TABS.map(([k, l]) => <button key={k} onClick={() => setTab(k)} style={{ ...btn(tab === k ? P : "#888"), padding: "6px 14px" }}>{l}</button>)}
+      <EstilosSiat />
+      <Cabecera icono="paper-plane" titulo="Contingencias SIAT — Envío por paquete" sub={cufd ? `CUFD activo (vence ${cufd.fecha_vigencia}): ${String(cufd.codigo).slice(0, 32)}…` : "Sin CUFD activo"}>
+        <button type="button" className="st-btn" title="Solicitar un nuevo CUIS a SIAT ahora (también renueva CUFD)" onClick={() => abrir("cuis")}><Icono i="key" />Renovar CUIS</button>
+        <button type="button" className="st-btn" title="Solicitar un nuevo CUFD a SIAT ahora" onClick={() => abrir("cufd")}><Icono i="rotate" />Renovar CUFD</button>
+        <button type="button" className="st-btn" title="Agrupa facturas pendientes en un paquete según sector y punto de venta" onClick={() => abrirPaquete()}><Icono i="box-archive" />Generar paquete</button>
+      </Cabecera>
+      <Stats lista={[["Pendientes de envío", resumen.pendientes ?? "—"], ["En paquete", resumen.en_paquete ?? "—"], ["Enviadas a SIAT", resumen.enviadas ?? "—"]]} />
+      <div className="st-barra cz-tabs">
+        {TABS.map(([k, l, i]) => <button type="button" key={k} className={`st-tab${tab === k ? " on" : ""}`} onClick={() => setTab(k)}><Icono i={i} />{l}</button>)}
+        <button type="button" className="st-btn claro chico" style={{ marginLeft: "auto" }} onClick={() => void cargar()}><Icono i="rotate-right" />Refrescar</button>
       </div>
-      {msg && <div style={{ background: "#eef6ff", padding: 8, borderRadius: 4 }}>{msg}</div>}
+      {msg && <div className="st-msg">{msg}</div>}
 
       {tab === "estado" && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 10 }}>
-          <Card t="Conexión">{d.con?.conectado ? "✅ Conectado" : "❌ Sin conexión"}{d.con?.error ? <div style={{ fontSize: 12 }}>{d.con.error}</div> : null}<div>Ambiente: {d.con?.ambiente ?? "no definido"}</div></Card>
-          <Card t="Credenciales (env)">Token: {d.cfg?.token ? "✔" : "✘"} · NIT: {d.cfg?.nit ? "✔" : "✘"} · Sistema: {d.cfg?.codigo_sistema ? "✔" : "✘"}</Card>
-          <Card t="Contingencia">Pendientes: {d.res?.pendientes ?? 0} · Paquetes: {d.res?.paquetes ?? 0} · Eventos activos: {d.res?.eventos_activos ?? 0}</Card>
-          <div><button style={btn(P)} onClick={() => accion("/api/siat/sincronizar", "POST", {})}>Sincronizar catálogos</button></div>
-        </div>
-      )}
-
-      {tab === "pendientes" && <Tabla cols={["ID", "Factura", "CUF", "Sector", "Estado"]} rows={rows.map((r) => [r.id, r.idFactura ?? r.id_factura, String(r.cuf ?? "").slice(0, 16) + "…", r.codigoDocumentoSector ?? "", r.estadoGeneral ?? ""])} />}
-
-      {tab === "eventos" && (
         <>
-          <div className="cz-bar" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <select style={box} value={ev.codigo_evento} onChange={(e) => setEv({ ...ev, codigo_evento: e.target.value })}>
-              <option value="1">1 · Corte de internet</option><option value="2">2 · Inaccesibilidad SIAT</option><option value="3">3 · Ingreso a zonas sin internet</option>
-              <option value="4">4 · Venta en lugares sin internet</option><option value="5">5 · Virus / falla informática</option><option value="6">6 · Cambio de infraestructura</option><option value="7">7 · Corte de energía</option>
-            </select>
-            <input style={box} type="datetime-local" value={ev.inicio} onChange={(e) => setEv({ ...ev, inicio: e.target.value })} />
-            <input style={{ ...box, width: 260 }} placeholder="Descripción" value={ev.descripcion} onChange={(e) => setEv({ ...ev, descripcion: e.target.value })} />
-            <button style={btn(P)} disabled={!ev.inicio} onClick={() => accion("/api/siat/contingencias/registrar-evento", "POST", { ...ev, codigo_evento: Number(ev.codigo_evento), inicio: new Date(ev.inicio).toISOString() })}>Registrar evento</button>
+          <div className="st-grid">
+            <Card t="Conexión" icono="signal">{d.con?.conectado ? <span className="st-badge ok">Conectado</span> : <span className="st-badge mal">Sin conexión</span>}{d.con?.error ? <div style={{ fontSize: 12 }}>{d.con.error}</div> : null}<div style={{ marginTop: 6 }}>Ambiente: {d.con?.ambiente === 1 ? "Producción" : d.con?.ambiente === 2 ? "Pruebas" : "no definido"}</div></Card>
+            <Card t="Credenciales" icono="id-card">{([["Token", d.cfg?.token], ["NIT", d.cfg?.nit], ["Sistema", d.cfg?.codigo_sistema]] as [string, boolean][]).map(([k, v]) => <span key={k} className={`st-badge ${v ? "ok" : "mal"}`} style={{ marginRight: 6 }}>{v ? "✓" : "✗"} {k}</span>)}</Card>
+            <Card t="Contingencia" icono="triangle-exclamation">Pendientes: {resumen.pendientes ?? 0} · Paquetes: {resumen.paquetes ?? 0} · Eventos activos: {resumen.eventos_activos ?? 0}</Card>
           </div>
-          <Tabla cols={["ID", "Código", "Descripción", "Inicio", "Fin", "Estado", ""]} rows={rows.map((r) => [r.id, r.codigoEvento, r.descripcion, fechaBo(r.fechaInicioEvento), fechaBo(r.fechaFinEvento), r.estadoEvento,
-            <button key="g" style={{ ...btn(P), padding: "3px 10px" }} onClick={() => accion("/api/siat/contingencias/generar-paquete", "POST", { id_evento: r.id })}>Generar paquete</button>])} />
+          <div className="st-barra">
+            <button type="button" className="st-btn" onClick={() => accion("/api/siat/sincronizar", "POST", {})}><Icono i="arrows-rotate" />Sincronizar catálogos</button>
+            <a className="st-enlace" href="/modulo/siat_inspector">Qué se envía al SIAT / ver histórico de envíos →</a>
+          </div>
         </>
       )}
 
-      {tab === "paquetes" && <Tabla cols={["ID", "Evento", "Facturas", "Estado", "Recepción", ""]} rows={rows.map((r) => [r.id, r.eventoId ?? r.idEvento, r.cantidadFacturas, r.estadoPaquete, r.codigoRecepcion ?? "",
-        <span key="a"><button style={{ ...btn(P), padding: "3px 10px" }} onClick={() => accion(`/api/siat/contingencias/enviar-paquete/${r.id}`)}>Enviar</button>{" "}
-          <button style={{ ...btn("#e67e22"), padding: "3px 10px" }} onClick={() => accion(`/api/siat/contingencias/enviar-paquete/${r.id}`, "PUT")}>Validar</button>{" "}
-          <button style={{ ...btn("#c0392b"), padding: "3px 10px" }} onClick={() => confirm("¿Eliminar el paquete?") && accion(`/api/siat/contingencias/paquete/${r.id}`, "DELETE")}>Eliminar</button></span>])} />}
+      {tab === "pendientes" && <Tabla cols={["ID", "Factura", "CUF", "Sector", "Estado"]} rows={rows.map((r) => [r.id, r.idFactura ?? r.id_factura, String(r.cuf ?? "").slice(0, 16) + "…", r.codigoDocumentoSector ?? "", <Estado key="e" v={r.estadoGeneral} />])} />}
 
-      {tab === "notas" && <Tabla cols={["Nro", "Tipo", "Fecha", "Factura", "Cliente", "Total", "SIAT", ""]} rows={rows.map((r) => [r.nro_nota, r.tipo, r.fecha_nota, r.factura_no, r.nombre_razon_social, money(r.total_devolucion), r.estado_siat ?? "—",
-        <span key="a"><button style={{ ...btn("#e67e22"), padding: "3px 10px" }} onClick={() => accion(`/api/notas-credito-debito/${r.id}/reintentar-siat`)}>Reintentar</button>{" "}
-          <button style={{ ...btn("#c0392b"), padding: "3px 10px" }} onClick={() => confirm("¿Anular la nota en SIAT?") && accion(`/api/notas-credito-debito/${r.id}/anular`, "POST", { codigo_motivo: 1 })}>Anular</button></span>])} />}
+      {tab === "eventos" && (
+        <>
+          <div><button type="button" className="st-btn" onClick={() => abrir("evento")}><Icono i="plus" />Registrar evento</button></div>
+          <Tabla cols={["ID", "Código", "Descripción", "Inicio", "Fin", "Estado", ""]} rows={rows.map((r) => [r.id, r.codigoEvento, r.descripcion, fechaBo(r.fechaInicioEvento), fechaBo(r.fechaFinEvento), <Estado key="e" v={r.estadoEvento} />,
+            <button type="button" key="g" className="st-btn chico" onClick={() => abrirPaquete(r)}>Generar paquete</button>])} />
+        </>
+      )}
+
+      {tab === "paquetes" && <Tabla cols={["ID", "Evento", "Facturas", "Estado", "Recepción", ""]} rows={rows.map((r) => [r.id, r.idEvento, r.cantidadFacturas, <Estado key="e" v={r.estadoPaquete} />, r.codigoRecepcion ?? "",
+        <span key="a" style={{ display: "inline-flex", gap: 4 }}><button type="button" className="st-btn chico" onClick={async () => await confirm(`¿Enviar el paquete #${r.id} al SIAT ahora?`) && accion(`/api/siat/contingencias/enviar-paquete/${r.id}`)}>Enviar</button>
+          <button type="button" className="st-btn chico ambar" onClick={async () => await confirm(`¿Validar la recepción del paquete #${r.id} en SIAT?`) && accion(`/api/siat/contingencias/enviar-paquete/${r.id}`, "PUT")}>Validar</button>
+          <button type="button" className="st-btn chico claro" title="Ver XML de facturas" onClick={() => verXml(Number(r.id))}>XML</button>
+          <button type="button" className="st-btn chico rojo" onClick={async () => await confirm(`¿Eliminar el paquete #${r.id} permanentemente?\nSolo se eliminan paquetes no recibidos por SIAT.`) && accion(`/api/siat/contingencias/paquete/${r.id}`, "DELETE")}>Eliminar</button></span>])} />}
+
+      {tab === "notas" && <Tabla cols={["Nro", "Tipo", "Fecha", "Factura", "Cliente", "Total", "SIAT", ""]} rows={rows.map((r) => [r.nro_nota, r.tipo, r.fecha_nota, r.factura_no, r.nombre_razon_social, money(r.total_devolucion), <Estado key="e" v={r.estado_siat} />,
+        <span key="a" style={{ display: "inline-flex", gap: 4 }}><button type="button" className="st-btn chico ambar" onClick={() => accion(`/api/notas-credito-debito/${r.id}/reintentar-siat`)}>Reintentar</button>
+          <button type="button" className="st-btn chico rojo" onClick={async () => await confirm("¿Anular la nota en SIAT?") && accion(`/api/notas-credito-debito/${r.id}/anular`, "POST", { codigo_motivo: 1 })}>Anular</button></span>])} />}
+
+      {(modal === "cuis" || modal === "cufd") && (
+        <Modal titulo={modal === "cuis" ? "Renovar CUIS" : "Renovar CUFD"} onClose={cerrar}>
+          <p>¿Para qué punto de venta deseas renovar el {modal.toUpperCase()}?</p>
+          <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
+            {[0, 1].map((pv) => <button key={pv} className="st-btn" disabled={busy} onClick={() => (modal === "cuis" ? renovarCuis(pv) : enModal(`/api/siat/cufd?pv=${pv}`))}>PV {pv}</button>)}
+          </div>
+          {res && <p style={{ marginTop: 12 }}>{res}</p>}
+        </Modal>)}
+      {modal === "paquete" && (
+        <Modal titulo="Generar paquete" onClose={cerrar}>
+          <Etiqueta t="EVENTO">
+            <select style={campoM} value={gen.id_evento} onChange={(e) => setGen({ ...gen, id_evento: Number(e.target.value) })}>
+              <option value={0}>Seleccione un evento registrado…</option>
+              {eventos.filter((e) => e.codigoRecepcion).map((e) => <option key={e.id} value={e.id}>#{e.id} · {e.descripcion}</option>)}
+            </select></Etiqueta>
+          <Etiqueta t="SECTOR DOCUMENTO"><select style={campoM} value={gen.sector} onChange={(e) => setGen({ ...gen, sector: e.target.value })}><option value="1">1 · Factura compra-venta</option><option value="35">35 · Compra-venta bonificaciones</option></select></Etiqueta>
+          <Etiqueta t="PUNTO DE VENTA"><input style={campoM} type="number" min={0} value={gen.pv} onChange={(e) => setGen({ ...gen, pv: e.target.value })} /></Etiqueta>
+          <button className="st-btn" disabled={busy || !gen.id_evento} onClick={() => enModal("/api/siat/contingencias/generar-paquete", { id_evento: gen.id_evento, sector: Number(gen.sector), pv: Number(gen.pv) })}>Generar paquete</button>
+          {res && <p style={{ marginTop: 12 }}>{res}</p>}
+        </Modal>)}
+      {modal === "evento" && (
+        <Modal titulo="Registrar evento significativo" onClose={cerrar}>
+          <Etiqueta t="TIPO DE EVENTO">
+            <select style={campoM} value={ev.codigo_evento} onChange={(e) => setEv({ ...ev, codigo_evento: e.target.value })}>
+              <option value="1">1 · Corte de internet</option><option value="2">2 · Inaccesibilidad SIAT</option><option value="3">3 · Ingreso a zonas sin internet</option>
+              <option value="4">4 · Venta en lugares sin internet</option><option value="5">5 · Virus / falla informática</option><option value="6">6 · Cambio de infraestructura</option><option value="7">7 · Corte de energía</option>
+            </select></Etiqueta>
+          <Etiqueta t="INICIO"><input style={campoM} type="datetime-local" value={ev.inicio} onChange={(e) => setEv({ ...ev, inicio: e.target.value })} /></Etiqueta>
+          <Etiqueta t="FIN (vacío = ahora)"><input style={campoM} type="datetime-local" value={ev.fin} onChange={(e) => setEv({ ...ev, fin: e.target.value })} /></Etiqueta>
+          <Etiqueta t="PUNTO DE VENTA"><input style={campoM} type="number" min={0} value={ev.pv} onChange={(e) => setEv({ ...ev, pv: e.target.value })} /></Etiqueta>
+          <Etiqueta t="DESCRIPCIÓN"><input style={campoM} value={ev.descripcion} onChange={(e) => setEv({ ...ev, descripcion: e.target.value })} /></Etiqueta>
+          <button className="st-btn" disabled={busy || !ev.inicio} onClick={() => enModal("/api/siat/contingencias/registrar-evento", { codigo_evento: Number(ev.codigo_evento), descripcion: ev.descripcion, pv: Number(ev.pv), inicio: new Date(ev.inicio).toISOString(), ...(ev.fin ? { fin: new Date(ev.fin).toISOString() } : {}) })}>Registrar evento</button>
+          {res && <p style={{ marginTop: 12 }}>{res}</p>}
+        </Modal>)}
+      {xml && (
+        <Modal titulo={`XML de las facturas del paquete #${xml.id}`} ancho={820} onClose={cerrarXml}>
+          {xml.filas.length ? xml.filas.map((f) => <details key={f.id} style={{ marginBottom: 6 }}><summary style={{ cursor: "pointer" }}>Factura #{f.idFactura} · {String(f.cuf ?? "").slice(0, 24)}…</summary><Codigo texto={f.xmlGenerado ?? ""} /></details>) : <p>El paquete no tiene facturas.</p>}
+        </Modal>)}
     </div>
   );
-}
-
-function Card({ t, children }: { t: string; children: React.ReactNode }) {
-  return <div style={{ border: "1px solid #ddd", borderRadius: 6, padding: 12 }}><div style={{ fontWeight: 700, color: P, marginBottom: 6 }}>{t}</div>{children}</div>;
 }
 
 function fechaBo(v: unknown): string {

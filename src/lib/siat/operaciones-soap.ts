@@ -8,7 +8,8 @@ export type Ident = { nit: string | number; cuis?: string; codigoSucursal?: numb
 // ─── FacturacionCodigos ───
 export async function verificarComunicacion(servicio: "codigos" | "compra_venta" | "operaciones" = "codigos") {
   const r = await llamar(servicio, "verificarComunicacion", "");
-  const ret = r.return ?? r;
+  // El SIN responde {RespuestaComunicacion:{transaccion,...}}; sin desenvolverlo `ok` era siempre false
+  const ret = r.RespuestaComunicacion ?? r.return ?? r;
   return { ok: ret?.transaccion === true, mensajes: textoMensajes(ret), raw: r };
 }
 

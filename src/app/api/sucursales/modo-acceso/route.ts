@@ -1,15 +1,18 @@
 import { NextResponse } from "next/server";
 import { autorizarAdmin } from "@/lib/auth/guard";
+import { exigirCodigo } from "@/lib/comunes/guard-oculto";
 import { auditar } from "@/lib/nucleo/auditar";
 import { leerJson, validacion } from "@/lib/nucleo/http";
 import { CFG_MODO_ACCESO, multisucursalHabilitado } from "@/lib/nucleo/sucursales-modo";
 import { establecerConfig } from "@/lib/nucleo/configuraciones";
 import { modoAcceso } from "@/lib/nucleo/sucursales";
 
-export async function GET() {
+export async function GET(req: Request) {
   if (!(await multisucursalHabilitado())) return NextResponse.json({ message: "No encontrado." }, { status: 404 });
   const a = await autorizarAdmin();
   if ("res" in a) return a.res;
+  const sinCodigo = await exigirCodigo(a.ok.usuario.id, req);
+  if (sinCodigo) return sinCodigo;
   return NextResponse.json({ success: true, modo_acceso: await modoAcceso() });
 }
 
@@ -17,6 +20,8 @@ export async function POST(req: Request) {
   if (!(await multisucursalHabilitado())) return NextResponse.json({ message: "No encontrado." }, { status: 404 });
   const a = await autorizarAdmin();
   if ("res" in a) return a.res;
+  const sinCodigo = await exigirCodigo(a.ok.usuario.id, req);
+  if (sinCodigo) return sinCodigo;
   const b = await leerJson(req);
   if (!["asignacion", "libre"].includes(String(b.modo_acceso))) return validacion({ modo_acceso: ["El modo de acceso seleccionado es inválido."] });
   const antes = await modoAcceso();

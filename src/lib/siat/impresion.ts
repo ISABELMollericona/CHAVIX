@@ -6,6 +6,8 @@ import { datosEmpresaImpresion } from "./empresa-impresion";
 import { numeroEnLetras } from "./letras";
 import { urlQr } from "./config";
 import { num, round } from "./numeros";
+import { mapearFormaPago } from "./xml-factura";
+import { htmlNotaVentaCarta } from "@/lib/impresion/ventas-carta";
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const f2 = (n: number, d = 2) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -24,20 +26,24 @@ export async function cargarDocumento(id: number) {
   const detalles = xml.detalles.map((x) => {
     const bruto = x.cantidad * x.precioUnitario;
     const subt = round(bruto - x.descuentoValor, 2);
-    return { codigo: x.producto?.codigo ?? x.idProducto, nombre: x.producto?.nombreComercial ?? "Producto", unidad: x.producto?.unidadCodigoSiat ?? "Unidad", cantidad: x.cantidad, precio: x.precioUnitario, descuento: x.descuentoValor, subtotal: subt };
+    return { codigo: x.producto?.codigo ?? x.idProducto, nombre: x.producto?.nombreComercial ?? "Producto", unidad: x.producto?.unidadCodigoSiat ?? "Unidad", lote: x.numeroLote ?? null, vencimiento: x.fechaVencimiento ? String(x.fechaVencimiento).slice(0, 10).split("-").reverse().join("/") : null, cantidad: x.cantidad, precio: x.precioUnitario, descuento: x.descuentoValor, subtotal: subt };
   });
   const total = num(f.total);
   const fueraDeLinea = f.codigoEmisionSiat === 2 || sf?.codigo_emision === 2;
-  return { f, xml, emp, esFactura: !esNotaVenta, esNotaVenta, detalles, total, letras: numeroEnLetras(total), sf, fueraDeLinea,
+  // RECHAZADA por el SIN: el documento NO existe fiscalmente; no debe imprimirse como factura válida (sin QR ni crédito fiscal)
+  const rechazada = !esNotaVenta && f.estadoSiat === "RECHAZADA";
+  return { f, xml, emp, esFactura: !esNotaVenta, esNotaVenta, rechazada, detalles, total, letras: numeroEnLetras(total), sf, fueraDeLinea,
     numeroImpreso: String(esNotaVenta ? f.id : xml.numeroSiat).padStart(7, "0"),
     fecha: (f.fechaEmision ?? f.createdAt) ? new Date((f.fechaEmision ?? f.createdAt) as Date) : null };
 }
+
+const AVISO_RECHAZADA = '<div style="border:3px solid #b91c1c;color:#b91c1c;text-align:center;padding:6px;margin:6px 0;font-weight:bold;font-size:13px">NO VÁLIDO<br>RECHAZADO POR IMPUESTOS (SIN)<br>NO ENTREGAR — SIN DERECHO A CRÉDITO FISCAL</div>';
 
 const fechaBo = (d: Date | null) => (d ? new Date(d.getTime() - 4 * 3600_000).toISOString().replace("T", " ").slice(0, 16).replace(/(\d{4})-(\d\d)-(\d\d)/, "$3/$2/$1") : "No registrada");
 
 async function qrDataUri(doc: NonNullable<DocImpresion>): Promise<string | null> {
   const { f, emp } = doc;
-  if (!doc.esFactura || !f.cuf || !emp.nit) return null;
+  if (!doc.esFactura || doc.rechazada || !f.cuf || !emp.nit) return null;
   const t = f.fechaEmision ? new Date(f.fechaEmision.getTime() - 4 * 3600_000).toISOString().replace(/\D/g, "").slice(0, 14) : "";
   const url = `${urlQr()}?nit=${emp.nit}&cuf=${encodeURIComponent(f.cuf)}&numero=${f.numeroFacturaCafc ?? doc.xml.numeroSiat}&t=${t}`;
   return QRCode.toDataURL(url, { margin: 0, width: 180 });
@@ -49,13 +55,15 @@ export function urlQrFactura(doc: NonNullable<DocImpresion>) {
   return `${urlQr()}?nit=${emp.nit}&cuf=${encodeURIComponent(f.cuf ?? "")}&numero=${f.numeroFacturaCafc ?? doc.xml.numeroSiat}&t=${t}`;
 }
 
-const LEY = "ESTA FACTURA CONTRIBUYE AL DESARROLLO DEL PAÍS, EL USO ILÍCITO SERÁ SANCIONADO PENALMENTE DE ACUERDO A LEY";
-const LEY_OFF = "Este documento es la Representación Gráfica de un Documento Fiscal Digital emitido fuera de línea, verifique su envío con su proveedor o en la página web www.impuestos.gob.bo";
-const LEY_ON = "Este documento es la Representación Gráfica de un Documento Fiscal Digital emitido en una modalidad de facturación en línea";
+export const LEY = "ESTA FACTURA CONTRIBUYE AL DESARROLLO DEL PAÍS, EL USO ILÍCITO SERÁ SANCIONADO PENALMENTE DE ACUERDO A LEY";
+export const LEY_OFF = "Este documento es la Representación Gráfica de un Documento Fiscal Digital emitido fuera de línea, verifique su envío con su proveedor o en la página web www.impuestos.gob.bo";
+export const LEY_ON = "Este documento es la Representación Gráfica de un Documento Fiscal Digital emitido en una modalidad de facturación en línea";
 
 function bannerSiat(doc: NonNullable<DocImpresion>) {
   const { f, sf } = doc;
-  if (f.estadoSiat === "VALIDADA") return `<div style="background:#d1fae5;border-left:4px solid #10b981;padding:6px"><strong>ENVIADO A IMPUESTOS (SIAT)</strong><br>Estado: ${esc(f.estadoSiat)}<br>Código Recepción: ${esc(f.codigoRecepcion ?? "N/A")}</div>`;
+  if (f.estadoSiat === "VALIDADA" || f.estadoSiat === "REVERTIDA") return `<div style="background:#d1fae5;border-left:4px solid #10b981;padding:6px"><strong>ENVIADO A IMPUESTOS (SIAT)</strong><br>Estado: ${esc(f.estadoSiat)}<br>Código Recepción: ${esc(f.codigoRecepcion ?? "N/A")}</div>`;
+  if (f.estadoSiat === "RECHAZADA")
+    return `<div style="background:#fee2e2;border-left:4px solid #ef4444;padding:6px"><strong>RECHAZADA POR IMPUESTOS — DOCUMENTO NO VÁLIDO</strong><br>${sf?.mensaje_error ? esc(sf.mensaje_error) : ""}${sf?.codigo_error_siat ? `<br>Código error SIAT: ${esc(sf.codigo_error_siat)}` : ""}<br>No entregar al cliente; corregir los datos y emitir una nueva factura.</div>`;
   if (["PENDIENTE_OFFLINE", "PENDIENTE_SIAT", "FUERA_DE_LINEA", "EN_PAQUETE", "ENVIADA", "ACEPTADA"].includes(f.estadoSiat ?? "") || f.estado === "PENDIENTE_SIAT")
     return `<div style="background:#ffedd5;border-left:4px solid #f97316;padding:6px"><strong>EMITIDA FUERA DE LÍNEA — PENDIENTE DE ENVÍO POR PAQUETE</strong><br>Estado: ${esc(f.estadoSiat)}<br>La factura es válida y su CUF es definitivo. Se enviará a SIAT en un paquete al cerrarse la contingencia.</div>`;
   if (f.estadoSiat && f.estadoSiat !== "PENDIENTE")
@@ -81,42 +89,90 @@ export async function htmlTicket(doc: NonNullable<DocImpresion>, o: { paraPdf?: 
   const anulada = f.estado === "ANULADA" ? `<div style="text-align:center;font-weight:bold;font-size:14px;margin:4px 0">*** ANULADA ***</div>${f.motivoAnulacion ? `<div style="text-align:center;font-size:10px">MOTIVO: ${esc(f.motivoAnulacion)}</div>` : ""}<hr>` : "";
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esNotaVenta ? "Nota de venta" : "Factura"} ${doc.numeroImpreso}</title>
 <style>@page{margin:2mm}body{font-family:Arial,Helvetica,sans-serif;font-size:11px;width:${o.anchoMm ?? 80}mm;margin:0 auto;padding:2mm;color:#000}hr{border:0;border-top:1px dashed #000;margin:4px 0}table{border-collapse:collapse}.c{text-align:center}.no-print{margin-top:12px;font-size:9px}@media print{.no-print{display:none}}@media screen and (max-width:1023.98px){body{width:auto;max-width:${o.anchoMm ?? 80}mm;box-sizing:border-box;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}.no-print{position:sticky;bottom:0;background:#fff;padding:6px 0}.no-print button{min-height:44px;min-width:140px;font-size:16px}}</style></head><body>
-<div class="c"><h2 style="margin:0"><strong>${esNotaVenta ? "NOTA DE VENTA" : "FACTURA"}</strong></h2>${esFactura ? '<p style="font-size:10px;margin:0 0 4px"><strong>(Con Derecho a Crédito Fiscal)</strong></p>' : ""}
+<div class="c"><h2 style="margin:0"><strong>${esNotaVenta ? "NOTA DE VENTA" : "FACTURA"}</strong></h2>${doc.rechazada ? AVISO_RECHAZADA : esFactura ? '<p style="font-size:10px;margin:0 0 4px"><strong>(Con Derecho a Crédito Fiscal)</strong></p>' : ""}
 <p style="font-size:11px;font-weight:700;margin:0 0 2px">${esc(emp.nombre)}</p><p style="margin:0"><strong>Sucursal No. ${esc(emp.sucursalNumero)}</strong></p><p style="margin:0"><strong>No. Punto de Venta ${f.codigoPuntoVenta ?? 0}</strong></p>
 ${emp.direccion ? `<p style="font-size:10px;margin:2px 0 0"><strong>${esc(emp.direccion)}</strong></p>` : ""}${emp.telefono ? `<p style="font-size:10px;margin:0"><strong>Tel. ${esc(emp.telefono)}</strong></p>` : ""}${emp.ciudad ? `<p style="font-size:10px;margin:0"><strong>${esc(emp.ciudad)} - Bolivia</strong></p>` : ""}</div><hr>
 <div class="c"><strong>NIT: ${esc(emp.nit)}</strong><br><strong>${esNotaVenta ? "NOTA DE VENTA N°:" : "FACTURA N°:"} ${doc.numeroImpreso}</strong></div>
-${esFactura ? (cuf ? `<div style="font-size:10px"><strong>CÓD. AUTORIZACIÓN:</strong><div style="word-break:break-all;font-size:9px">${esc(cuf)}</div></div>` : `<div class="c"><strong>SIAT: PENDIENTE DE AUTORIZACIÓN</strong></div>`) : ""}<hr>
+${doc.rechazada ? "" : esFactura ? (cuf ? `<div style="font-size:10px"><strong>CÓD. AUTORIZACIÓN:</strong><div style="word-break:break-all;font-size:9px">${esc(cuf)}</div></div>` : `<div class="c"><strong>SIAT: PENDIENTE DE AUTORIZACIÓN</strong></div>`) : ""}<hr>
 <div><strong>NOMBRE/RAZÓN SOCIAL:</strong> <strong>${esc(f.clienteNombre ?? doc.xml.cliente?.nombre ?? "CONSUMIDOR FINAL")}</strong></div><div><strong>NIT/CI/CEX:</strong> <strong>${esc(nitImpreso)}</strong></div>
 ${f.nitInvalido ? '<div class="c"><strong>NIT NO VÁLIDO</strong></div>' : ""}${doc.xml.cliente?.complemento ? `<div><strong>COMPLEMENTO:</strong> ${esc(doc.xml.cliente.complemento)}</div>` : ""}
 <div><strong>COD. CLIENTE:</strong> <strong>${esc(nitImpreso)}</strong></div><div><strong>FECHA DE EMISIÓN:</strong> <strong>${fechaBo(doc.fecha)}</strong></div><hr>${anulada}
 <div class="c" style="font-weight:bold">DETALLE</div>${items}<hr>
-<table style="width:100%">${fila("SUBTOTAL", subtotalGeneral)}${fila("DESCUENTO", descTotal)}${fila("TOTAL", total)}${fila("MONTO A PAGAR", total)}${esFactura ? fila("IMPORTE BASE CRÉDITO FISCAL", total) : ""}</table><hr>
+<table style="width:100%">${fila("SUBTOTAL", subtotalGeneral)}${fila("DESCUENTO", descTotal)}${fila("TOTAL", total)}${fila("MONTO A PAGAR", total)}${esFactura && !doc.rechazada ? fila("IMPORTE BASE CRÉDITO FISCAL", total) : ""}</table><hr>
 <div class="c" style="font-size:10px"><strong>Son: ${esc(doc.letras)}</strong></div><hr>
-${esFactura ? `<div class="c" style="font-size:10px"><strong>${LEY}</strong></div>${f.leyendaSeleccionada ? `<div class="c" style="font-size:9px;margin:6px 0"><strong>${esc(f.leyendaSeleccionada)}</strong></div>` : ""}
+${esFactura && !doc.rechazada ? `<div class="c" style="font-size:10px"><strong>${LEY}</strong></div>${f.leyendaSeleccionada ? `<div class="c" style="font-size:9px;margin:6px 0"><strong>${esc(f.leyendaSeleccionada)}</strong></div>` : ""}
 <div class="c" style="font-size:9px;font-style:italic;margin:6px 0"><strong>"${doc.fueraDeLinea ? LEY_OFF : LEY_ON}"</strong></div>${qr ? `<div class="c"><img src="${qr}" alt="QR SIAT" style="width:80px;height:80px"></div>` : ""}` : ""}
 ${esFactura && !o.paraPdf ? `<div class="no-print">${bannerSiat(doc)}</div>` : ""}<div class="c" style="font-size:10px;margin:6px 0"><strong>${esc(emp.footer)}</strong></div>
 ${o.paraPdf ? "" : `<div class="no-print c"><button onclick="window.print()">Imprimir</button></div><script>if(new URLSearchParams(location.search).get('autoprint')==='1')setTimeout(()=>window.print(),400)</script>`}
 </body></html>`;
 }
 
-/** HTML tamaño carta (versión simplificada de letter.blade.php: mismos datos fiscales y totales). */
+/** HTML tamaño carta: mismo diseño que letter.blade.php (cabecera con logo, bloque fiscal, cliente, tabla azul, totales, firmas + QR, pie). */
 export async function htmlCarta(doc: NonNullable<DocImpresion>) {
+  if (doc.esNotaVenta) return htmlNotaVentaCarta(doc); // nota de venta: formato de informe (sin firmas ni QR)
   const { f, emp, esFactura, esNotaVenta, detalles, total } = doc;
   const dec = emp.decimales;
+  const valida = esFactura && !doc.rechazada;
   const qr = await qrDataUri(doc).catch(() => null);
-  const filas = detalles.map((d) => `<tr><td>${esc(d.codigo)}</td><td>${esc(d.nombre)}</td><td>${esc(d.unidad)}</td><td style="text-align:right">${f2(d.cantidad)}</td><td style="text-align:right">${f2(d.precio, dec)}</td><td style="text-align:right">${f2(d.descuento, dec)}</td><td style="text-align:right">${f2(d.subtotal, dec)}</td></tr>`).join("");
-  const sub = detalles.reduce((s, d) => s + d.subtotal + d.descuento, 0), desc = detalles.reduce((s, d) => s + d.descuento, 0) + num(f.descuentoValor);
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esNotaVenta ? "Nota de venta" : "Factura"} ${doc.numeroImpreso}</title>
-<style>@page{size:letter;margin:12mm}body{font-family:Arial,sans-serif;font-size:12px;max-width:190mm;margin:0 auto;color:#000}table{border-collapse:collapse;width:100%}th,td{padding:4px 6px}th{background:#eee;border-bottom:1px solid #000;text-align:left}td{border-bottom:1px solid #ddd}.h{display:flex;justify-content:space-between;gap:12px}.no-print{margin:10px 0}@media print{.no-print{display:none}}@media screen and (max-width:1023.98px){body{max-width:100%;box-sizing:border-box;padding:8px;font-size:13px;overflow-wrap:anywhere}.h{flex-wrap:wrap}.h>div{max-width:100%!important}table:not([style*="60mm"]){display:block;overflow-x:auto;white-space:nowrap}table[style*="60mm"]{width:100%!important;max-width:100%}img{max-width:100%;height:auto}.no-print{position:sticky;bottom:0;background:#fff;padding:6px 0}.no-print button{min-height:44px;min-width:140px;font-size:16px}}</style></head><body>
-<div class="h"><div><h2 style="margin:0">${esc(emp.nombre)}</h2><div>Sucursal No. ${esc(emp.sucursalNumero)} · Punto de Venta ${f.codigoPuntoVenta ?? 0}</div><div>${esc(emp.direccion)}</div><div>Tel. ${esc(emp.telefono)} ${esc(emp.ciudad)}</div></div>
-<div style="text-align:right"><h1 style="margin:0">${esNotaVenta ? "NOTA DE VENTA" : "FACTURA"}</h1>${esFactura ? "<div>(Con Derecho a Crédito Fiscal)</div>" : ""}<div><b>NIT:</b> ${esc(emp.nit)}</div><div><b>N°:</b> ${doc.numeroImpreso}</div>${esFactura ? `<div style="word-break:break-all;max-width:75mm"><b>CÓD. AUTORIZACIÓN:</b> ${esc(f.cuf ?? "PENDIENTE")}</div>` : ""}</div></div><hr>
-<div><b>Fecha de emisión:</b> ${fechaBo(doc.fecha)}</div><div><b>Nombre/Razón social:</b> ${esc(f.clienteNombre ?? doc.xml.cliente?.nombre ?? "CONSUMIDOR FINAL")}</div><div><b>NIT/CI/CEX:</b> ${esc(f.clienteNitCi ?? doc.xml.cliente?.nit_ci ?? "1")} ${f.nitInvalido ? "<b>(NIT NO VÁLIDO)</b>" : ""}</div>
-${f.estado === "ANULADA" ? '<h2 style="text-align:center;color:#b00">*** ANULADA ***</h2>' : ""}
-<table style="margin-top:8px"><thead><tr><th>Código</th><th>Descripción</th><th>Unidad</th><th>Cant.</th><th>P. Unit.</th><th>Desc.</th><th>Subtotal</th></tr></thead><tbody>${filas}</tbody></table>
-<table style="width:60mm;margin-left:auto;margin-top:8px"><tr><td>SUBTOTAL Bs</td><td style="text-align:right">${f2(sub, dec)}</td></tr><tr><td>DESCUENTO Bs</td><td style="text-align:right">${f2(desc, dec)}</td></tr><tr><td><b>TOTAL Bs</b></td><td style="text-align:right"><b>${f2(total, dec)}</b></td></tr>${esFactura ? `<tr><td>IMPORTE BASE CRÉDITO FISCAL Bs</td><td style="text-align:right">${f2(total, dec)}</td></tr>` : ""}</table>
-<div style="margin-top:8px"><b>Son:</b> ${esc(doc.letras)}</div>
-${esFactura ? `<div class="h" style="margin-top:12px;align-items:flex-end"><div style="font-size:11px"><b>${LEY}</b><br><i>"${doc.fueraDeLinea ? LEY_OFF : LEY_ON}"</i>${f.leyendaSeleccionada ? `<br>${esc(f.leyendaSeleccionada)}` : ""}</div>${qr ? `<img src="${qr}" style="width:30mm;height:30mm">` : ""}</div>` : ""}
-<div class="no-print">${esFactura ? bannerSiat(doc) : ""}<button onclick="window.print()">Imprimir</button></div></body></html>`;
+  const bo = (d: Date | null) => (d ? new Date(d.getTime() - 4 * 3600_000) : null);
+  const fmt = (d: Date | null, seg = true) => { const b = bo(d); if (!b) return "No registrada"; const p = (n: number) => String(n).padStart(2, "0"); return `${p(b.getUTCDate())}/${p(b.getUTCMonth() + 1)}/${b.getUTCFullYear()} ${p(b.getUTCHours())}:${p(b.getUTCMinutes())}${seg ? ":" + p(b.getUTCSeconds()) : ""}`; };
+  const img = (s: string) => (!s ? "" : /^(data:|https?:)/i.test(s) ? s : "/" + s.replace(/^public\//, "").replace(/^\/+/, ""));
+  const logo = emp.incluirLogo ? img(emp.logo) : "";
+  const marca = img(emp.fondoCarta || emp.logo);
+  const sucursal = emp.sucursalNumero === "0" ? "Casa Matriz" : "Sucursal " + emp.sucursalNumero;
+  const nit = f.clienteNitCi || doc.xml.cliente?.nit_ci || "1";
+  const metodos: Record<number, string> = { 1: "Efectivo", 2: "Tarjeta Débito", 3: "Tarjeta Crédito", 4: "Cheque", 5: "Transferencia Bancaria", 6: "QR", 7: "Otro" };
+  const metodo = (metodos[mapearFormaPago(f.formaPago)] ?? "Efectivo").toUpperCase();
+  const filas = detalles.map((d) => `<tr><td><div class="prod-code">${esc(d.codigo)}</div></td><td>${emp.nombresNegrita ? `<strong class="prod-desc">${esc(d.nombre)}</strong>` : `<div class="prod-desc">${esc(d.nombre)}</div>`}<div class="prod-extra">Unidad de medida: ${esc(d.unidad)}</div>${d.lote ? `<div class="prod-extra">Lote: ${esc(d.lote)}</div>` : ""}${d.vencimiento ? `<div class="prod-extra">Venc: ${esc(d.vencimiento)}</div>` : ""}${d.subtotal <= 0 && d.descuento > 0 ? '<div class="prod-extra"><strong>BONIFICACIÓN</strong></div>' : ""}</td><td class="c">${f2(d.cantidad)}</td><td class="r">${f2(d.precio, dec)}</td><td class="r">${d.descuento > 0 ? "-" + f2(d.descuento, dec) : f2(0, dec)}</td><td class="r">${f2(d.subtotal, dec)}</td></tr>`).join("");
+  const desc = detalles.reduce((s, d) => s + d.descuento, 0) + num(f.descuentoValor);
+  const cod = valida ? `<div><strong>COD. AUTORIZACIÓN:</strong><span class="authorization-value">${esc(f.cuf ?? "PENDIENTE DE SIAT")}</span></div>` : "";
+  const css = `*{margin:0;padding:0;box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;font-size:10px;background:#d6d6d6;color:#111}
+@page{size:8.5in 11in;margin:12mm 15mm 10mm}
+.page{background:#fff;width:215.9mm;min-height:279.4mm;margin:16px auto;padding:12mm 15mm 10mm;box-shadow:0 2px 16px rgba(0,0,0,.25);position:relative;display:flex;flex-direction:column}
+.page>.body{flex:1}
+.products-watermark{position:absolute;z-index:0;left:50%;top:0;width:145mm;max-height:82mm;object-fit:contain;opacity:.24;transform:translateX(-50%);pointer-events:none}
+.document-title{margin:8px 0 10px;font-size:16px;font-weight:700;text-align:center;text-transform:uppercase}
+.doc-header{display:flex;justify-content:space-between;align-items:flex-start;gap:22px;margin-bottom:12px}
+.header-left{flex:1;display:flex;gap:12px;align-items:flex-start}.header-logo img{max-height:62px;max-width:72px;object-fit:contain}
+.company-name{font-size:10px;font-weight:700;text-transform:uppercase;margin-bottom:1px}.company-meta{font-size:8px;line-height:1.35}.company-meta strong{font-weight:400}
+.header-right{width:205px;padding-top:1px;flex-shrink:0}.header-right>div{display:grid;grid-template-columns:90px 1fr;gap:5px;margin-bottom:4px;font-size:8px;line-height:1.25}.header-right strong{font-weight:700}.authorization-value{overflow-wrap:anywhere}
+.stamp-anulada{position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-28deg);color:rgba(192,57,43,.38);font-size:20mm;font-weight:900;letter-spacing:2mm;white-space:nowrap;pointer-events:none}
+.products-table-wrap{position:relative}
+.buyer-row{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:10px 0 24px;font-size:8px;line-height:1.65}
+.nit-invalido{display:inline-block;margin-left:4px;padding:0 3px;border:1px solid #000;font-size:7.5px;font-weight:700;text-transform:uppercase;white-space:nowrap}
+.products-table{position:relative;z-index:1;width:100%;border-collapse:collapse;margin-bottom:8px;font-size:8px;table-layout:fixed}
+.products-table thead th{background:#355a93!important;color:#fff!important;padding:4px 5px;text-align:center;font-weight:700;font-size:7.5px;text-transform:uppercase;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.products-table thead th.r{text-align:right}.products-table tbody td{padding:2px 4px;border-bottom:1px dotted #222;vertical-align:top;overflow-wrap:anywhere}.products-table tbody tr{page-break-inside:avoid}.r{text-align:right}.c{text-align:center}
+.prod-code{font-size:7.5px}.prod-extra{font-size:7px;color:#555;margin-top:1px}
+.totals-wrap{position:relative;z-index:1;display:flex;justify-content:flex-end;margin-bottom:8px;page-break-inside:avoid}.totals-box{min-width:165px}
+.t-row{display:flex;justify-content:space-between;gap:12px;padding:4px 8px;font-size:8px;margin-bottom:3px;background:#355a93;color:#fff;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.t-row.total{font-size:9px;padding:5px 8px}.letras-row{font-size:8px;color:#444;font-style:italic}.letras-row strong{color:#355a93;font-style:normal}
+.footer-block{margin-top:24px;page-break-inside:avoid}
+.legal-box{margin-bottom:10px}.leyenda-text{font-size:7px;font-style:italic;text-align:center;margin-bottom:3px}.modalidad-text{font-size:6.5px;font-style:italic;text-align:center}
+.bottom-row{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:8px}.signatures{display:flex;gap:30px;flex:1}.sig-box{flex:1;text-align:center;font-size:7px;color:#555}.sig-line{border-top:1px solid #999;margin-top:22px;margin-bottom:3px}.sig-label{font-weight:700;color:#355a93}
+.qr-section{text-align:center;flex-shrink:0}.qr-section img{display:block;margin:0 auto 2px}.qr-note{font-size:6px;color:#777}
+.page-footer{border-top:1px solid #dee2e6;padding-top:3px;display:flex;justify-content:space-between;font-size:6px;color:#777}
+.no-print{padding:10px 16px;display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;background:#355a93}.no-print button{padding:7px 20px;border:0;border-radius:4px;cursor:pointer;font-weight:700;font-size:12px;background:#27ae60;color:#fff}
+@media print{body{background:#fff}.no-print{display:none!important}.page{box-shadow:none;width:auto;min-height:257mm;margin:0;padding:0}}
+.in-frame .no-print{display:none!important}.in-frame body{padding:0}`;
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esNotaVenta ? "Nota de venta" : "Factura"} ${doc.numeroImpreso}</title><style>${css}</style></head><body>
+<div class="page"><div class="body">
+<div class="doc-header"><div class="header-left">${logo ? `<div class="header-logo"><img src="${esc(logo)}" alt="Logo" onerror="this.parentNode.remove()"></div>` : ""}<div class="company-meta"><div class="company-name">${esc(emp.razonSocial)}</div>${emp.nombreNegocio && emp.nombreNegocio !== emp.razonSocial ? `<div class="company-name">${esc(emp.nombreNegocio)}</div>` : ""}<div><strong>${esc(sucursal)}</strong></div><div>Sucursal No. ${esc(emp.sucursalNumero)} · Punto de Venta ${f.codigoPuntoVenta ?? 0}</div>${emp.direccion ? `<div>${esc(emp.direccion)}</div>` : ""}${emp.ciudad ? `<div>${esc(emp.ciudad)}, Bolivia</div>` : ""}${emp.telefono ? `<div>Celular: ${esc(emp.telefono)}</div>` : ""}</div></div>
+<div class="header-right"><div><strong>NIT:</strong><span>${esc(emp.nit)}</span></div><div><strong>${esNotaVenta ? "NOTA DE VENTA N°:" : "FACTURA N°:"}</strong><span>${doc.numeroImpreso}</span></div>${cod}</div></div>
+<div class="document-title">${esNotaVenta ? "NOTA DE VENTA" : "FACTURA"}</div>${doc.rechazada ? AVISO_RECHAZADA : valida ? '<div style="text-align:center;font-size:9px;margin:-6px 0 8px">(Con Derecho a Crédito Fiscal)</div>' : ""}
+<div class="buyer-row"><div><div><strong>NOMBRE/RAZÓN SOCIAL:</strong> ${esc(f.clienteNombre ?? doc.xml.cliente?.nombre ?? "CONSUMIDOR FINAL")}</div><div><strong>NIT/CI/CEX:</strong> ${esc(nit)}${f.nitInvalido ? '<span class="nit-invalido">NIT NO VÁLIDO</span>' : ""}</div><div><strong>COMPLEMENTO:</strong> ${esc(doc.xml.cliente?.complemento ?? "")}</div></div>
+<div><div><strong>FECHA DE EMISIÓN:</strong> ${fmt(doc.fecha)}</div><div><strong>MÉTODO DE PAGO:</strong> ${esc(metodo)}</div></div></div>
+<div class="products-table-wrap">${marca ? `<img class="products-watermark" src="${esc(marca)}" alt="" aria-hidden="true">` : ""}${f.estado === "ANULADA" ? '<div class="stamp-anulada">ANULADO</div>' : ""}
+<table class="products-table"><thead><tr><th style="width:14%">Código</th><th style="width:42%">Descripción</th><th style="width:9%">Cant.</th><th class="r" style="width:13%">P. Unitario</th><th class="r" style="width:12%">Descuento</th><th class="r" style="width:10%">Subtotal</th></tr></thead><tbody>${filas}</tbody></table></div>
+<div class="totals-wrap"><div class="totals-box"><div class="t-row"><span>DESCUENTO</span><span>Bs. ${f2(Math.max(0, desc), dec)}</span></div><div class="t-row total"><span>TOTAL:</span><span>Bs. ${f2(total, dec)}</span></div>${valida ? `<div class="t-row"><span>IMPORTE BASE CRÉDITO FISCAL:</span><span>Bs. ${f2(total, dec)}</span></div>` : ""}</div></div>
+<div class="letras-row"><strong>Son:</strong> ${esc(doc.letras)}</div></div>
+<div class="footer-block"><div class="legal-box">${valida ? `<div class="leyenda-text">${LEY}</div>${f.leyendaSeleccionada && f.leyendaSeleccionada.trim() !== LEY ? `<div class="leyenda-text">${esc(f.leyendaSeleccionada)}</div>` : ""}<div class="modalidad-text">"${doc.fueraDeLinea ? LEY_OFF : LEY_ON}"</div>` : ""}</div>
+<div class="bottom-row"><div class="signatures"><div class="sig-box"><div class="sig-line"></div><div class="sig-label">Elaborado Por</div><div>Firma y Sello</div></div><div class="sig-box"><div class="sig-line"></div><div class="sig-label">Recibido Por</div><div>Firma del Cliente</div></div></div>${valida && qr ? `<div class="qr-section"><img src="${qr}" alt="QR SIAT" style="width:28mm;height:28mm"><div class="qr-note">Escanea para verificar</div></div>` : ""}</div>
+<div class="page-footer"><span>${emp.footer ? esc(emp.footer).replace(/\n/g, "<br>") : "Este documento es válido como factura fiscal original."}</span><span>Impreso: ${fmt(new Date())}</span></div></div></div>
+<div class="no-print">${esFactura ? `<div style="flex-basis:100%">${bannerSiat(doc)}</div>` : ""}<button onclick="window.print()">Imprimir</button></div><script>if(window.self!==window.top)document.documentElement.classList.add('in-frame');
+function aj(){var d=document.documentElement;d.style.zoom='';if(document.visibilityState==='hidden')return;var c=d.clientWidth-18,w=Math.max(d.scrollWidth,document.body.scrollWidth);if(w>c)d.style.zoom=(c/w).toFixed(4);for(var i=0;i<5;i++){var z=parseFloat(d.style.zoom)||1;if(d.scrollWidth<=d.clientWidth+1)break;d.style.zoom=(z*(d.clientWidth-2)/d.scrollWidth).toFixed(4)}}
+addEventListener('load',function(){aj();setTimeout(aj,400)});addEventListener('resize',aj);addEventListener('beforeprint',function(){document.documentElement.style.zoom=''});addEventListener('afterprint',aj);
+if(new URLSearchParams(location.search).get('autoprint')==='1')setTimeout(()=>window.print(),600)</script></body></html>`;
 }
 
 /** Texto plano de 40 columnas (FacturasController::imprimirPlano). */
@@ -124,12 +180,16 @@ export function textoPlano(doc: NonNullable<DocImpresion>) {
   const { f, emp, esFactura, esNotaVenta } = doc;
   const L: string[] = [];
   L.push(esNotaVenta ? "              NOTA DE VENTA" : "              Factura");
-  if (esFactura) L.push("    (Con Derecho a Credito Fiscal)");
+  if (doc.rechazada) L.push("*** NO VALIDO - RECHAZADO POR EL SIN ***", "   NO ENTREGAR AL CLIENTE");
+  else if (esFactura) L.push("    (Con Derecho a Credito Fiscal)");
   L.push("     " + emp.nombre, "     " + (emp.sucursalNumero === "0" ? "CASA MATRIZ" : "SUCURSAL " + emp.sucursalNumero), "   " + emp.direccion, "   NIT: " + emp.nit);
-  L.push("Fecha Emision: " + fechaBo(doc.fecha), "Factura N: " + doc.numeroImpreso, "Cod. Autorizacion: " + (f.cuf ?? ""));
+  L.push("Fecha Emision: " + fechaBo(doc.fecha), "Factura N: " + doc.numeroImpreso, doc.rechazada ? "Cod. Autorizacion: NO AUTORIZADO" : "Cod. Autorizacion: " + (f.cuf ?? ""));
   const cn = f.clienteNombre ?? doc.xml.cliente?.nombre ?? "S/N", cd = f.clienteNitCi ?? doc.xml.cliente?.nit_ci ?? "S/N";
   L.push("Cliente: " + cn, "NIT: " + cd, "Cod. Cliente: " + cd, "-".repeat(40), "Descripcion           Cant P.Unit  Subt", "-".repeat(40));
   for (const d of doc.detalles) L.push(d.nombre.slice(0, 18).padEnd(20) + " " + String(d.cantidad).padStart(4) + " " + f2(d.precio).padStart(7) + " " + f2(d.subtotal).padStart(7));
-  L.push("-".repeat(40), "TOTAL: " + ("Bs " + f2(doc.total)).padStart(30), "-".repeat(40), "         Gracias por su compra!");
+  L.push("-".repeat(40), "TOTAL: " + ("Bs " + f2(doc.total)).padStart(30), "-".repeat(40));
+  // Leyenda fiscal en línea / fuera de línea, partida a 40 columnas
+  if (esFactura && !doc.rechazada) L.push(...((doc.fueraDeLinea ? LEY_OFF : LEY_ON).match(/.{1,40}(\s|$)/g) ?? []).map((x) => x.trim()));
+  L.push("         Gracias por su compra!");
   return L.join("\n");
 }

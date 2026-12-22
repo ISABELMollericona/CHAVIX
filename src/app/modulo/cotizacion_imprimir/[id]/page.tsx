@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import PrintDocument from "@/components/comunes/PrintDocument";
 import { offsetTicketMm } from "@/components/comunes/TicketAlineacion";
 import { datosEmpresa } from "@/lib/comunes/empresa";
@@ -16,6 +16,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const c = await detalle(Number(id));
   if (!c) notFound();
   const termico = sp.formato === "thermal";
+  // Hoja carta: mismo formato que la factura (informe compartido), servido por /api/imprimir/cotizacion-carta/{id}
+  if (!termico) redirect(`/api/imprimir/cotizacion-carta/${c.id}${sp.autoprint === "1" ? "?autoprint=1" : ""}`);
   const descuento = n(c.descuento), total = n(c.total);
   return (
     <PrintDocument

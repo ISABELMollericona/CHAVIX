@@ -17,8 +17,8 @@ function limpiar(t) {
   t = t.replace(/\{\{--[\s\S]*?--\}\}/g, "");
   // partials
   t = t.replace(/@include\('([^']+)'\)/g, (_, n) => {
-    if (n === "administracion.partials.acceso_avanzado") return "<script>window.AccesoAvanzado=window.AccesoAvanzado||{asegurar:async function(){return true;}};</script>";
-    if (n === "administracion.partials.siat_numeracion" || n === "administracion.partials.siat_servicios") return `<!-- ${n}: módulo SIAT -->`;
+    if (n === "administracion.partials.acceso_avanzado") return '<script src="/js/chavix-acceso-avanzado.js"></script>';
+    if (n === "administracion.partials.siat_numeracion" || n === "administracion.partials.siat_servicios") return `<!-- ${n}: módulo SIAT -->`; // Servicios SIAT: <div id="cfgSiatServicios"> (ajuste manual en configuraciones.ts)
     return limpiar(read(n.replace(/\./g, "/")));
   });
   t = t.replace(/@php[\s\S]*?@endphp/g, "");

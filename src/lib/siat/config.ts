@@ -39,6 +39,8 @@ export const token = () => guardada()?.token || env("SIN_API_KEY") || env("SIAT_
 export const nitEnv = () => guardada()?.nit || env("SIN_NIT") || env("SIAT_NIT");
 export const codigoSistema = () => guardada()?.codigoSistema || env("SIN_CODIGO_SISTEMA") || env("SIAT_CODIGO_SISTEMA");
 
+/** URL de un servicio en un ambiente dado (para mostrarla en Configuraciones). */
+export const urlDe = (s: Servicio, amb: 1 | 2) => env(SERVICIOS[s].env).replace(/\?wsdl$/i, "") || `${amb === 1 ? BASE_PRODUCCION : BASE_PILOTO}/${SERVICIOS[s].path}`;
 export function endpoint(s: Servicio): string {
   const def = SERVICIOS[s];
   const o = env(def.env).replace(/\?wsdl$/i, "");

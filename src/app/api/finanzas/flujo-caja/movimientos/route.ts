@@ -20,7 +20,7 @@ export const GET = (req: Request) => conAcceso("finanzas", "ver", async () => {
         f.numero_factura AS nro_factura, COALESCE(c.nombre,'') AS deudor_acreedor, 'VENTA DE PRODUCTOS - ' || COALESCE(f.forma_pago,'') AS glosa,
         f.forma_pago AS metodo_pago, f.total AS ingreso, 0.00 AS salida, u.nombre AS responsable, 'ACTIVO' AS estado
       FROM facturas f LEFT JOIN clientes c ON c.id = f.id_cliente LEFT JOIN usuarios u ON u.id = f.id_usuario
-      WHERE f.estado <> 'ANULADA' AND ${contado(sql`f.forma_pago`)} AND COALESCE(f.fecha_emision, f.fecha)::date BETWEEN ${desde} AND ${hasta}
+      WHERE f.estado <> 'ANULADA' AND ${contado(sql`f.forma_pago`)} AND (COALESCE(f.fecha_emision, f.fecha) - interval '4 hours')::date BETWEEN ${desde} AND ${hasta}
       ${metodo ? sql`AND f.forma_pago ILIKE ${"%" + metodo + "%"}` : sql``} ${resp ? sql`AND u.nombre ILIKE ${"%" + resp + "%"}` : sql``}`);
     mov = mov.concat(r.rows as Record<string, unknown>[]);
   }
@@ -64,7 +64,7 @@ export const GET = (req: Request) => conAcceso("finanzas", "ver", async () => {
   mov.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
 
   const sc = async (query: ReturnType<typeof sql>) => Number(((await db.execute(query)).rows[0] as { s: string }).s);
-  const antIng = await sc(sql`SELECT COALESCE(SUM(total),0) AS s FROM facturas WHERE estado <> 'ANULADA' AND ${contado(sql`forma_pago`)} AND COALESCE(fecha_emision, fecha)::date < ${desde}`);
+  const antIng = await sc(sql`SELECT COALESCE(SUM(total),0) AS s FROM facturas WHERE estado <> 'ANULADA' AND ${contado(sql`forma_pago`)} AND (COALESCE(fecha_emision, fecha) - interval '4 hours')::date < ${desde}`);
   const antSal = await sc(sql`SELECT COALESCE(SUM(total_pagar),0) AS s FROM compras WHERE estado = 'ACTIVO' AND ${contado(sql`forma_pago`)} AND fecha_factura::date < ${desde}`);
   const antMI = await sc(sql`SELECT COALESCE(SUM(monto),0) AS s FROM flujo_caja_movimientos WHERE estado='ACTIVO' AND tipo='INGRESO' AND fecha < ${desde}`);
   const antMS = await sc(sql`SELECT COALESCE(SUM(monto),0) AS s FROM flujo_caja_movimientos WHERE estado='ACTIVO' AND tipo='SALIDA' AND fecha < ${desde}`);

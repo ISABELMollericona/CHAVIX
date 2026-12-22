@@ -86,6 +86,10 @@ async function validarDevolucion(tx: Tx, idFactura: number, dev: Art[]): Promise
   return [...pedido].map(([idProducto, p]) => ({ idProducto, cantidad: p.cantidad }));
 }
 
+const filasDetalle = (idNota: number, arr: Art[], seccion: string) => arr.map((a) => ({ idNota, seccion, idProducto: a.id_producto ?? null, nombreComercial: a.nombre_comercial ?? "", formaFarmaceutica: a.forma_farmaceutica ?? "", marca: a.marca ?? "",
+  cantidad: String(num(a.cantidad)), unidadMedida: a.unidad_medida ?? "", precioUnitario: String(num(a.precio_unitario)), dtoPorcentaje: String(num(a.dto_porcentaje)), dto: String(num(a.dto)), subTotal: String(num(a.sub_total)),
+  vencimiento: a.vencimiento || null, existencia: String(num(a.existencia)) }));
+
 export async function guardarNota(data: Record<string, any>, u: { id: number; nombre: string }, req?: Request) {
   const fact: Art[] = data.articulos_factura ?? [], dev: Art[] = data.articulos_devolucion ?? [];
   const idFactura = Number(data.id_factura) || null;
@@ -101,9 +105,6 @@ export async function guardarNota(data: Record<string, any>, u: { id: number; no
     fechaNota: data.fecha_nota ?? new Date().toISOString().slice(0, 10), notaNo: data.nota_no ?? null, glosaObservacion: data.glosa_observacion ?? null, idFactura, estado: "ACTIVO", idUsuario: u.id,
   };
   for (const k of MONEDAS) valores[camel(k)] = String(num(data[k]));
-  const filas = (idNota: number, arr: Art[], seccion: string) => arr.map((a) => ({ idNota, seccion, idProducto: a.id_producto ?? null, nombreComercial: a.nombre_comercial ?? "", formaFarmaceutica: a.forma_farmaceutica ?? "", marca: a.marca ?? "",
-    cantidad: String(num(a.cantidad)), unidadMedida: a.unidad_medida ?? "", precioUnitario: String(num(a.precio_unitario)), dtoPorcentaje: String(num(a.dto_porcentaje)), dto: String(num(a.dto)), subTotal: String(num(a.sub_total)),
-    vencimiento: a.vencimiento || null, existencia: String(num(a.existencia)) }));
   // Factura bloqueada, saldo, numeración, documento y stock: todo en una transacción.
   let nota: typeof nt.$inferSelect;
   try {
@@ -119,8 +120,8 @@ export async function guardarNota(data: Record<string, any>, u: { id: number; no
       valores.nroNota = await siguienteContador(tx, "contador_nro_nota", async () =>
         num(((await tx.execute(sql`SELECT COALESCE(MAX(nro_nota),0) AS m FROM notas_credito_debito`)) as unknown as { rows: { m: number }[] }).rows[0].m));
       const [creada] = await tx.insert(nt).values(valores as typeof nt.$inferInsert).returning();
-      if (fact.length) await tx.insert(dn).values(filas(creada.id, fact, "FACTURA"));
-      if (dev.length) await tx.insert(dn).values(filas(creada.id, dev, "DEVOLUCION"));
+      if (fact.length) await tx.insert(dn).values(filasDetalle(creada.id, fact, "FACTURA"));
+      if (dev.length) await tx.insert(dn).values(filasDetalle(creada.id, dev, "DEVOLUCION"));
       if (idFactura) await moverStock(tx, { id: creada.id, idFactura, idUsuario: u.id }, lineas, "sumar");
       return creada;
     });
@@ -137,6 +138,62 @@ export async function guardarNota(data: Record<string, any>, u: { id: number; no
   const [fresh] = await db.select().from(nt).where(eq(nt.id, nota.id)).limit(1);
   return { status: 200, body: { success: true, nota_id: nota.id, nro_nota: nota.nroNota, message: "Nota registrada correctamente.", siat_enviado: siatEnviado, siat_ok: siatEnviado && !siatWarning, siat_warning: siatWarning,
     cuf: fresh.cuf, estado_siat: fresh.estadoSiat, siat_data: res && res.success ? res : null } };
+}
+
+/**
+ * Edición de una nota guardada: deshace su reposición de stock, reemplaza las líneas y vuelve a reponer, todo en una
+ * transacción. Una nota que el SIN ya tiene no se edita (el documento fiscal quedaría distinto del registrado).
+ */
+export async function actualizarNota(numero: string, data: Record<string, any>, u: { id: number }, req?: Request) {
+  const fact: Art[] = data.articulos_factura ?? [], dev: Art[] = data.articulos_devolucion ?? [];
+  const n = /^\d{1,9}$/.test(numero) ? Number(numero) : null;
+  let [actual] = n === null ? [] : await db.select().from(nt).where(eq(nt.nroNota, n)).limit(1);
+  if (!actual) [actual] = await db.select().from(nt).where(eq(nt.notaNo, numero)).limit(1);
+  if (!actual) return { status: 404, body: { success: false, message: "Nota no encontrada" } };
+  try {
+    await dbTx().transaction(async (tx) => {
+      // mismo orden de bloqueo que al guardar: primero la factura, después la nota
+      if (actual.idFactura) {
+        const [f] = await tx.select({ estado: facturas.estado }).from(facturas).where(eq(facturas.id, actual.idFactura)).for("update");
+        if ((f?.estado ?? "").toUpperCase() === "ANULADA") throw new VentaError("La factura de origen está anulada.");
+      }
+      const [nota] = await tx.select().from(nt).where(eq(nt.id, actual.id)).for("update");
+      if (nota.cuf && (nota.estadoSiat ?? "").toUpperCase() !== "RECHAZADA")
+        throw new VentaError("La nota ya fue enviada al SIAT y no se puede modificar. Anúlela y registre una nueva.");
+      if (data.id_factura && nota.idFactura && Number(data.id_factura) !== nota.idFactura) throw new VentaError("No se puede cambiar la factura de una nota ya guardada.");
+      if (nota.idFactura && dev.length) {
+        const antiguas = (await tx.select().from(dn).where(and(eq(dn.idNota, nota.id), eq(dn.seccion, "DEVOLUCION"))))
+          .filter((d) => d.idProducto && num(d.cantidad) > 0).map((d) => ({ idProducto: d.idProducto!, cantidad: num(d.cantidad) }));
+        const stock = { id: nota.id, idFactura: nota.idFactura, idUsuario: u.id };
+        await moverStock(tx, stock, antiguas, "descontar");
+        await tx.delete(dn).where(and(eq(dn.idNota, nota.id), eq(dn.seccion, "DEVOLUCION")));
+        const lineas = await validarDevolucion(tx, nota.idFactura, dev);
+        await tx.insert(dn).values(filasDetalle(nota.id, dev, "DEVOLUCION"));
+        await moverStock(tx, stock, lineas, "sumar");
+      } else if (dev.length) {
+        for (const d of dev) {
+          const o = fact.find((x) => (d.id_producto && d.id_producto == x.id_producto) || (d.nombre_comercial && d.nombre_comercial == x.nombre_comercial));
+          if (!o || num(d.cantidad) > num(o.cantidad)) throw new VentaError(`La cantidad devuelta de "${d.nombre_comercial}" no coincide con la factura original.`, 400);
+        }
+        await tx.delete(dn).where(and(eq(dn.idNota, nota.id), eq(dn.seccion, "DEVOLUCION")));
+        await tx.insert(dn).values(filasDetalle(nota.id, dev, "DEVOLUCION"));
+      }
+      if (fact.length) {
+        await tx.delete(dn).where(and(eq(dn.idNota, nota.id), eq(dn.seccion, "FACTURA")));
+        await tx.insert(dn).values(filasDetalle(nota.id, fact, "FACTURA"));
+      }
+      const cambios: Record<string, unknown> = { updatedAt: new Date() };
+      for (const k of ["nit_ci_cex", "nombre_razon_social", "fecha_factura", "factura_no", "fecha_nota", "nota_no", "glosa_observacion"]) if (data[k] != null && data[k] !== "") cambios[camel(k)] = data[k];
+      for (const k of ["importe_factura", "total_factura", "cantidad_factura", "importe_devolucion", "descuento_devolucion", "total_devolucion", "cantidad_devolucion"]) if (data[k] != null) cambios[camel(k)] = String(num(data[k]));
+      await tx.update(nt).set(cambios).where(eq(nt.id, nota.id));
+    });
+  } catch (e) {
+    if (e instanceof VentaError || e instanceof StockException) return { status: e.status, body: { success: false, message: e.message } };
+    throw e;
+  }
+  await registrarAuditoria({ idUsuario: u.id, modulo: "ventas_notacredito_debito", tabla: "notas_credito_debito", registroId: actual.id, accion: "ACTUALIZAR",
+    antes: { total: actual.totalDevolucion }, despues: { total: data.total_devolucion }, req });
+  return { status: 200, body: { success: true, nota_id: actual.id, nro_nota: actual.nroNota, message: "Nota actualizada correctamente." } };
 }
 
 export async function listarNotas(f: { fecha_inicio?: string; fecha_fin?: string; campo?: string; buscar?: string }) {

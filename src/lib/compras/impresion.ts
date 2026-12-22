@@ -1,12 +1,20 @@
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { datosEmpresaImpresion } from "@/lib/siat/empresa-impresion";
+import { informeCartaHtml, datosHtml, tablaHtml, totalesHtml, notaHtml, fechaBo, f2, type EmpresaCarta } from "@/lib/impresion/informe-carta";
 import { compras, detalleCompras, detallePedidos, pedidos, proveedores, configuraciones } from "@/db/schema";
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 const m2 = (n: unknown) => (Number(n) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fecha = (d: Date | string | null | undefined, hora = false) => {
-  const x = d ? new Date(d) : new Date(); const p = (n: number) => String(n).padStart(2, "0");
-  return `${p(x.getDate())}/${p(x.getMonth() + 1)}/${x.getFullYear()}` + (hora ? ` ${p(x.getHours())}:${p(x.getMinutes())}` : "");
+  const p = (n: number) => String(n).padStart(2, "0");
+  // Fechas sin hora ("2026-12-21"): se formatean tal cual, sin pasar por la zona horaria.
+  const solo = typeof d === "string" ? d.match(/^(\d{4})-(\d{2})-(\d{2})$/) : null;
+  if (solo) return `${solo[3]}/${solo[2]}/${solo[1]}` + (hora ? " 00:00" : "");
+  const x = d ? new Date(d) : new Date();
+  // Marcas de tiempo: hora de Bolivia (UTC-4).
+  const b = new Date(x.getTime() - 4 * 3600_000);
+  return `${p(b.getUTCDate())}/${p(b.getUTCMonth() + 1)}/${b.getUTCFullYear()}` + (hora ? ` ${p(b.getUTCHours())}:${p(b.getUTCMinutes())}` : "");
 };
 
 async function empresa() {
@@ -22,7 +30,7 @@ export async function datosPedido(id: number) {
   const det = await db.select({ d: detallePedidos, nombre: sql<string>`(SELECT COALESCE(p."Nombre_comercial", p."Nombre_generico") FROM productos p WHERE p.id = ${detallePedidos.idProducto})` })
     .from(detallePedidos).where(eq(detallePedidos.pedidoId, id)).orderBy(detallePedidos.id);
   const detalles = det.map((x) => ({ nombre: x.d.nombreProducto || x.nombre || "Producto sin nombre", cantidad: x.d.cantidad, pu: Number(x.d.precioUnitario) }));
-  return { p, prov: { nombre: prov?.nombreFiscal ?? p.proveedor ?? "N/A", nit: prov?.numeroDocumento ?? "N/A", dir: prov?.direccion ?? "N/A", tel: prov?.telefono ?? "N/A" }, detalles, subtotal: detalles.reduce((s, d) => s + d.cantidad * d.pu, 0), e: await empresa() };
+  return { p, prov: { nombre: prov?.nombreFiscal ?? p.proveedor ?? "N/A", nit: prov?.numeroDocumento ?? "N/A", dir: prov?.direccion ?? "N/A", tel: prov?.telefono ?? "N/A" }, detalles, descuento: Number(p.descuento) || 0, subtotal: detalles.reduce((s, d) => s + d.cantidad * d.pu, 0), e: await empresa(), emp: (await datosEmpresaImpresion()) as EmpresaCarta };
 }
 type DP = NonNullable<Awaited<ReturnType<typeof datosPedido>>>;
 
@@ -41,14 +49,17 @@ table{width:100%;border-collapse:collapse;margin-bottom:20px;font-size:11px}th{b
 .footer{border-top:2px solid #2c3e50;padding-top:10px;margin-top:30px;font-size:10px;text-align:center;color:#888;display:flex;justify-content:space-between;align-items:center}${CSS_BTN}${CSS_RESP}`;
 
 export function pedidoCarta(x: DP) {
-  const filas = x.detalles.length ? x.detalles.map((d, i) => `<tr><td class="text-center">${i + 1}</td><td><strong>${esc(d.nombre)}</strong></td><td class="text-center">${m2(d.cantidad)}</td><td class="text-right">Bs. ${m2(d.pu)}</td><td class="text-right"><strong>Bs. ${m2(d.cantidad * d.pu)}</strong></td></tr>`).join("") : `<tr><td colspan="5" class="text-center" style="color:#999">No hay detalles disponibles</td></tr>`;
-  const e = x.e;
-  return doc(`Pedido #${x.p.id} - Hoja Carta`, CSS_LETTER, `${BOTONES()}<div class="print-container"><div class="header"><div style="width:80px;height:80px;background:#ecf0f1;border-radius:4px"></div><div class="company-info"><h1>${esc(e.nombre)}</h1><p><strong>NIT:</strong> ${esc(e.nit)}</p><p><strong>Teléfono:</strong> ${esc(e.tel)}</p><p><strong>Dirección:</strong> ${esc(e.dir)}</p></div><div class="document-header"><div class="document-type">PEDIDO DE COMPRA</div><div class="document-number">#${x.p.id}</div><div class="document-date">${fecha(x.p.fecha)}</div></div></div>
-<div class="parties"><div class="party"><div class="party-label">PROVEEDOR:</div><div class="party-detail"><strong>${esc(x.prov.nombre)}</strong></div><div class="party-detail">NIT: ${esc(x.prov.nit)}</div><div class="party-detail">Dirección: ${esc(x.prov.dir)}</div><div class="party-detail">Teléfono: ${esc(x.prov.tel)}</div></div>
-<div class="party"><div class="party-label">EMPRESA COMPRADORA:</div><div class="party-detail"><strong>${esc(e.nombre)}</strong></div><div class="party-detail">NIT: ${esc(e.nit)}</div><div class="party-detail">Dirección: ${esc(e.dir)}</div><div class="party-detail">Teléfono: ${esc(e.tel)}</div></div></div>
-<table><thead><tr><th style="width:8%">Ítem</th><th style="width:40%">Producto</th><th style="width:12%;text-align:center">Cantidad</th><th style="width:12%;text-align:right">Precio Unit.</th><th style="width:18%;text-align:right">Subtotal</th></tr></thead><tbody>${filas}</tbody></table>
-<div class="totals"><div class="total-item"><div class="total-label">Subtotal:</div><div class="total-value">Bs. ${m2(x.subtotal)}</div></div><div class="total-item"><div class="total-label">TOTAL PEDIDO:</div><div class="total-value" style="color:#e74c3c;font-size:16px">Bs. ${m2(x.subtotal)}</div></div></div>
-<div class="footer"><div>Formato: Hoja Carta</div><div style="flex:1"><p>Generado por CHAVIX SISTEMA DE FACTURACIÓN</p><p>${fecha(null, true)}</p></div><div>Página 1 de 1</div></div></div>`);
+  const total = x.subtotal - x.descuento;
+  const filas = x.detalles.map((d, i) => [i + 1, { html: `<strong>${esc(d.nombre)}</strong>` }, f2(d.cantidad), f2(d.pu), f2(d.cantidad * d.pu)] as const);
+  return informeCartaHtml({
+    emp: x.emp, titulo: "PEDIDO DE COMPRA", tituloVentana: `Pedido #${x.p.id} - Hoja Carta`,
+    identificacion: [["PEDIDO N°:", String(x.p.id)], ["FECHA:", fecha(x.p.fecha)]],
+    cuerpo: [
+      datosHtml({ izq: [["PROVEEDOR:", x.prov.nombre], ["NIT:", x.prov.nit], ["DIRECCIÓN:", x.prov.dir], ["TELÉFONO:", x.prov.tel]], der: [["EMPRESA COMPRADORA:", x.e.nombre], ["NIT:", x.e.nit], ["DIRECCIÓN:", x.e.dir], ["TELÉFONO:", x.e.tel]] }),
+      tablaHtml({ columnas: [{ titulo: "Ítem", ancho: 8, align: "c" }, { titulo: "Producto", ancho: 42 }, { titulo: "Cantidad", ancho: 14, align: "c" }, { titulo: "Precio Unit. (Bs)", ancho: 18, align: "r" }, { titulo: "Subtotal (Bs)", ancho: 18, align: "r" }], filas: filas.map((f) => [...f]), vacio: "No hay detalles disponibles" }),
+      totalesHtml([["SUBTOTAL:", "Bs. " + f2(x.subtotal)], ["DESCUENTO:", "Bs. " + f2(x.descuento)], ["TOTAL PEDIDO:", "Bs. " + f2(total), { grande: true }]]),
+    ],
+  });
 }
 
 export function pedidoTermico(x: DP) {
@@ -62,7 +73,7 @@ export function pedidoTermico(x: DP) {
 <div style="text-align:center;margin-bottom:10px"><div class="document-title">PEDIDO DE COMPRA</div><div class="document-number">No. ${x.p.id}</div><div class="document-date">${fecha(x.p.fecha, true)}</div></div>
 <div class="section"><div class="section-title">Proveedor</div><div class="info-line"><b>${esc(x.prov.nombre)}</b><br>NIT: ${esc(x.prov.nit)}</div></div>
 <div class="items"><div class="items-header"><div>Cant</div><div>Producto</div><div>Subtotal</div></div>${items}</div>
-<div class="totals"><div class="total-row"><span>Subtotal:</span><span>Bs. ${m2(x.subtotal)}</span></div><div class="total-row final"><span>TOTAL:</span><span>Bs. ${m2(x.subtotal)}</span></div></div>
+<div class="totals"><div class="total-row"><span>Subtotal:</span><span>Bs. ${m2(x.subtotal)}</span></div><div class="total-row"><span>Descuento:</span><span>Bs. ${m2(x.descuento)}</span></div><div class="total-row final"><span>TOTAL:</span><span>Bs. ${m2(x.subtotal - x.descuento)}</span></div></div>
 <div class="separator">_ _ _ _ _ _ _ _ _ _ _</div><div class="footer"><div>Formato: Papel Térmico (80mm)</div><div>Generado por CHAVIX</div><div>${fecha(null, true)}</div></div>
 <div style="margin-top:15px;text-align:center;font-size:9px"><div style="margin-bottom:30px"></div><div style="border-top:1px solid #000;padding-top:3px;display:inline-block;width:70mm">Firma / Sello</div></div></div>`);
 }
@@ -84,11 +95,19 @@ export async function compraImpresion(id: number, usuario: string) {
     .from(detalleCompras).where(eq(detalleCompras.idCompra, id)).orderBy(detalleCompras.id);
   const e = await empresa();
   const sub = Number(c.importeTotal), desc = Number(c.descuento), total = Number(c.totalPagar ?? sub - desc);
-  const css = `*{box-sizing:border-box}body{font-family:'Segoe UI',Arial,sans-serif;padding:20px;color:#222}@media print{.no-print{display:none!important}}.hd{display:flex;justify-content:space-between;border-bottom:3px solid #2c3e50;padding-bottom:12px;margin-bottom:14px}h1{font-size:22px;color:#2c3e50}.t{font-size:18px;font-weight:bold;color:#e74c3c;text-align:right}table{width:100%;border-collapse:collapse;font-size:12px;margin:14px 0}th{background:#34495e;color:#fff;padding:7px;text-align:left}td{padding:7px;border:1px solid #ecf0f1}.r{text-align:right}.p{display:flex;gap:30px;font-size:12px}.p>div{flex:1}.sig{display:flex;justify-content:space-around;margin-top:60px;font-size:12px}.sig div{border-top:1px solid #000;padding-top:4px;width:200px;text-align:center}${CSS_BTN}${CSS_RESP}`;
-  const filas = det.map((x) => `<tr><td>${esc(x.codigo ?? "-")}</td><td>${esc(x.nombre ?? "—")}</td><td class="r">${x.d.cantidad}</td><td class="r">${m2(x.d.precioUnitario)}</td><td class="r">${m2(x.d.precioTotal)}</td></tr>`).join("");
-  return doc(`Compra #${c.id}`, css, `${BOTONES()}<div class="hd"><div><h1>${esc(e.nombre)}</h1><div style="font-size:11px">NIT: ${esc(e.nit)} · ${esc(e.dir)} ${esc(e.ciudad)} · Tel: ${esc(e.tel)}</div></div><div><div class="t">ORDEN DE COMPRA</div><div style="text-align:right;font-size:13px">${esc(c.nroFactura ?? c.id)}<br>${fecha(c.fechaFactura)}</div></div></div>
-<div class="p"><div><b>PROVEEDOR</b><br>${esc(prov?.nombreFiscal ?? c.razonSocial ?? "")}<br>NIT: ${esc(prov?.numeroDocumento ?? c.nitProveedor ?? "")}<br>${esc(prov?.direccion ?? "")}<br>${esc(prov?.telefono ?? "")}</div><div><b>COMPRADOR</b><br>${esc(e.nombre)}<br>NIT: ${esc(e.nit)}<br>${esc(e.dir)}</div><div>Forma de Pago: ${esc(c.formaPago || "Contado")}<br>Pagado: ${m2(c.totalPagado)}<br>Saldo: ${m2(c.totalSaldo)}<br>Tipo: Compra<br>Estado: ${esc(c.estado)}</div></div>
-<table><thead><tr><th>Código</th><th>Descripción</th><th class="r">Cant.</th><th class="r">P. Unit</th><th class="r">Total</th></tr></thead><tbody>${filas}</tbody></table>
-<div style="text-align:right;font-size:13px">Subtotal: ${m2(sub)}<br>Descuento: ${m2(desc)}<br><b style="font-size:16px">Total: ${m2(total)}</b></div>${c.glosa ? `<p style="font-size:12px"><b>Observaciones:</b> ${esc(c.glosa)}</p>` : ""}
-<div class="sig"><div>Entregué conforme</div><div>Recibí conforme</div></div><p style="text-align:center;font-size:10px;color:#888;margin-top:20px">Este documento es válido como comprobante de compra.<br>Sistema CHAVIX - ${esc(usuario)}</p>`);
+  const emp = (await datosEmpresaImpresion()) as EmpresaCarta;
+  const filas = det.map((x) => [esc(x.codigo ?? "-"), esc(x.nombre ?? "—"), String(x.d.cantidad), m2(x.d.precioUnitario), m2(x.d.precioTotal)].map((t, i) => (i < 2 ? { html: t } : t)));
+  const prov_ = esc(prov?.nombreFiscal ?? c.razonSocial ?? "");
+  return informeCartaHtml({
+    emp, titulo: "ORDEN DE COMPRA", tituloVentana: `Compra #${c.id}`,
+    identificacion: [["N° FACTURA:", String(c.nroFactura ?? c.id)], ["FECHA:", fecha(c.fechaFactura)]],
+    cuerpo: [
+      datosHtml({ izq: [["PROVEEDOR:", { html: prov_ }], ["NIT:", prov?.numeroDocumento ?? c.nitProveedor ?? ""], ["DIRECCIÓN:", prov?.direccion ?? ""], ["TELÉFONO:", prov?.telefono ?? ""], ["COMPRADOR:", e.nombre], ["NIT COMPRADOR:", e.nit]],
+        der: [["FORMA DE PAGO:", c.formaPago || "Contado"], ["PAGADO:", "Bs. " + m2(c.totalPagado)], ["SALDO:", "Bs. " + m2(c.totalSaldo)], ["TIPO:", "Compra"], ["ESTADO:", String(c.estado ?? "")]] }),
+      tablaHtml({ columnas: [{ titulo: "Código", ancho: 16 }, { titulo: "Descripción", ancho: 44 }, { titulo: "Cant.", ancho: 10, align: "r" }, { titulo: "P. Unit (Bs)", ancho: 15, align: "r" }, { titulo: "Total (Bs)", ancho: 15, align: "r" }], filas, vacio: "Sin detalle" }),
+      totalesHtml([["SUBTOTAL:", "Bs. " + m2(sub)], ["DESCUENTO:", "Bs. " + m2(desc)], ["TOTAL:", "Bs. " + m2(total), { grande: true }]]),
+      ...(c.glosa ? [notaHtml(String(c.glosa), "Observaciones:")] : []),
+    ],
+    pie: `Comprobante de compra · Sistema CHAVIX - ${usuario}`,
+  });
 }

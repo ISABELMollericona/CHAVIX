@@ -27,7 +27,7 @@ export type ConfigXml = {
 export type DetalleXml = {
   id?: number; cantidad: number; precioUnitario: number; descuentoValor: number;
   producto?: { id?: number; codigo?: string | null; nombreComercial?: string | null; codigoActividad?: string | null; codigoProductoSin?: string | number | null; unidadCodigoSiat?: string | number | null } | null;
-  idProducto?: number | null;
+  idProducto?: number | null; numeroLote?: string | null; fechaVencimiento?: string | null;
 };
 export type FacturaXml = {
   id: number; numeroSiat?: number | null; formaPago?: string | null; descuentoValor?: number; numeroTarjeta?: string | null;

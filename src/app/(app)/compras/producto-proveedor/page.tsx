@@ -10,7 +10,7 @@ export default function ProductoProveedor() {
   const [lista, setLista] = React.useState<Fila[]>([]); const [prods, setProds] = React.useState<Fila[]>([]); const [provs, setProvs] = React.useState<Fila[]>([]);
   const [q, setQ] = React.useState(""); const [sel, setSel] = React.useState<number | null>(null);
   const [f, setF] = React.useState<typeof vacio | null>(null);
-  const cargar = React.useCallback(async () => { const r = await api("/api/producto-proveedor"); setLista(Array.isArray(r.data) ? r.data : []); setSel(null); }, []);
+  const cargar = React.useCallback(async () => { const r = await api("/api/producto-proveedor"); setLista((Array.isArray(r.data) ? r.data : []).map((x: Fila) => ({ ...x, id_producto: x.id_producto ?? x.idProducto, id_proveedor: x.id_proveedor ?? x.idProveedor, codigo_proveedor: x.codigo_proveedor ?? x.codigoProveedor, precio_compra: x.precio_compra ?? x.precioCompra, cantidad_minima_pedido: x.cantidad_minima_pedido ?? x.cantidadMinimaPedido, dias_entrega: x.dias_entrega ?? x.diasEntrega, es_principal: x.es_principal ?? x.esPrincipal }))); setSel(null); }, []);
   React.useEffect(() => { cargar(); api("/api/compras/productos-stock").then((r) => setProds(r.data.productos ?? [])); api("/api/proveedores").then((r) => setProvs(r.data.proveedores ?? [])); }, [cargar]);
   const vis = lista.filter((x) => `${x.producto} ${x.proveedor} ${x.codigo_proveedor}`.toLowerCase().includes(q.toLowerCase()));
   const guardar = async () => {

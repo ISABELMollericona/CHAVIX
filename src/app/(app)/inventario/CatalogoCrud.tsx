@@ -1,9 +1,10 @@
 "use client";
 import { useState } from "react";
-import { api, btn, Campo, Estado, input, Modal, Pagina, Tabla, useApi, type Col } from "./ui";
+import { api, btn, Campo, confirmar, Estado, input, Modal, Pagina, Tabla, useApi, type Col } from "./ui";
+import { exportarExcel, MenuOpciones } from "./util";
 
 type Item = { id: number; nombre: string; descripcion?: string; mostrarEnTienda?: boolean; estado?: string; abreviatura?: string; codigoSiat?: string; idCategoria?: number };
-type Cfg = { tipo: string; titulo: string; singular: string; conDescripcion: boolean; conEstado: boolean; elimina?: boolean; abreviatura?: boolean; categoria?: boolean };
+type Cfg = { tipo: string; titulo: string; singular: string; conDescripcion: boolean; conEstado: boolean; elimina?: boolean; abreviatura?: boolean; categoria?: boolean; soloLectura?: boolean };
 
 export default function CatalogoCrud({ cfg }: { cfg: Cfg }) {
   const { datos, error, cargar } = useApi<Item[]>(`/api/catalogos/${cfg.tipo}`, (j) => j, []);
@@ -11,8 +12,9 @@ export default function CatalogoCrud({ cfg }: { cfg: Cfg }) {
   const [sel, setSel] = useState<number | null>(null);
   const [form, setForm] = useState<Partial<Item> | null>(null);
   const [msg, setMsg] = useState("");
+  const [fCat, setFCat] = useState(""); const [filtroCat, setFiltroCat] = useState(0);
 
-  const cols: Col<Item>[] = [{ titulo: "Nombre", ver: (r) => r.nombre }];
+  const cols: Col<Item>[] = cfg.soloLectura ? [{ titulo: "Código SIAT", align: "center", ver: (r) => r.codigoSiat ?? "" }, { titulo: "Descripción", ver: (r) => r.nombre }] : [{ titulo: "Nombre", ver: (r) => r.nombre }];
   if (cfg.categoria) cols.push({ titulo: "Categoría", ver: (r) => cats.datos.find((c) => c.id === r.idCategoria)?.nombre ?? "" });
   if (cfg.abreviatura) cols.push({ titulo: "Abreviatura", ver: (r) => r.abreviatura ?? "" });
   if (cfg.conDescripcion) cols.push({ titulo: "Descripción", ver: (r) => r.descripcion ?? "" }, { titulo: "Mostrar en tienda", align: "center", ver: (r) => (r.mostrarEnTienda ? "SI" : "NO") });
@@ -28,22 +30,33 @@ export default function CatalogoCrud({ cfg }: { cfg: Cfg }) {
   }
   async function alternar() {
     if (!sel) return alert(`Seleccione ${cfg.singular}`);
-    if (cfg.elimina && !confirm(`¿Eliminar ${cfg.singular}?`)) return;
+    if (cfg.elimina && !(await confirmar(`¿Eliminar ${cfg.singular}?`))) return;
     try { setMsg((await api(`/api/catalogos/${cfg.tipo}/${sel}`, "DELETE")).message); await cargar(); } catch (er) { alert((er as Error).message); }
   }
-  const actual = datos.find((d) => d.id === sel);
+  const filas = filtroCat ? datos.filter((d) => d.idCategoria === filtroCat) : datos;
+  const actual = filas.find((d) => d.id === sel);
+  const exportar = () => exportarExcel([cols.map((c) => c.titulo), ...filas.map((r) => [
+    r.nombre, ...(cfg.categoria ? [cats.datos.find((c) => c.id === r.idCategoria)?.nombre ?? ""] : []), ...(cfg.abreviatura ? [r.abreviatura ?? ""] : []),
+    ...(cfg.conDescripcion ? [r.descripcion ?? "", r.mostrarEnTienda ? "SI" : "NO"] : []), ...(cfg.conEstado ? [["ACTIVO", "1"].includes(String(r.estado)) ? "ACTIVO" : "INACTIVO"] : []),
+  ])], cfg.tipo, cfg.titulo.slice(0, 31));
 
   return (
     <Pagina>
       <h2 style={{ margin: 0, color: "var(--primary, #0d6efd)" }}>{cfg.titulo}</h2>
       {error && <div style={{ color: "#c62828" }}>{error}</div>}
       {msg && <div style={{ color: "#2e7d32" }}>{msg}</div>}
-      <Tabla cols={cols} filas={datos} sel={sel} onSel={setSel} onDbl={(f) => setForm(f)} />
-      <div style={{ display: "flex", gap: 10, paddingTop: 8 }}>
+      {cfg.categoria && <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
+        <label style={{ fontSize: "0.9rem", color: "#555" }}>Categoría:<select style={{ ...input, width: 240, display: "block" }} value={fCat} onChange={(e) => setFCat(e.target.value)}><option value="">Todas</option>{cats.datos.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></label>
+        <button type="button" style={btn("var(--primary, #0d6efd)")} onClick={() => { setFiltroCat(Number(fCat)); setSel(null); }}>Filtrar</button>
+      </div>}
+      <Tabla cols={cols} filas={filas} sel={sel} onSel={setSel} onDbl={(f) => !cfg.soloLectura && setForm(f)}
+        extra={cfg.soloLectura ? <button type="button" style={btn("var(--primary, #0d6efd)")} onClick={() => void cargar()}>Actualizar</button>
+          : <MenuOpciones opciones={[{ texto: "Exportar Excel", accion: exportar }, { texto: "Actualizar", accion: () => void cargar() }]} />} />
+      {!cfg.soloLectura && <div style={{ display: "flex", gap: 10, paddingTop: 8 }}>
         <button style={btn("#28a745")} onClick={() => setForm({ estado: "ACTIVO", mostrarEnTienda: true })}>+ Agregar nuevo</button>
         <button style={btn("#6c757d")} onClick={() => (actual ? setForm(actual) : alert(`Seleccione ${cfg.singular}`))}>✎ Editar</button>
         <button style={btn("#e67700")} onClick={alternar}>{cfg.elimina ? "Eliminar" : "Activar/Desactivar"}</button>
-      </div>
+      </div>}
       {form && (
         <Modal titulo={form.id ? `Editar ${cfg.singular}` : `${cfg.singular.startsWith("el ") ? "Nuevo" : "Nueva"} ${cfg.singular.replace(/^(el|la) /, "")}`} onClose={() => setForm(null)}>
           <form onSubmit={guardar}>

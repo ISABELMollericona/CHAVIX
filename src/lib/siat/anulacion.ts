@@ -3,12 +3,14 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { facturas, notasCreditoDebito, siatFacturas, siatAnulaciones, siatReversiones } from "@/db/schema";
 import { anulacion, reversionAnulacion } from "./operaciones-soap";
-import { obtenerConfiguracionCompleta } from "./credenciales";
+import { obtenerConfiguracionCompleta, filaConfig } from "./credenciales";
+import { cargarCredenciales } from "./credenciales-bd";
 import { cufFormatoValido } from "./cuf";
 import { ambienteActivo, siatParams } from "./config";
 import { resolverEstado } from "./estado-recepcion";
 import { textoMensajes, mensajesSiat } from "./soap";
 import { registrarAuditoria } from "@/lib/audit";
+import { contabilizarVenta, revertirVenta } from "@/lib/finanzas/contabilidad-automatica";
 
 export type ResultadoAnulacion = { success: boolean; error?: string; cuf?: string; codigoRecepcion?: string | null; bloqueo_definitivo?: boolean; codigos?: number[] };
 
@@ -28,12 +30,15 @@ async function localizar(cuf: string) {
 }
 
 async function contexto(cuf: string, factura: typeof facturas.$inferSelect | null, sector: number, tipo: number, pv: number | null) {
+  // ambienteActivo() exige credenciales de BD ya cargadas (si no, lanza "Ambiente SIAT no definido" → 500)
+  await cargarCredenciales();
   const [sf] = factura ? await db.select().from(siatFacturas).where(eq(siatFacturas.idFactura, factura.id)).limit(1) : [];
   if (sf && sf.codigoAmbienteUsado != null && Number(sf.codigoAmbienteUsado) !== ambienteActivo())
     return { error: `La factura pertenece a otro ambiente SIAT (${sf.codigoAmbienteUsado}) distinto del ambiente activo; no se envía al SIN.` } as const;
   const sectorEf = factura ? Number(factura.codigoDocumentoSector ?? sf?.codigoDocumentoSector ?? sector) : sector;
   const tipoEf = Number(factura?.tipoFacturaDocumento ?? sf?.tipoFacturaDocumento ?? tipo);
-  const pvEf = Number(pv ?? sf?.codigoPuntoVenta ?? factura?.codigoPuntoVenta ?? 0);
+  // una nota no trae punto de venta propio: se usa el configurado (no 0)
+  const pvEf = Number(pv ?? sf?.codigoPuntoVenta ?? factura?.codigoPuntoVenta ?? (await filaConfig())?.codigoPuntoVenta ?? 0);
   const cfg = await obtenerConfiguracionCompleta(pvEf);
   if (!cfg || !cfg.cuis || !cfg.cufd) return { error: "No se pudo obtener configuración CUIS/CUFD" } as const;
   return { sf, sectorEf, tipoEf, pvEf, cfg };
@@ -74,6 +79,7 @@ export async function anular(cufIn: string, o: { motivo?: number; sector?: numbe
   if (factura) {
     await db.update(facturas).set({ estado: "ANULADA", estadoSiat: "ANULADA", motivoAnulacion: o.descripcion ?? factura.motivoAnulacion, fechaAnulacion: new Date(), idUsuarioAnulacion: o.idUsuario ?? null, updatedAt: new Date() }).where(eq(facturas.id, factura.id));
     await db.update(siatFacturas).set({ estadoSiat: "ANULADA", updatedAt: new Date() }).where(eq(siatFacturas.idFactura, factura.id));
+    await revertirVenta(factura.id);
   } else await db.update(notasCreditoDebito).set({ estadoSiat: "ANULADA", updatedAt: new Date() }).where(eq(notasCreditoDebito.id, nota!.id));
   await registrarAuditoria({ idUsuario: o.idUsuario, modulo: "siat", tabla: factura ? "facturas" : "notas_credito_debito", registroId: (factura ?? nota)!.id, accion: "ANULACION_SIAT", despues: { cuf, motivo, codigoRecepcion: data?.codigoRecepcion }, req: o.req });
   return { success: true, cuf, codigoRecepcion: data?.codigoRecepcion ?? null };
@@ -107,6 +113,7 @@ export async function revertir(cufIn: string, o: { motivo?: number; sector?: num
   if (factura) {
     await db.update(facturas).set({ estado: "VALIDA", estadoSiat: "REVERTIDA", updatedAt: new Date() }).where(eq(facturas.id, factura.id));
     await db.update(siatFacturas).set({ estadoSiat: "REVERTIDA", updatedAt: new Date() }).where(eq(siatFacturas.idFactura, factura.id));
+    await contabilizarVenta({ facturaId: factura.id, total: Number(factura.total), idUsuario: o.idUsuario, sucursalId: factura.sucursalId });
   } else await db.update(notasCreditoDebito).set({ estadoSiat: "REVERTIDA", updatedAt: new Date() }).where(eq(notasCreditoDebito.id, nota!.id));
   await registrarAuditoria({ idUsuario: o.idUsuario, modulo: "siat", tabla: factura ? "facturas" : "notas_credito_debito", registroId: (factura ?? nota)!.id, accion: "REVERSION_SIAT", despues: { cuf }, req: o.req });
   void resolverEstado;

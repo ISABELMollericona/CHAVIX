@@ -36,8 +36,8 @@ export function Campo({ label, req, children }: { label: string; req?: boolean; 
 export type Col<T> = { titulo: string; w?: number; ver: (r: T) => ReactNode; align?: "center" | "right" };
 
 /** Tabla con buscador (equivale a la tabla jspreadsheet de las vistas originales). */
-export function Tabla<T extends { id?: number }>({ cols, filas, sel, onSel, onDbl, buscar = true, extra }: {
-  cols: Col<T>[]; filas: T[]; sel?: number | null; onSel?: (id: number) => void; onDbl?: (f: T) => void; buscar?: boolean; extra?: ReactNode;
+export function Tabla<T extends { id?: number }>({ cols, filas, sel, onSel, onDbl, onMenu, buscar = true, extra }: {
+  cols: Col<T>[]; filas: T[]; sel?: number | null; onSel?: (id: number) => void; onDbl?: (f: T) => void; onMenu?: (f: T, x: number, y: number) => void; buscar?: boolean; extra?: ReactNode;
 }) {
   const [q, setQ] = useState("");
   const vis = useMemo(() => (q ? filas.filter((f) => cols.some((c) => String(c.ver(f) ?? "").toLowerCase().includes(q.toLowerCase()))) : filas), [q, filas, cols]);
@@ -52,8 +52,17 @@ export function Tabla<T extends { id?: number }>({ cols, filas, sel, onSel, onDb
           </div>
         </div>
       )}
-      <JTabla cols={cols.map((c) => ({ titulo: c.titulo, w: c.w, align: c.align }))} rows={vis.map((f) => cols.map((c) => c.ver(f)))}
-        onRow={(i) => { const id = vis[i]?.id; if (id) onSel?.(id); }} onDbl={(i) => onDbl?.(vis[i])} />
+      <div style={{ display: "contents" }} onContextMenu={(e) => {
+        if (!onMenu) return;
+        const td = (e.target as HTMLElement).closest("tbody td[data-y]") as HTMLElement | null;
+        const hoja = (td?.closest(".jx-tabla") as any)?._jspreadsheet; // eslint-disable-line @typescript-eslint/no-explicit-any
+        const i = td && hoja ? Number(hoja.getValueFromCoords(0, Number(td.dataset.y))) : NaN;
+        if (!vis[i]) return;
+        e.preventDefault(); if (vis[i].id) onSel?.(vis[i].id!); onMenu(vis[i], e.clientX, e.clientY);
+      }}>
+        <JTabla cols={cols.map((c) => ({ titulo: c.titulo, w: c.w, align: c.align }))} rows={vis.map((f) => cols.map((c) => c.ver(f)))}
+          onRow={(i) => { const id = vis[i]?.id; if (id) onSel?.(id); }} onDbl={(i) => onDbl?.(vis[i])} />
+      </div>
     </>
   );
 }
@@ -128,3 +137,6 @@ export const Estado = ({ e }: { e?: string }) => {
   const v = String(e ?? ""); const ok = ["ACTIVO", "1", "ACTIVA", "RECIBIDO", "PROCESADA"].includes(v.toUpperCase());
   return <span style={{ color: ok ? "#2e7d32" : "#c62828", fontWeight: 600 }}>{["1", "ACTIVO"].includes(v) ? "ACTIVO" : v === "0" ? "INACTIVO" : v}</span>;
 };
+
+// El shell reemplaza window.confirm por un modal que devuelve una Promesa: siempre hay que esperarla.
+export const confirmar = async (mensaje: string): Promise<boolean> => !!(await window.confirm(mensaje));

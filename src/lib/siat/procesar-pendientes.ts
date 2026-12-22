@@ -1,0 +1,56 @@
+/** Envío automático de las facturas fuera de línea al recuperar la conexión. Con la simulación activa no envía nada: lo autoriza el usuario. */
+import { and, isNotNull, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { siatEventos } from "@/db/schema";
+import { verificarComunicacionSiat } from "@/lib/cron/tareas";
+import { entradaSimulada, estaFueraDeLinea, establecer, simulandoDesconexion } from "./modo-emision";
+import { enviarPaquete, generarPaquete, pendientes, MAX_POR_PAQUETE } from "./paquetes";
+
+const CANDADO = "siat_envio_auto_hasta";
+
+/** Evita que dos pestañas armen paquetes a la vez (caduca solo a los 5 minutos). */
+async function tomarCandado() {
+  const hasta = new Date(Date.now() + 5 * 60_000).toISOString();
+  const r: any = await db.execute(sql`INSERT INTO configuraciones (clave, valor, tipo, grupo) VALUES (${CANDADO}, ${hasta}, 'string', 'siat')
+    ON CONFLICT (clave) DO UPDATE SET valor = ${hasta} WHERE configuraciones.valor < ${new Date().toISOString()} RETURNING id`);
+  return (r.rows ?? r).length > 0;
+}
+
+export async function procesarPendientes(o: { idUsuario?: number | null; req?: Request } = {}) {
+  // entradaSimulada queda en 1 tras una simulación hasta la siguiente entrada: solo cuenta mientras seguimos fuera de línea
+  if ((await simulandoDesconexion()) || ((await estaFueraDeLinea()) && (await entradaSimulada())))
+    return { success: false, simulado: true, enviados: 0, error: "Modo Inspección (simulación) activo: no se envía nada solo. Autorice el envío desde la pantalla de SIAT." };
+  if (!(await tomarCandado())) return { success: false, enviados: 0, error: "Ya hay un envío en curso" };
+  try {
+    await verificarComunicacionSiat(true); // vuelve en línea y registra el evento significativo si faltaba
+    if (await estaFueraDeLinea()) return { success: false, enviados: 0, error: "SIAT sigue sin responder" };
+    const todas = await pendientes();
+    if (!todas.length) return { success: true, enviados: 0, mensaje: "No hay facturas pendientes." };
+
+    const eventos = await db.select().from(siatEventos).where(and(isNotNull(siatEventos.codigoRecepcion), isNotNull(siatEventos.fechaFinEvento)));
+    const grupos = new Map<string, typeof todas>();
+    for (const f of todas) {
+      const clave = `${f.codigoDocumentoSector ?? 1}-${f.codigoPuntoVenta ?? 0}`;
+      grupos.set(clave, [...(grupos.get(clave) ?? []), f]);
+    }
+    let enviados = 0;
+    const errores: string[] = [];
+    for (const [clave, filas] of grupos) {
+      const [sector, pv] = clave.split("-").map(Number);
+      // Un paquete pertenece a un solo evento: todas sus facturas deben caer dentro de su ventana
+      const primeras = filas.slice(0, MAX_POR_PAQUETE);
+      const ev = eventos.find((e) => primeras.every((f) => {
+        const t = (f.fechaGeneracionCuf ?? f.fechaEnvioSiat)?.getTime();
+        return !!t && t >= e.fechaInicioEvento.getTime() - 60_000 && t <= e.fechaFinEvento!.getTime() + 60_000;
+      }));
+      if (!ev) { errores.push(`${filas.length} factura(s) del punto de venta ${pv} sin un evento registrado que las cubra: envíelas desde la pantalla de SIAT`); continue; }
+      const gen = await generarPaquete({ idEvento: ev.id, sector, pv, idUsuario: o.idUsuario, req: o.req });
+      if (!gen.success) { errores.push(gen.error); continue; }
+      const env = await enviarPaquete(gen.id_paquete, o);
+      if (env.success) enviados += gen.cantidad; else errores.push(env.error ?? "No se pudo enviar el paquete");
+    }
+    return { success: !errores.length, enviados, error: errores.join(" | ") || undefined };
+  } finally {
+    await establecer(CANDADO, "");
+  }
+}

@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
 import ShellScripts from "@/components/legacy/ShellScripts";
+import AlertaCufd from "@/components/comunes/AlertaCufd";
 import { getUsuarioActual } from "@/lib/auth/usuario";
 import { contextoPlantilla } from "@/lib/nucleo/ctx";
 import { reescribirHrefs, rutaOriginal } from "@/lib/nucleo/rutas";
@@ -34,14 +35,19 @@ async function Shell({ children }: { children: ReactNode }) {
   const aside = reescribirHrefs(renderPlantilla(ASIDE, ctx));
   const header = renderPlantilla(HEADER, { ...ctx, reemplazos: rep });
   const [nombre, nit, direccion, telefono] = await Promise.all([obtenerConfig("empresa_nombre", "CHAVIX"), obtenerConfig("empresa_nit", ""), obtenerConfig("empresa_direccion", ""), obtenerConfig("empresa_telefono", "")]);
-  const empresa = { nombre, nit, direccion, telefono };
+  const pv = Number(await obtenerConfig("siat_codigo_punto_venta", "0")) || 0;
+  const [razonSocial, nombreNegocio, logo, ciudad, sucursal, incluirLogo, footer] = await Promise.all([obtenerConfig("empresa_razon_social", nombre), obtenerConfig("empresa_nombre_negocio", nombre), obtenerConfig("empresa_logo_path", ""), obtenerConfig("empresa_ciudad", ""), obtenerConfig("empresa_sucursal", "0"), obtenerConfig("invoice_include_logo", "1"), obtenerConfig("invoice_footer_text", "")]);
+  const logoImp: string = logo || (await obtenerConfig("invoice_logo_path", "")) || "";
+  const empresa = { nombre, nit, direccion, telefono, razonSocial, nombreNegocio, ciudad, sucursal, footer, logo: /^(0|false|off|no)$/i.test(incluirLogo ?? "1") ? "" : logoImp ? (/^(data:|https?:)/i.test(logoImp) ? logoImp : "/" + logoImp.replace(/^public\//, "").replace(/^\/+/, "")) : "" };
   const empresaJs = JSON.stringify(empresa).replace(/</g, "\\u003c");
-  const globales = `window.USER_ID=${usuario.id};window.USER_NAME=${JSON.stringify(usuario.nombre)};window.SUCURSAL_ID=1;window._ID=null;window._NOMBRE="";window.chavixEmpresa=${empresaJs};`;
+  const globales = `window.USER_ID=${usuario.id};window.USER_NAME=${JSON.stringify(usuario.nombre)};window.SUCURSAL_ID=1;window.SIAT_CODIGO_PUNTO_VENTA=${pv};window._ID=null;window._NOMBRE="";window.chavixEmpresa=${empresaJs};`;
   const tema = "(function(){var t=localStorage.getItem('CHAVIX-theme');if(t)document.documentElement.setAttribute('data-theme',t);var f=localStorage.getItem('CHAVIX-font-size');if(f)document.documentElement.setAttribute('data-font-size',f);})();";
   return (
     <>
       {CSS.map((href) => <link key={href} rel="stylesheet" href={href} precedence="chavix" />)}
       <style dangerouslySetInnerHTML={{ __html: SHELL_CSS }} />
+      {/* Varias pantallas heredadas leen este meta; sin él fallaban con TypeError. */}
+      <meta name="csrf-token" content="" />
       <script dangerouslySetInnerHTML={{ __html: tema + globales }} />
       <div className="sidebar-overlay" id="sidebarOverlay" />
       <div id="CHAVIX-toast-container" style={{ position: "fixed", top: 64, right: 16, zIndex: 99999, display: "flex", flexDirection: "column", gap: 8, pointerEvents: "none", maxWidth: 380, width: "100%" }} />
@@ -49,6 +55,7 @@ async function Shell({ children }: { children: ReactNode }) {
         <aside className="CHAVIX-sidebar-wrapper" id="sidebarWrapper" dangerouslySetInnerHTML={{ __html: aside }} />
         <div className="CHAVIX-main-wrapper" id="mainWrapper">
           <div style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: header }} />
+          <Suspense fallback={null}><AlertaCufd /></Suspense>
           <div className="CHAVIX-content">
             <ShellScripts />
             {children}

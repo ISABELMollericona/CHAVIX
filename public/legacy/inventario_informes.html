@@ -139,7 +139,7 @@
             </div>
             
             <div style="padding:6px 10px; background:#fff; border-top:1px solid #eee; display:flex; gap:8px;">
-                <button onclick="window.open('/productos/create','_blank')" style="background:var(--primary); color:#fff; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;">+ Agregar nuevo</button>
+                <button onclick="window.open('/inventario/productos','_blank')" style="background:var(--primary); color:#fff; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;">+ Agregar nuevo</button>
                 <button onclick="editarProductoGeneral()" style="background:#6c757d; color:#fff; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-pencil" aria-hidden="true"></i> Editar</button>
                 <button onclick="imprimirGeneral()" style="background:#6c757d; color:#fff; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-print" aria-hidden="true"></i> Imprimir</button>
                 <button onclick="exportarGeneral()" style="background:#17a2b8; color:#fff; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Exportar</button>
@@ -248,7 +248,7 @@
             </div>
             
             <div style="padding:6px 10px; background:#fff; border-top:1px solid #eee; display:flex; gap:8px;">
-                <button onclick="window.open('/productos/create','_blank')" style="background:var(--primary); color:#fff; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;">+ Agregar nuevo</button>
+                <button onclick="window.open('/inventario/productos','_blank')" style="background:var(--primary); color:#fff; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;">+ Agregar nuevo</button>
                 <button onclick="editarProductoES()" style="background:#6c757d; color:#fff; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-pencil" aria-hidden="true"></i> Editar</button>
                 <button onclick="imprimirES()" style="background:#6c757d; color:#fff; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-print" aria-hidden="true"></i> Imprimir</button>
                 <button onclick="exportarES()" style="background:#17a2b8; color:#fff; border:none; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Exportar</button>
@@ -618,6 +618,7 @@
 
     function renderTablaGeneral(lista) {
         if (typeof CHAVIXTable === 'undefined') return;
+        genProductoSelId = null;
         CHAVIXTable.destroy('#jspread-general');
         const rows = lista.map(p => [
             p.codigo || '',
@@ -641,7 +642,8 @@
             data: rows.length ? rows : [['','','','','','','']],
             allowInsertRow:false, allowManualInsertRow:false, allowDeleteRow:false,
             allowInsertColumn:false, allowManualInsertColumn:false, allowDeleteColumn:false,
-            columnSorting:false, editable:false
+            columnSorting:false, editable:false,
+            onSelection: function(inst, x1, y1) { var f = lista[y1]; genProductoSelId = f && f.id ? f.id : null; }
         });
     }
 
@@ -668,7 +670,7 @@
 
     function editarProductoGeneral() {
         if (!genProductoSelId) { alert('Selecciona un producto primero.'); return; }
-        window.open('/productos/update/' + genProductoSelId, '_blank');
+        window.chavixEditarProducto(genProductoSelId);
     }
 
     function exportarGeneral() {
@@ -761,6 +763,7 @@
 
     function renderTablaES(lista) {
         if (typeof CHAVIXTable === 'undefined') return;
+        esProductoSelId = null;
         CHAVIXTable.destroy('#jspread-es');
         const rows = lista.map(m => [
             m.codigo || '',
@@ -798,7 +801,8 @@
             data: rows.length ? rows : [['','','','','','','','','','','','','','']],
             allowInsertRow:false, allowManualInsertRow:false, allowDeleteRow:false,
             allowInsertColumn:false, allowManualInsertColumn:false, allowDeleteColumn:false,
-            columnSorting:false, editable:false
+            columnSorting:false, editable:false,
+            onSelection: function(inst, x1, y1) { var f = lista[y1]; esProductoSelId = f && f.id ? f.id : null; }
         });
     }
 
@@ -821,7 +825,7 @@
 
     function editarProductoES() {
         if (!esProductoSelId) { alert('Selecciona un producto primero.'); return; }
-        window.open('/productos/update/' + esProductoSelId, '_blank');
+        window.chavixEditarProducto(esProductoSelId);
     }
 
     function exportarES() {

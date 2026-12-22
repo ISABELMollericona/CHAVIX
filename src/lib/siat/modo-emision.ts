@@ -19,7 +19,7 @@ export const MOTIVO_SERVICIO_CAIDO = 2;
 export const TIMEOUT_VERIFICACION_MS = 10_000;
 
 const K = { modo: "siat_modo_emision", desde: "siat_modo_desde", motivo: "siat_modo_motivo", desc: "siat_modo_descripcion", cufd: "siat_modo_cufd", control: "siat_modo_cufd_control",
-  cuis: "siat_modo_cuis", pv: "siat_modo_punto_venta", fallos: "siat_modo_fallos", chequeo: "siat_modo_proximo_chequeo" } as const;
+  cuis: "siat_modo_cuis", pv: "siat_modo_punto_venta", simulado: "siat_modo_simulado", fallos: "siat_modo_fallos", chequeo: "siat_modo_proximo_chequeo" } as const;
 
 export async function obtener(clave: string, def = ""): Promise<string> {
   const [r] = await q<{ valor: string | null }>(sql`SELECT valor FROM configuraciones WHERE clave = ${clave} LIMIT 1`);
@@ -63,6 +63,11 @@ export function motivoSegunError(mensaje: string): number {
   return ["http", "500", "503", "internal server", "null point", "fault"].some((p) => t.includes(p)) ? MOTIVO_SERVICIO_CAIDO : MOTIVO_CORTE_INTERNET;
 }
 
+/** Modo Inspección (Configuraciones → Simulador de Eventos Significativos): SIAT se trata como inaccesible. */
+export const DETALLE_INSPECCION = "Modo Inspección SIAT";
+export const simulandoDesconexion = async () => (await obtener("siat_simular_desconexion", "0")) === "1";
+export const entradaSimulada = async () => (await obtener(K.simulado, "0")) === "1";
+
 type CfgCongelar = { cufd: string; codigoControlCufd?: string; cuis?: string; codigoPuntoVenta?: number };
 
 export async function entrarFueraDeLinea(cfg: CfgCongelar, motivo = MOTIVO_CORTE_INTERNET, detalle = "") {
@@ -80,6 +85,7 @@ export async function entrarFueraDeLinea(cfg: CfgCongelar, motivo = MOTIVO_CORTE
   await establecer(K.pv, String(cfg.codigoPuntoVenta ?? 0));
   await establecer(K.chequeo, new Date(ahora.getTime() + MINUTOS_ENTRE_CHEQUEOS * 60_000).toISOString());
   await establecer(K.fallos, "0");
+  await establecer(K.simulado, detalle === DETALLE_INSPECCION ? "1" : "0");
   await registrarAuditoria({ modulo: "siat", tabla: "configuraciones", accion: "ENTRAR_FUERA_DE_LINEA", despues: { motivo, detalle, punto_venta: cfg.codigoPuntoVenta ?? 0 } });
 }
 
@@ -114,7 +120,7 @@ export async function volverEnLinea() {
 
 /** verificarComunicacion del recurso de facturación con timeout corto. Modo Inspección responde como inaccesible. */
 export async function comunicacionOk(): Promise<boolean> {
-  if ((await obtener("siat_simular_desconexion", "0")) === "1") return false;
+  if (await simulandoDesconexion()) return false;
   try {
     const r = await verificarComunicacion("compra_venta");
     return !!r.ok;

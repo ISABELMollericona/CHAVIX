@@ -16,13 +16,18 @@ export default function Proveedores() {
   const [modal, setModal] = React.useState(false);
   const [f, setF] = React.useState<Prov>(vacio);
   const [menu, setMenu] = React.useState(false);
+  const [sub, setSub] = React.useState<"importar" | "exportar" | null>(null);
+  const restaurado = React.useRef(false); // borrador recuperado al entrar: lo muestra el próximo "Agregar nuevo"
   const cargar = React.useCallback(async () => { const r = await api("/api/proveedores"); setLista(r.data.proveedores ?? []); setSel(null); }, []);
   // La selección es un índice de la lista filtrada: al cambiar el filtro deja de ser válida.
   React.useEffect(() => setSel(null), [q, colBus]);
   React.useEffect(() => { cargar(); }, [cargar]);
-  const b = useBorrador<Prov>("proveedorTemporal", f, (v) => !!v.id || !v.nombre_fiscal, (v) => { if (v) { setF(v); setModal(true); } else setF(vacio); });
+  const b = useBorrador<Prov>("proveedorTemporal", f, (v) => !!v.id || !v.nombre_fiscal, (v) => { restaurado.current = !!v; setF(v ?? vacio); });
   const vis = lista.filter((p) => String(p[colBus] ?? "").toLowerCase().includes(q.toLowerCase()));
-  const abrir = (p?: Prov) => { setF(p ? { ...vacio, ...p } : vacio); setModal(true); };
+  const abrir = (p?: Prov) => {
+    if (p) setF({ ...vacio, ...p }); else if (!restaurado.current) setF(vacio);
+    restaurado.current = false; setModal(true);
+  };
   const guardar = async () => {
     const r = await api(f.id ? `/api/proveedores/${f.id}` : "/api/proveedores", f.id ? "PUT" : "POST", f);
     if (r.data.success) { b.limpiar(); setModal(false); setF(vacio); cargar(); } else alert(r.data.message || "Error al guardar");
@@ -33,15 +38,27 @@ export default function Proveedores() {
     const r = await api(`/api/proveedores/${p.id}`, "DELETE"); if (r.data.success) cargar(); else alert(r.data.message || "Error");
   };
   const exportar = () => {
-    const csv = ["tipo_documento,numero_documento,nombre_fiscal,telefono,email,direccion,contacto,estado", ...lista.map((p) => [p.tipo_documento, p.numero_documento, p.nombre_fiscal, p.telefono, p.email, p.direccion, p.contacto, p.estado].map((x) => `"${String(x ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })); a.download = "proveedores.csv"; a.click();
+    const X = (window as any).XLSX; // eslint-disable-line @typescript-eslint/no-explicit-any
+    if (!X) return alert("La librería de Excel todavía se está cargando. Intente de nuevo.");
+    const ws = X.utils.aoa_to_sheet([["tipo_documento", "numero_documento", "nombre_fiscal", "telefono", "email", "direccion", "contacto", "estado"], ...lista.map((p) => [p.tipo_documento, p.numero_documento, p.nombre_fiscal, p.telefono, p.email, p.direccion, p.contacto, p.estado].map((x) => String(x ?? "")))]);
+    const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, "Proveedores"); X.writeFile(wb, "proveedores.xlsx");
   };
   const importar = () => {
-    const i = document.createElement("input"); i.type = "file"; i.accept = ".csv";
+    const i = document.createElement("input"); i.type = "file"; i.accept = ".csv,.xlsx,.xls";
     i.onchange = async () => {
-      if (!i.files?.length) return; const fd = new FormData(); fd.append("archivo", i.files[0]);
-      const r = await fetch("/api/proveedores/importar", { method: "POST", body: fd }).then((x) => x.json());
-      alert(r.message || "Error al importar"); if (r.success) cargar();
+      if (!i.files?.length) return;
+      let archivo: Blob = i.files[0]; const nombre = i.files[0].name;
+      try {
+        // El servidor recibe CSV: un Excel se convierte aquí (primera hoja).
+        if (/\.xlsx?$/i.test(nombre)) {
+          const X = (window as any).XLSX; // eslint-disable-line @typescript-eslint/no-explicit-any
+          const wb = X.read(await archivo.arrayBuffer(), { type: "array" });
+          archivo = new Blob([X.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]])], { type: "text/csv" });
+        }
+        const fd = new FormData(); fd.append("archivo", archivo, "proveedores.csv");
+        const r = await fetch("/api/proveedores/importar", { method: "POST", body: fd }).then((x) => x.json());
+        alert(r.message || "Error al importar"); if (r.success) cargar();
+      } catch { alert("Error al importar el archivo"); }
     };
     i.click();
   };
@@ -58,8 +75,14 @@ export default function Proveedores() {
         <input placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} style={{ ...box, flex: 1 }} />
         <button onClick={() => setMenu(!menu)} style={{ ...btn(P_), padding: "6px 12px" }}>&#9776;</button>
         {menu && (
-          <div className="cz-menu" style={{ position: "absolute", right: 0, top: 36, background: "#fff", border: "1px solid #ddd", borderRadius: 6, boxShadow: "0 4px 16px rgba(0,0,0,.13)", zIndex: 100, minWidth: 190 }} onClick={() => setMenu(false)}>
-            {[["Importar CSV", importar], ["Exportar CSV", exportar], ["Actualizar", cargar]].map(([t, fn]) => <div key={t as string} onClick={fn as () => void} style={{ padding: "9px 18px", cursor: "pointer" }}>{t as string}</div>)}
+          <div className="cz-menu" style={{ position: "absolute", right: 0, top: 36, background: "#fff", border: "1px solid #ddd", borderRadius: 6, boxShadow: "0 4px 16px rgba(0,0,0,.13)", zIndex: 100, minWidth: 190 }}>
+            {([["importar", "Importar", importar], ["exportar", "Exportar", exportar]] as const).map(([k, t, fn]) => (
+              <div key={k} onMouseEnter={() => setSub(k)} onMouseLeave={() => setSub(null)}>
+                <div onClick={() => setSub(sub === k ? null : k)} style={{ padding: "9px 18px", cursor: "pointer", color: P_, display: "flex", justifyContent: "space-between" }}><span>{t}</span><span style={{ color: "#aaa" }}>▸</span></div>
+                {sub === k && <div onClick={() => { setMenu(false); setSub(null); fn(); }} style={{ padding: "9px 32px", cursor: "pointer", background: "#f7f7f7" }}>Excel</div>}
+              </div>
+            ))}
+            <div onClick={() => { setMenu(false); cargar(); }} style={{ padding: "9px 18px", cursor: "pointer", color: P_, display: "flex", justifyContent: "space-between" }}><span>Actualizar</span><span style={{ color: "#aaa", fontSize: "0.85rem" }}>F5</span></div>
           </div>
         )}
       </div>
@@ -77,7 +100,7 @@ export default function Proveedores() {
             </div>
             <div style={{ padding: "20px 24px", overflowY: "auto" }}>
               <div className="cz-grid2" style={{ display: "flex", gap: 14, marginBottom: 18 }}>
-                <div style={{ flex: 1 }}><label style={lbl}>Tipo Documento *</label><select style={fld} value={f.tipo_documento} onChange={set("tipo_documento")}>{["NIT", "CI", "CEX", "PASAPORTE"].map((t) => <option key={t}>{t}</option>)}</select></div>
+                <div style={{ flex: 1 }}><label style={lbl}>Tipo Documento *</label><select style={fld} value={f.tipo_documento} onChange={set("tipo_documento")}><option>NIT</option><option>CI</option><option>CEX</option><option value="PAS">PASAPORTE</option>{f.tipo_documento === "PASAPORTE" && <option value="PASAPORTE">PASAPORTE</option>}{f.tipo_documento === "OD" && <option>OD</option>}</select></div>
                 <div style={{ flex: 2 }}><label style={lbl}>Número Documento *</label><input style={fld} value={f.numero_documento} onChange={set("numero_documento")} /></div>
               </div>
               <div style={{ marginBottom: 18 }}><label style={lbl}>Nombre Fiscal / Razón Social *</label><input style={fld} value={f.nombre_fiscal} onChange={set("nombre_fiscal")} /></div>

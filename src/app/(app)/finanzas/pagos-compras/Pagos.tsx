@@ -2,9 +2,9 @@
 import JTabla from "@/components/comunes/JTabla";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useState } from "react";
-import { Alertas, Modal, api, fmt, hoy, msgErr, useAlerta } from "../ui";
+import { Alertas, Modal, api, confirmar, fmt, hoy, msgErr, useAlerta } from "../ui";
 
-const VACIO = { fecha: hoy(), nro_documento: "", pagar_a: "", id_concepto: "", glosa: "", responsable: "", efectivo_referencia: "", efectivo_bs: "", efectivo_sus: "", tarjeta_referencia: "", tarjeta_bs: "", tarjeta_sus: "" };
+const VACIO = { fecha: hoy(), nro_documento: "", pagar_a: "", id_concepto: "", glosa: "", responsable: "", efectivo_referencia: "", efectivo_bs: "0.00", efectivo_sus: "0.00", tarjeta_referencia: "", tarjeta_bs: "0.00", tarjeta_sus: "0.00" };
 
 function Inner() {
   const alerta = useAlerta();
@@ -26,6 +26,11 @@ function Inner() {
     const r = await api("/api/finanzas/pagos/conceptos", { method: "POST", body: { nombre: nombre.trim() } });
     if (r.success) { await cargarConceptos(); setForm({ ...form, id_concepto: String(r.concepto.id) }); } else alerta(msgErr(r), "danger");
   }
+  async function anular(id: number) {
+    if (!(await confirmar("¿Anular este pago? Dejará de sumar en los totales."))) return;
+    const r = await api("/api/finanzas/anular", { method: "POST", body: { tipo: "pago", id } });
+    if (r.success) { cargar(); alerta("Pago anulado", "success"); } else alerta(msgErr(r), "danger");
+  }
   async function guardar() {
     if (!form.pagar_a.trim()) return alerta("Ingrese a quién se paga", "warning");
     if (totBs <= 0) return alerta("El importe total debe ser mayor a cero", "warning");
@@ -36,15 +41,15 @@ function Inner() {
   }
   return (
     <div className="fz-page">
-      <div className="fz-head"><h2><i className="fas fa-file-invoice-dollar" /> Pagos y Compras</h2>
+      <div className="fz-head"><div><h2><i className="fas fa-file-invoice-dollar" /> Pagos y Compras</h2><p>Registro de pagos realizados a proveedores y terceros</p></div>
         <div style={{ display: "flex", gap: 8 }}><input className="fz-in" placeholder="Buscar..." value={buscar} onChange={(e) => setBuscar(e.target.value)} onKeyDown={(e) => e.key === "Enter" && cargar()} />
           <button className="fz-btn" onClick={() => { setForm({ ...VACIO, fecha: hoy() }); setOpen(true); }}><i className="fas fa-plus-circle" /> Nuevo Pago</button></div></div>
-      <div className="fz-card"><div className="fz-card-head"><span>Pagos registrados</span><span>Total Bs {fmt(tot.bs)} · $us {fmt(tot.sus)}</span></div>
-        <div style={{ overflowX: "auto" }}><JTabla clave="finanzas_pagos" vacio={rows === null ? "CARGANDO..." : "SIN REGISTROS"} cols={[{ titulo: "#", w: 50 }, { titulo: "Fecha", w: 100 }, { titulo: "Nro. Doc.", w: 110 }, { titulo: "Pagar a" }, { titulo: "Concepto" }, { titulo: "Glosa" }, { titulo: "Responsable" }, { titulo: "Total Bs", w: 100, align: "right" }, { titulo: "Total $us", w: 100, align: "right" }, { titulo: "", w: 100 }]}
-          rows={(rows ?? []).map((p, i) => [i + 1, p.fecha, p.nro_documento || "—", p.pagar_a, p.concepto?.nombre || "—", p.glosa || "—", p.responsable || "—", <b key="b">{fmt(p.total_bs)}</b>, fmt(p.total_sus),
-            <a key="p" className="fz-btn sm" style={{ textDecoration: "none" }} target="_blank" href={`/finanzas/imprimir/pago/${p.id}`}>Imprimir</a>])} /></div></div>
-      {open && <Modal titulo="Registrar Pago" icono="fa-file-invoice-dollar" clase="prim" ancho={680} onClose={() => setOpen(false)}
-        pie={<><button className="fz-btn sec" onClick={() => setOpen(false)}>Cancelar</button><button className="fz-btn" disabled={busy} onClick={guardar}>{busy ? "Guardando..." : "Aceptar"}</button></>}>
+      <div className="fz-card"><div className="fz-card-head"><span><i className="fas fa-list" /> Pagos Registrados</span><span>Total Bs: {fmt(tot.bs)} · Total $us: {fmt(tot.sus)}</span></div>
+        <div style={{ overflowX: "auto" }}><JTabla clave="finanzas_pagos" vacio={rows === null ? "CARGANDO..." : "SIN REGISTROS"} cols={[{ titulo: "#", w: 50 }, { titulo: "Fecha", w: 100 }, { titulo: "Nro. Doc.", w: 110 }, { titulo: "Pagar a" }, { titulo: "Concepto" }, { titulo: "Glosa" }, { titulo: "Responsable" }, { titulo: "Total Bs", w: 100, align: "right" }, { titulo: "Total $us", w: 100, align: "right" }, { titulo: "", w: 160 }]}
+          rows={(rows ?? []).map((p, i) => [i + 1, p.fecha, p.nro_documento || "—", p.pagar_a, p.concepto?.nombre || p.concepto_texto ? <span key="c" className="fz-badge">{p.concepto?.nombre || p.concepto_texto}</span> : "—", p.glosa || "—", p.responsable || "—", <b key="b">{fmt(p.total_bs)}</b>, fmt(p.total_sus),
+            <span key="ac"><a className="fz-btn sm" style={{ textDecoration: "none" }} target="_blank" href={`/finanzas/imprimir/pago/${p.id}`}>Imprimir</a> <button className="fz-btn sm sec" onClick={() => anular(p.id)}>Anular</button></span>])} /></div></div>
+      {open && <Modal titulo="Nuevo pago" icono="fa-dollar-sign" ancho={520} onClose={() => setOpen(false)}
+        pie={<button className="fz-btn" style={{ width: "100%" }} disabled={busy} onClick={guardar}><i className="fas fa-check" /> {busy ? "Guardando..." : "Aceptar"}</button>}>
         <div className="fz-row"><div className="f"><label>Fecha:</label><input type="date" value={form.fecha} onChange={set("fecha")} /></div><div className="f"><label>Nro. Documento:</label><input value={form.nro_documento} onChange={set("nro_documento")} /></div></div>
         <div className="f"><label>Pagar a:</label><input value={form.pagar_a} onChange={set("pagar_a")} /></div>
         <div className="f"><label>Concepto:</label><div style={{ display: "flex", gap: 6 }}><select value={form.id_concepto} onChange={set("id_concepto")}><option value="" />{conceptos.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select>
@@ -52,9 +57,9 @@ function Inner() {
         <div className="f"><label>Glosa / Descripción:</label><textarea rows={2} value={form.glosa} onChange={set("glosa")} /></div>
         <div className="f"><label>Responsable de pago:</label><select value={form.responsable} onChange={set("responsable")}><option value="" />{usuarios.map((u) => <option key={u}>{u}</option>)}</select></div>
         <table className="fz-table"><thead><tr><th>Método de Pago</th><th>Referencia</th><th>Importe Bs</th><th>Importe $us</th></tr></thead><tbody>
-          {(["efectivo", "tarjeta"] as const).map((m) => <tr key={m}><td>{m === "efectivo" ? "Efectivo" : "Tarjeta"}</td><td><input value={form[m + "_referencia"]} onChange={set(m + "_referencia")} /></td>
+          {(["efectivo", "tarjeta"] as const).map((m) => <tr key={m}><td><b>{m.toUpperCase()}</b></td><td><input value={form[m + "_referencia"]} onChange={set(m + "_referencia")} /></td>
             <td><input type="number" step="0.01" min="0" value={form[m + "_bs"]} onChange={set(m + "_bs")} /></td><td><input type="number" step="0.01" min="0" value={form[m + "_sus"]} onChange={set(m + "_sus")} /></td></tr>)}
-          <tr><td colSpan={2}><b>Total</b></td><td><b>{fmt(totBs)}</b></td><td><b>{fmt(totSus)}</b></td></tr></tbody></table></Modal>}
+          <tr><td colSpan={2}><b>TOTAL IMPORTE:</b></td><td><b>{fmt(totBs)}</b></td><td><b>{fmt(totSus)}</b></td></tr></tbody></table></Modal>}
     </div>);
 }
 export default function Pagos() { return <Alertas><Inner /></Alertas>; }

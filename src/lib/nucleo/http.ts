@@ -1,3 +1,4 @@
+import { aLaPaz } from "@/lib/siat/tiempo";
 import { NextResponse } from "next/server";
 
 /** Respuesta 422 con el formato de validación de Laravel. */
@@ -20,10 +21,10 @@ export async function leerJson<T = Record<string, unknown>>(req: Request): Promi
 
 export const fmtFecha = (d?: Date | string | null, conHora = true) => {
   if (!d) return null;
-  const x = typeof d === "string" ? new Date(d) : d;
+  const x = aLaPaz(typeof d === "string" ? new Date(d) : d); // hora de Bolivia: por eso los getters UTC
   const p = (n: number) => String(n).padStart(2, "0");
-  const base = `${p(x.getDate())}/${p(x.getMonth() + 1)}/${x.getFullYear()}`;
-  return conHora ? `${base} ${p(x.getHours())}:${p(x.getMinutes())}` : base;
+  const base = `${p(x.getUTCDate())}/${p(x.getUTCMonth() + 1)}/${x.getUTCFullYear()}`;
+  return conHora ? `${base} ${p(x.getUTCHours())}:${p(x.getUTCMinutes())}` : base;
 };
 
 export const filled = (v: unknown) => v !== undefined && v !== null && String(v).trim() !== "";

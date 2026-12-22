@@ -2,6 +2,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import QRCode from "qrcode";
 import { cargarDocumento, urlQrFactura } from "./impresion";
+import { generarCartaPdfDeDocumento } from "./carta-pdf";
 import { xmlDeFactura } from "./emision";
 import type { Adjunto } from "@/lib/mail/enviar";
 
@@ -42,7 +43,8 @@ export async function generarTicketPdf(idFactura: number): Promise<Uint8Array> {
   const sep = () => { page.drawLine({ start: { x: mx, y: y - 2 }, end: { x: ancho - mx, y: y - 2 }, thickness: 0.5, dashArray: [2, 2] }); y -= 6; };
 
   linea(esNotaVenta ? "NOTA DE VENTA" : "FACTURA", { size: 12, centro: true });
-  if (esFactura) linea("(Con Derecho a Crédito Fiscal)", { size: 7, centro: true });
+  if (doc.rechazada) { linea("NO VÁLIDO - RECHAZADO POR IMPUESTOS (SIN)", { size: 8, centro: true }); linea("NO ENTREGAR - SIN CRÉDITO FISCAL", { size: 7, centro: true }); }
+  else if (esFactura) linea("(Con Derecho a Crédito Fiscal)", { size: 7, centro: true });
   linea(emp.nombre, { size: 9, centro: true });
   linea(`Sucursal No. ${emp.sucursalNumero}`, { centro: true }); linea(`No. Punto de Venta ${f.codigoPuntoVenta ?? 0}`, { centro: true });
   if (emp.direccion) linea(emp.direccion, { size: 7, centro: true });
@@ -50,7 +52,7 @@ export async function generarTicketPdf(idFactura: number): Promise<Uint8Array> {
   if (emp.ciudad) linea(emp.ciudad + " - Bolivia", { size: 7, centro: true });
   sep();
   linea("NIT: " + emp.nit, { centro: true }); linea(`${esNotaVenta ? "NOTA DE VENTA N°:" : "FACTURA N°:"} ${doc.numeroImpreso}`, { centro: true });
-  if (esFactura) { linea("CÓD. AUTORIZACIÓN:", { size: 7 }); linea(f.cuf ?? "PENDIENTE DE AUTORIZACIÓN", { size: 6.5, bold: false }); }
+  if (esFactura && !doc.rechazada) { linea("CÓD. AUTORIZACIÓN:", { size: 7 }); linea(f.cuf ?? "PENDIENTE DE AUTORIZACIÓN", { size: 6.5, bold: false }); }
   sep();
   linea("NOMBRE/RAZÓN SOCIAL: " + (f.clienteNombre ?? doc.xml.cliente?.nombre ?? "CONSUMIDOR FINAL"));
   linea("NIT/CI/CEX: " + (f.clienteNitCi || doc.xml.cliente?.nit_ci || "1"));
@@ -68,9 +70,9 @@ export async function generarTicketPdf(idFactura: number): Promise<Uint8Array> {
   sep();
   par("SUBTOTAL Bs", f2(sub, emp.decimales)); par("DESCUENTO Bs", f2(desc + Number(f.descuentoValor ?? 0), emp.decimales));
   par("TOTAL Bs", f2(doc.total, emp.decimales)); par("MONTO A PAGAR Bs", f2(doc.total, emp.decimales));
-  if (esFactura) par("IMPORTE BASE CRÉDITO FISCAL Bs", f2(doc.total, emp.decimales));
+  if (esFactura && !doc.rechazada) par("IMPORTE BASE CRÉDITO FISCAL Bs", f2(doc.total, emp.decimales));
   sep(); linea("Son: " + doc.letras, { size: 7.5, centro: true }); sep();
-  if (esFactura) {
+  if (esFactura && !doc.rechazada) {
     linea(LEY, { size: 7, centro: true });
     if (f.leyendaSeleccionada) linea(f.leyendaSeleccionada, { size: 6.5, centro: true });
     linea('"' + (doc.fueraDeLinea ? "Este documento es la Representación Gráfica de un Documento Fiscal Digital emitido fuera de línea, verifique su envío con su proveedor o en la página web www.impuestos.gob.bo"
@@ -86,13 +88,14 @@ export async function generarTicketPdf(idFactura: number): Promise<Uint8Array> {
 }
 
 /** Adjuntos de correo: XML fiscal (si hay) + PDF ticket. Falla si el PDF no se genera (el correo no sale incompleto). */
-export async function adjuntosCorreo(idFactura: number, xml?: string | null): Promise<Adjunto[]> {
+export async function adjuntosCorreo(idFactura: number, xml?: string | null, formato: "carta" | "ticket" = "carta"): Promise<Adjunto[]> {
   const out: Adjunto[] = [];
   const doc = await cargarDocumento(idFactura);
   if (!doc) throw new Error(`Factura ${idFactura} no encontrada`);
   const contenidoXml = xml ?? (doc.esFactura ? await xmlDeFactura(idFactura) : null);
   if (contenidoXml) out.push({ filename: `${doc.f.cuf || "F" + idFactura}.xml`, content: contenidoXml, contentType: "application/xml" });
-  const pdf = Buffer.from(await generarTicketPdf(idFactura));
+  // Hoja carta (mismo diseño que letter.blade.php); formato "ticket" conserva el PDF de rollo
+  const pdf = Buffer.from(formato === "ticket" ? await generarTicketPdf(idFactura) : await generarCartaPdfDeDocumento(doc));
   if (!pdf.subarray(0, 5).toString("latin1").startsWith("%PDF-")) throw new Error(`El PDF de la factura ${idFactura} no se generó correctamente.`);
   out.push({ filename: `Factura_${String(idFactura).padStart(7, "0")}.pdf`, content: pdf, contentType: "application/pdf" });
   return out;

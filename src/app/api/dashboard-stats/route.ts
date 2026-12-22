@@ -9,7 +9,7 @@ export async function GET() {
   if ("res" in a) return a.res;
   const c = async (q: ReturnType<typeof sql>) => { try { return N((await filas(q))[0].n); } catch { return 0; } };
   const [ventas, clientes, productos, compras] = await Promise.all([
-    c(sql`SELECT COUNT(*) AS n FROM facturas WHERE DATE(COALESCE(fecha_emision, fecha)) = CURRENT_DATE AND estado <> 'ANULADA'`),
+    c(sql`SELECT COUNT(*) AS n FROM facturas WHERE DATE(COALESCE(fecha_emision, fecha) - interval '4 hours') = (now() AT TIME ZONE 'America/La_Paz')::date AND estado <> 'ANULADA'`),
     c(sql`SELECT COUNT(*) AS n FROM clientes`),
     c(sql`SELECT COUNT(*) AS n FROM productos`),
     c(sql`SELECT COUNT(*) AS n FROM compras WHERE date_trunc('month', created_at) = date_trunc('month', NOW())`),

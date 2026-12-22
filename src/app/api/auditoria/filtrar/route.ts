@@ -8,6 +8,8 @@ export async function POST(req: Request) {
   if ("res" in a) return a.res;
   const b = await leerJson<Record<string, string>>(req);
   const sp = new URL(req.url).searchParams;
-  const page = Math.max(Number(sp.get("page") ?? b.page ?? 1) || 1, 1);
-  return NextResponse.json(await paginar({ id_usuario: b.id_usuario, modulo: b.modulo, accion: b.accion, tabla: b.tabla, fecha_desde: b.fecha_desde, fecha_hasta: b.fecha_hasta }, page, 100));
+  // La vista manda los filtros en la URL (como el request() de Laravel, que une URL y cuerpo).
+  const g = (k: string) => sp.get(k) ?? b[k];
+  const page = Math.max(Number(g("page") ?? 1) || 1, 1);
+  return NextResponse.json(await paginar({ id_usuario: g("id_usuario"), modulo: g("modulo"), accion: g("accion"), tabla: g("tabla"), fecha_desde: g("fecha_desde"), fecha_hasta: g("fecha_hasta") }, page, 100));
 }

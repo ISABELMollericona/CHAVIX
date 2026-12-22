@@ -10,12 +10,12 @@ export async function filas(q: SQL): Promise<Fila[]> {
 }
 export const N = (v: unknown) => Number(v ?? 0) || 0;
 export const r2 = (v: number) => Math.round(v * 100) / 100;
-export const hoy = () => new Date().toISOString().slice(0, 10);
+export const hoy = () => new Date(Date.now() - 4 * 3600_000).toISOString().slice(0, 10);
 export const sumar = (a: Fila[], k: string) => a.reduce((s, x) => s + N(x[k]), 0);
 export const sqlRaw = (s: string) => sql.raw(s);
 
 /** Fecha real de la venta (facturas nuevas guardan fecha_emision). */
-export const FECHA_VENTA = sql.raw("DATE(COALESCE(f.fecha_emision, f.fecha))");
+export const FECHA_VENTA = sql.raw("DATE(COALESCE(f.fecha_emision, f.fecha) - interval '4 hours')");
 export const IMPORTE_LINEA = sql.raw("COALESCE(df.subtotal, df.cantidad * df.precio_unitario)");
 
 /** Stock consolidado por producto (suma de sucursales), como Sucursales::stockPorProducto(). */

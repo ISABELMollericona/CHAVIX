@@ -38,7 +38,7 @@ export type ResultadoMov = {
 };
 
 const rows = (r: unknown): Row[] => (r as { rows: Row[] }).rows;
-const hoy = () => new Date().toISOString().slice(0, 10);
+const hoy = () => new Date(Date.now() - 4 * 3600_000).toISOString().slice(0, 10);
 const entero = (v: unknown) => Number(v ?? 0) | 0;
 
 function cantidadValida(c: unknown, prefijo = ""): number {
@@ -107,6 +107,12 @@ function loteDelProducto(ctx: Ctx, id: number): Lote {
 }
 const porcionLote = (l: Lote, cantidad: number): Porcion => ({ id_lote: l.id, numero_lote: l.numero_lote, fecha_vencimiento: l.fecha_vencimiento, costo_unitario: l.costo_unitario, cantidad });
 const porcionSinLote = (cantidad: number, costo: number | string | null = null): Porcion => ({ id_lote: null, numero_lote: "SIN LOTE", fecha_vencimiento: null, costo_unitario: costo, cantidad });
+
+/** Regla: todo ingreso de stock (compra, ingreso, traspaso, ajuste +) debe llevar lote con vencimiento; no se crea stock «sin lote». */
+function exigirLote(o: Opciones): NonNullable<Opciones["lote"]> {
+  if (!o.lote) throw new StockException("Todo ingreso de stock requiere lote: indique número de lote y fecha de vencimiento (no se admite stock sin lote).", 422);
+  return o.lote;
+}
 
 function sumarALote(ctx: Ctx, cantidad: number, d: NonNullable<Opciones["lote"]>, o: Opciones): Porcion {
   const numero = String(d.numero_lote ?? "").trim();
@@ -233,7 +239,7 @@ export async function ingresoTx(tx: Tx, idProducto: number, cantidad: unknown, o
   const c = cantidadValida(cantidad); const s = suc(o);
   const ctx = await bloquearProducto(tx, idProducto, s, true);
   exigirActivo(ctx, o);
-  const porciones = [o.lote ? sumarALote(ctx, c, o.lote, o) : porcionSinLote(c, o.costoUnitario ?? null)];
+  const porciones = [sumarALote(ctx, c, exigirLote(o), o)];
   return aplicar(tx, ctx, s, TIPO_INGRESO, c, porciones, { ...o, subtipo: o.subtipo ?? "INGRESO", motivo: o.motivo ?? "ingreso" });
 }
 
@@ -310,7 +316,7 @@ export async function ajusteTx(tx: Tx, idProducto: number, delta: unknown, motiv
   const c = Math.abs(e); const s = suc(o);
   const ctx = await bloquearProducto(tx, idProducto, s, e > 0);
   const base = { ...o, subtipo: "AJUSTE", motivo };
-  if (e > 0) return aplicar(tx, ctx, s, TIPO_INGRESO, c, [o.lote ? sumarALote(ctx, c, o.lote, o) : porcionSinLote(c)], base);
+  if (e > 0) return aplicar(tx, ctx, s, TIPO_INGRESO, c, [sumarALote(ctx, c, exigirLote(o), o)], base);
   exigirStockTotal(ctx, c);
   return aplicar(tx, ctx, s, TIPO_SALIDA, c, planSalida(ctx, c, o.idLote, true), base);
 }

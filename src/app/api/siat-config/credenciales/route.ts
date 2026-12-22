@@ -4,8 +4,8 @@ import { db } from "@/db";
 import { autorizarAdmin } from "@/lib/auth/guard";
 import { registrarAuditoria } from "@/lib/audit";
 import { activo } from "@/lib/comunes/acceso-avanzado";
-import { asegurarTabla, cargarCredenciales, cifrar } from "@/lib/siat/credenciales-bd";
-import { ambienteOrNull } from "@/lib/siat/config";
+import { asegurarTabla, cargarCredenciales, cifrar, descifrar } from "@/lib/siat/credenciales-bd";
+import { ambienteOrNull, SERVICIOS, urlDe, type Servicio } from "@/lib/siat/config";
 
 const FRASE = "PRODUCCION";
 const no = (message: string, status = 422) => NextResponse.json({ success: false, message }, { status });
@@ -18,7 +18,19 @@ async function guard(req: Request) {
 async function estado() {
   await cargarCredenciales(true);
   const r = (await db.execute(sql`SELECT ambiente, codigo_sistema, nit, modalidad, token IS NOT NULL AS tiene_token, actualizado_por, to_char(updated_at - interval '4 hours','DD/MM/YYYY HH24:MI') AS cuando FROM siat_credenciales`)).rows;
-  return { success: true, activo: ambienteOrNull(), filas: r, frase: FRASE };
+  // Del token solo salen sus 4 últimos caracteres y la fecha de vencimiento (si es un JWT legible).
+  const toks = (await db.execute(sql`SELECT ambiente, token FROM siat_credenciales WHERE token IS NOT NULL`)).rows as { ambiente: number; token: string }[];
+  for (const t of toks) {
+    const claro = descifrar(t.token); if (!claro) continue;
+    let vence: string | null = null, vencido = false;
+    try { const exp = Number(JSON.parse(Buffer.from(claro.split(".")[1], "base64url").toString()).exp); if (exp) { vence = new Date(exp * 1000).toLocaleDateString("es-BO", { timeZone: "America/La_Paz" }); vencido = exp * 1000 < Date.now(); } } catch { /* sin fecha legible */ }
+    const f = (r as Record<string, unknown>[]).find((x) => Number(x.ambiente) === Number(t.ambiente));
+    if (f) Object.assign(f, { token_final: claro.slice(-4), vence, vencido });
+  }
+  const servicios = (Object.keys(SERVICIOS) as Servicio[]).map((id) => ({ id, nombre: SERVICIOS[id].path, urls: { 1: urlDe(id, 1), 2: urlDe(id, 2) } }));
+  const historial = (await db.execute(sql`SELECT to_char(a.fecha_accion - interval '4 hours','DD/MM/YYYY HH24:MI') AS fecha, COALESCE(u.nombre, a.id_usuario::text) AS usuario, a.valores_nuevos AS datos
+    FROM auditoria_sistema a LEFT JOIN usuarios u ON u.id = a.id_usuario WHERE a.accion = 'GUARDAR_CREDENCIALES' ORDER BY a.id DESC LIMIT 10`)).rows;
+  return { success: true, activo: ambienteOrNull(), filas: r, frase: FRASE, servicios, historial };
 }
 export async function GET(req: Request) {
   const g = await guard(req); if ("res" in g) return g.res;

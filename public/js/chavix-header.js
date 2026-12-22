@@ -1,7 +1,7 @@
 // GENERADO desde layout/header.blade.php (scripts inline)
 (function(){try{
 
-window.SIAT_CODIGO_PUNTO_VENTA = 0;
+// window.SIAT_CODIGO_PUNTO_VENTA lo define el layout con el PV activo.
 
 }catch(e){console.error('[chavix-header]',e)}})();
 (function(){try{
@@ -59,7 +59,7 @@ window.chavixVista = (function () {
         if (!d.getElementById('chxVistaCss')) {
             var s = d.createElement('style');
             s.id = 'chxVistaCss';
-            s.textContent = '.no-print,.chx-bar,.print-buttons,.electron-titlebar-standalone{display:none!important}@media print{html{zoom:1!important}}' + ((actual && actual.formato === 'thermal') ? 'td[data-l]:empty{display:none!important}' : '') + ((actual && actual.html && actual.formato !== 'thermal') ? 'table{border-collapse:collapse!important}table th,table td{border:1px solid #5f6b78!important}' : '');
+            s.textContent = '.no-print,.chx-bar,.print-buttons,.electron-titlebar-standalone{display:none!important}@media print{html{zoom:1!important}}' + ((actual && actual.formato === 'thermal') ? 'td[data-l]:empty{display:none!important}' : '') + ((actual && actual.html && actual.formato !== 'thermal') ? 'table:not(.products-table){border-collapse:collapse!important}table:not(.products-table) th,table:not(.products-table) td{border:1px solid #5f6b78!important}' : '');
             (d.head || d.documentElement).appendChild(s);
         }
         // Fechas y cifras en una sola línea (no se parten en 3 renglones)
@@ -244,21 +244,50 @@ chavixVista.lista = function (o) {
             }).join('') : '<div class="c">Sin registros</div>') +
             '<div class="sep"></div><div class="c">' + filas.length + ' registro(s) — Sistema CHAVIX</div>';
     } else {
-        var land = cab.length >= 8;
-        css = '*{margin:0;padding:0;box-sizing:border-box}body{font-family:"Segoe UI",Arial,sans-serif;font-size:11px;color:#111;width:100%;max-width:' + (land ? '277mm' : '210mm') + ';margin:0 auto;padding:8mm 6mm}' +
-            '.hd{display:flex;justify-content:space-between;gap:12px;border-bottom:2px solid #1a2836;padding-bottom:8px;margin-bottom:10px}.emp{font-size:17px;font-weight:700;color:#1a2836}.sub{font-size:10px;color:#555}' +
-            '.tit{font-size:15px;font-weight:700;text-align:center;color:#1a2836;margin:8px 0;text-transform:uppercase}.res{display:grid;grid-template-columns:repeat(3,1fr);gap:3px 16px;background:#f5f7fa;border:1px solid #dce3ea;border-radius:4px;padding:8px 12px;margin-bottom:10px}' +
-            '.ri{display:flex;justify-content:space-between;gap:6px;font-size:10px;border-bottom:1px solid #e8ecf0;padding:2px 0}table{width:100%;border-collapse:collapse}thead{display:table-header-group}tr{page-break-inside:avoid}' +
-            'th{background:#1a2836;color:#fff;text-align:left;padding:5px 6px;font-size:9px;text-transform:uppercase;white-space:nowrap}td{padding:4px 6px;border-bottom:1px solid #e5e9ef;overflow-wrap:break-word;vertical-align:top}' +
-            'tbody tr:nth-child(even) td{background:#f7f9fc}.r{text-align:right}.pie{margin-top:14px;text-align:center;font-size:9px;color:#888;border-top:1px solid #ccc;padding-top:6px}' +
-            '@page{size:letter ' + (land ? 'landscape' : 'portrait') + ';margin:10mm}@media print{body{padding:0}}';
+        // Formato carta (igual que la factura en carta): logo + negocio a la izquierda, identificación a la derecha, título centrado,
+        // datos en dos columnas, tabla azul #355a93 con encabezado repetido, barras azules de totales y pie "Impreso". Sin QR ni firmas.
+        var land = cab.length >= 7;
+        var BARRA = /^(total|ingresos?|salidas?|egresos?|saldo|subtotal|descuento|importe)/i;
+        var datos = Object.keys(res).filter(function (k) { return !BARRA.test(k); }), barrasK = Object.keys(res).filter(function (k) { return BARRA.test(k); });
+        var barras = barrasK.map(function (k) { return [k, res[k]]; }).concat(o.barras || []);
+        var suc = (E.sucursal == null || String(E.sucursal) === '0' || E.sucursal === '') ? 'Casa Matriz' : 'Sucursal ' + E.sucursal;
+        var rz = E.razonSocial || E.nombre || '', nn = E.nombreNegocio || '';
+        var lineas = ['<div><strong>' + esc(suc) + '</strong></div>'].concat([E.direccion, E.ciudad, E.telefono ? 'Telf: ' + E.telefono : ''].filter(Boolean).map(function (m) { return '<div>' + esc(m) + '</div>'; })).join('');
+        var W = land ? '279.4mm' : '215.9mm', H = land ? '215.9mm' : '279.4mm';
+        css = '*{margin:0;padding:0;box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;font-size:10px;background:#d6d6d6;color:#111}' +
+            '@page{size:' + (land ? '11in 8.5in' : '8.5in 11in') + ';margin:12mm 15mm 10mm}' +
+            '.page{background:#fff;width:' + W + ';min-height:' + H + ';margin:16px auto;padding:12mm 15mm 10mm;box-shadow:0 2px 16px rgba(0,0,0,.25);display:flex;flex-direction:column}.page>.body{flex:1}' +
+            '.document-title{margin:8px 0 10px;font-size:16px;font-weight:700;text-align:center;text-transform:uppercase}' +
+            '.doc-header{display:flex;justify-content:space-between;align-items:flex-start;gap:22px;margin-bottom:12px}.header-left{flex:1;display:flex;gap:12px;align-items:flex-start}.header-logo img{max-height:62px;max-width:72px;object-fit:contain}' +
+            '.company-name{font-size:10px;font-weight:700;text-transform:uppercase;margin-bottom:1px}.company-meta{font-size:8px;line-height:1.35}' +
+            '.header-right{width:205px;flex-shrink:0}.header-right>div{display:grid;grid-template-columns:90px 1fr;gap:5px;margin-bottom:4px;font-size:8px;line-height:1.25}.header-right span{overflow-wrap:anywhere}' +
+            '.buyer-row{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:10px 0 12px;font-size:8px;line-height:1.65}.buyer-row span.v{overflow-wrap:anywhere}' +
+            '.products-table{width:100%;border-collapse:collapse;margin-bottom:8px;font-size:8px}.products-table thead{display:table-header-group}' +
+            '.products-table thead th{background:#355a93!important;color:#fff!important;padding:4px 5px;text-align:center;font-weight:700;font-size:7.5px;text-transform:uppercase;-webkit-print-color-adjust:exact;print-color-adjust:exact}.products-table thead th.r{text-align:right}' +
+            '.products-table tbody td{padding:2px 4px;border-bottom:1px dotted #222;vertical-align:top;overflow-wrap:anywhere}.products-table tbody tr{page-break-inside:avoid;break-inside:avoid}.r{text-align:right}.c{text-align:center}' +
+            '.totals-wrap{display:flex;justify-content:flex-end;margin-bottom:8px;page-break-inside:avoid;break-inside:avoid}.totals-box{min-width:165px}' +
+            '.t-row{display:flex;justify-content:space-between;gap:12px;padding:4px 8px;font-size:8px;margin-bottom:3px;background:#355a93;color:#fff;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}.t-row.total{font-size:9px;padding:5px 8px}' +
+            '.footer-block{margin-top:24px;page-break-inside:avoid}.page-footer{border-top:1px solid #dee2e6;padding-top:3px;display:flex;justify-content:space-between;gap:12px;font-size:6px;color:#777}' +
+            '@media print{body{background:#fff}.page{box-shadow:none;width:auto;min-height:' + (land ? '190mm' : '257mm') + ';margin:0;padding:0}}';
         var der = cab.map(function (_, i) { var n = 0, t = 0; filas.forEach(function (f) { if (f[i] !== '' && f[i] != null) { t++; if (num(f[i])) n++; } }); return t > 0 && n / t >= 0.8; });
-        body = (window.chavixBarra || '') + '<div class="hd"><div><div class="emp">' + esc(E.nombre) + '</div>' + meta.map(function (m) { return '<div class="sub">' + esc(m) + '</div>'; }).join('') + '</div>' +
-            '<div class="sub" style="text-align:right">' + fecha + '</div></div><div class="tit">' + esc(o.titulo) + '</div>' + (resH ? '<div class="res">' + resH + '</div>' : '') +
-            '<table><thead><tr>' + cab.map(function (h, i) { return '<th' + (der[i] ? ' class="r"' : '') + '>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-            (filas.length ? filas.map(function (f) { return '<tr>' + cab.map(function (h, i) { return '<td' + (der[i] ? ' class="r"' : '') + '>' + esc(f[i]) + '</td>'; }).join('') + '</tr>'; }).join('')
-                : '<tr><td colspan="' + cab.length + '" style="text-align:center;color:#888;padding:14px">Sin registros</td></tr>') +
-            '</tbody></table><div class="pie">' + filas.length + ' registro(s) | Sistema CHAVIX | ' + fecha + '</div>';
+        var tabla = function (cb, fl, dr) {
+            return '<table class="products-table"><thead><tr>' + cb.map(function (h, i) { return '<th' + (dr[i] ? ' class="r"' : '') + '>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+                (fl.length ? fl.map(function (f) { return '<tr>' + cb.map(function (h, i) { return '<td' + (dr[i] ? ' class="r"' : '') + '>' + esc(f[i]) + '</td>'; }).join('') + '</tr>'; }).join('')
+                    : '<tr><td colspan="' + cb.length + '" class="c">Sin registros</td></tr>') + '</tbody></table>';
+        };
+        var mitad = Math.ceil(datos.length / 2);
+        var fila2 = function (ks) { return '<div>' + ks.map(function (k) { return '<div><strong>' + esc(k).toUpperCase() + ':</strong> <span class="v">' + esc(res[k]) + '</span></div>'; }).join('') + '</div>'; };
+        var logoH = E.logo ? '<div class="header-logo"><img src="' + esc(E.logo) + '" alt="Logo" onerror="this.parentNode.remove()"></div>' : '';
+        body = (window.chavixBarra || '') + '<div class="page"><div class="body"><div class="doc-header"><div class="header-left">' + logoH + '<div class="company-meta"><div class="company-name">' + esc(rz) + '</div>' +
+            (nn && nn !== rz ? '<div class="company-name">' + esc(nn) + '</div>' : '') + lineas + '</div></div>' +
+            '<div class="header-right">' + (E.nit ? '<div><strong>NIT:</strong><span>' + esc(E.nit) + '</span></div>' : '') + '<div><strong>FECHA:</strong><span>' + fecha + '</span></div><div><strong>REGISTROS:</strong><span>' + filas.length + '</span></div></div></div>' +
+            '<div class="document-title">' + esc(o.titulo) + '</div>' + (datos.length ? '<div class="buyer-row">' + fila2(datos.slice(0, mitad)) + fila2(datos.slice(mitad)) + '</div>' : '') +
+            tabla(cab, filas, der) + (o.secciones || []).map(function (sc) {
+                var d2 = (sc.cabeceras || []).map(function (_, i) { var n = 0, t = 0; (sc.filas || []).forEach(function (f) { if (f[i] !== '' && f[i] != null) { t++; if (num(f[i])) n++; } }); return t > 0 && n / t >= 0.8; });
+                return '<div style="margin:10px 0 4px;font-size:9px;font-weight:700;text-transform:uppercase;color:#355a93">' + esc(sc.titulo) + '</div>' + tabla(sc.cabeceras || [], sc.filas || [], d2);
+            }).join('') +
+            (barras.length ? '<div class="totals-wrap"><div class="totals-box">' + barras.map(function (b, i) { return '<div class="t-row' + (i === barras.length - 1 ? ' total' : '') + '"><span>' + esc(b[0]).toUpperCase() + ':</span><span>' + esc(b[1]) + '</span></div>'; }).join('') + '</div></div>' : '') +
+            '</div><div class="footer-block"><div class="page-footer"><span>' + esc(E.footer || '') + '</span><span>Impreso: ' + fecha + '</span></div></div></div>';
     }
     chavixVista.abrir({ titulo: o.titulo, formato: o.formato, html: '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + esc(o.titulo) + '</title><style>' + css + '</style></head><body>' + body + '</body></html>' });
 };
@@ -450,12 +479,10 @@ window.chavixVentana = function (titulo, formato) {
                     // Conectado
                     statusDot.style.background = '#22c55e';
                     statusDot.style.boxShadow = '0 0 8px rgba(34, 197, 94, 0.6)';
-                    // Este estado NO prueba la conexión con el SIN: solo que el CUIS y el CUFD del
-                    // ambiente activo existen y no han vencido (ver SiatConnectionStatusService).
-                    statusText.textContent = 'CUIS/CUFD vigentes';
+                    statusText.textContent = 'Conectado';
                     statusText.style.color = '#22c55e';
                     indicator.style.background = 'rgba(34, 197, 94, 0.1)';
-                    indicator.title = 'CUIS y CUFD vigentes. La conexión con el SIN no se comprueba aquí.';
+                    indicator.title = 'Impuestos (SIAT) responde';
                     break;
                     
                 case 'desconectado':
@@ -493,13 +520,13 @@ window.chavixVentana = function (titulo, formato) {
 
             // 2. Luego verificar conexión a SIAT
             fetch('/api/siat/connection-status', { 
-                signal: AbortSignal.timeout(5000) // timeout de 5 segundos
+                signal: AbortSignal.timeout(20000) // el SIN puede tardar; 5 s daba falsos 'Desconectado'
             })
                 .then(response => response.json())
                 .then(data => {
                     console.log('[SIAT] Respuesta del servidor:', data);
                     
-                    if (data.connected) {
+                    if (data.conectado) {
                         setStatus('conectado');
                     } else {
                         setStatus('desconectado');

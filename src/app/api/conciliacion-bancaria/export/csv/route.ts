@@ -13,5 +13,5 @@ export const GET = (req: Request) => conAcceso("finanzas_conciliacion_bancaria",
     const doc = m.estado ? (m.id_factura ? "Fact#" + m.id_factura : "Comp#" + m.id_compra) : "PENDIENTE";
     csv += `${m.fecha},${m.tipo},${m.descripcion},${m.monto},${doc},${m.estado ?? "PENDIENTE"},${m.descripcion}\n`;
   }
-  return new Response(csv, { headers: { "Content-Type": "text/csv", "Content-Disposition": `attachment; filename="conciliacion_${new Date().toISOString().slice(0, 10)}.csv"` } });
+  return new Response(csv, { headers: { "Content-Type": "text/csv", "Content-Disposition": `attachment; filename="conciliacion_${new Date(Date.now() - 4 * 3600_000).toISOString().slice(0, 10)}.csv"` } });
 });

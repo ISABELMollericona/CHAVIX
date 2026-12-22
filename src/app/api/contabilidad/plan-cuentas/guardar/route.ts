@@ -1,4 +1,4 @@
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { planCuentas } from "@/db/schema";
 import { registrarAuditoria } from "@/lib/audit";
@@ -25,6 +25,10 @@ export async function POST(req: Request) {
       if (!antes) return err("Cuenta no encontrada", 404);
       const [dup] = await db.select({ id: planCuentas.id }).from(planCuentas).where(and(eq(planCuentas.codigo, codigo), ne(planCuentas.id, id)));
       if (dup) return err("El código de cuenta ya existe", 422);
+      if (data.tipo !== antes.tipo || data.naturaleza !== antes.naturaleza || data.estado !== antes.estado || data.esDetalle !== antes.esDetalle) {
+        const uso = await db.execute(sql`SELECT 1 FROM detalle_libro_diario d JOIN libro_diario l ON l.id = d.id_asiento WHERE d.id_cuenta = ${id} AND l.estado <> 'ANULADO' LIMIT 1`);
+        if (uso.rows.length) return err("La cuenta tiene movimientos: no se puede cambiar su tipo, naturaleza, estado ni nivel de detalle", 422);
+      }
       const [c] = await db.update(planCuentas).set(data).where(eq(planCuentas.id, id)).returning();
       await registrarAuditoria({ idUsuario: usuario.id, modulo: "contabilidad", tabla: "plan_cuentas", registroId: id, accion: "UPDATE", antes, despues: c, req });
       return json({ success: true, message: "Cuenta actualizada correctamente", cuenta: c });

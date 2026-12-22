@@ -25,7 +25,7 @@ async function crearAsiento(glosa: string, ref: string, lineas: Linea[], o: Opts
     for (const l of lineas) if (!ids.has(l.codigo)) { console.error(`ContabilidadAuto: Cuenta ${l.codigo} no encontrada`); return null; }
     const numero = await siguienteNumeroAsiento(tx);
     const [a] = await tx.insert(libroDiario).values({
-      numeroAsiento: numero, fecha: new Date().toISOString().slice(0, 10), glosa, tipoAsiento: "DIARIO", documentoReferencia: ref,
+      numeroAsiento: numero, fecha: new Date(Date.now() - 4 * 3600_000).toISOString().slice(0, 10), glosa, tipoAsiento: "DIARIO", documentoReferencia: ref,
       totalDebe: String(debe), totalHaber: String(haber), estado: "APROBADO", idUsuario: o.idUsuario ?? null, ...(o.sucursalId ? { sucursalId: o.sucursalId } : {}),
     }).returning({ id: libroDiario.id });
     await tx.insert(detalleLibroDiario).values(lineas.map((l) => ({ idAsiento: a.id, idCuenta: ids.get(l.codigo)!, glosaDetalle: l.glosa, debe: String(l.debe), haber: String(l.haber) })));

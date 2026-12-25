@@ -6,7 +6,7 @@ import { anularCompra } from "@/lib/compras/servicio";
 import { verificarCodigo } from "@/lib/compras/codigo";
 import { manejarCompra } from "@/lib/compras/http";
 
-export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }> }) {
+export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const a = await autorizar("compras_registrodecompra", "eliminar");
   if ("res" in a) return a.res;
   const id = Number((await ctx.params).id);
@@ -16,7 +16,7 @@ export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }
   if (!v.ok) return NextResponse.json({ success: false, message: v.mensaje }, { status: 422 });
   try {
     const antes = await anularCompra(id, { id: a.ok.usuario.id });
-    await auditar({ req, idUsuario: a.ok.usuario.id, modulo: "compras", tabla: "compras", registroId: id, operacion: "ANULAR_COMPRA", accion: "DELETE", antes, despues: { estado: "ANULADO" } });
+    await auditar({ req, idUsuario: a.ok.usuario.id, modulo: "compras", tabla: "compras", registroId: id, operacion: "ANULAR_COMPRA", accion: "UPDATE", antes, despues: { estado: "ANULADO" } });
     return NextResponse.json({ success: true, compra_id: id, message: "Compra anulada. El inventario se revirtió y la compra permanece en el historial." });
   } catch (e) { return manejarCompra(e); }
 }

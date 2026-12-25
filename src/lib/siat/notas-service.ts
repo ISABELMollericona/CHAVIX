@@ -166,7 +166,7 @@ export async function actualizarNota(numero: string, data: Record<string, any>, 
           .filter((d) => d.idProducto && num(d.cantidad) > 0).map((d) => ({ idProducto: d.idProducto!, cantidad: num(d.cantidad) }));
         const stock = { id: nota.id, idFactura: nota.idFactura, idUsuario: u.id };
         await moverStock(tx, stock, antiguas, "descontar");
-        await tx.delete(dn).where(and(eq(dn.idNota, nota.id), eq(dn.seccion, "DEVOLUCION")));
+        await tx.update(dn).set({ activo: false, seccion: "DEVOL_INACTIVA", updatedAt: new Date() }).where(and(eq(dn.idNota, nota.id), eq(dn.seccion, "DEVOLUCION")));
         const lineas = await validarDevolucion(tx, nota.idFactura, dev);
         await tx.insert(dn).values(filasDetalle(nota.id, dev, "DEVOLUCION"));
         await moverStock(tx, stock, lineas, "sumar");
@@ -175,11 +175,11 @@ export async function actualizarNota(numero: string, data: Record<string, any>, 
           const o = fact.find((x) => (d.id_producto && d.id_producto == x.id_producto) || (d.nombre_comercial && d.nombre_comercial == x.nombre_comercial));
           if (!o || num(d.cantidad) > num(o.cantidad)) throw new VentaError(`La cantidad devuelta de "${d.nombre_comercial}" no coincide con la factura original.`, 400);
         }
-        await tx.delete(dn).where(and(eq(dn.idNota, nota.id), eq(dn.seccion, "DEVOLUCION")));
+        await tx.update(dn).set({ activo: false, seccion: "DEVOL_INACTIVA", updatedAt: new Date() }).where(and(eq(dn.idNota, nota.id), eq(dn.seccion, "DEVOLUCION")));
         await tx.insert(dn).values(filasDetalle(nota.id, dev, "DEVOLUCION"));
       }
       if (fact.length) {
-        await tx.delete(dn).where(and(eq(dn.idNota, nota.id), eq(dn.seccion, "FACTURA")));
+        await tx.update(dn).set({ activo: false, seccion: "FACT_INACTIVA", updatedAt: new Date() }).where(and(eq(dn.idNota, nota.id), eq(dn.seccion, "FACTURA")));
         await tx.insert(dn).values(filasDetalle(nota.id, fact, "FACTURA"));
       }
       const cambios: Record<string, unknown> = { updatedAt: new Date() };

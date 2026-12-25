@@ -60,7 +60,7 @@ export const avanzados: Record<string, (p: URLSearchParams) => Promise<unknown>>
     const d = await filas(sql`SELECT COALESCE(c.nombre,'Sin categoría') AS nombre_categoria, COUNT(DISTINCT p.id) AS cantidad_productos,
       COALESCE(SUM(s.cantidad_disponible),0) AS cantidad_total, COALESCE(SUM(s.cantidad_disponible * p."Precio_compra"),0) AS valor_costo
       FROM productos p LEFT JOIN subcategoria sc ON sc.id=p.id_subcategoria LEFT JOIN categoria c ON c.id=sc.id_categoria
-      LEFT JOIN ${STOCK_POR_PRODUCTO} s ON s.id_producto=p.id GROUP BY c.id, c.nombre ORDER BY valor_costo DESC`);
+      LEFT JOIN ${STOCK_POR_PRODUCTO} s ON s.id_producto=p.id WHERE (COALESCE(p.estado,'ACTIVO') <> 'INACTIVO' OR COALESCE(s.stock_total,0) > 0) GROUP BY c.id, c.nombre ORDER BY valor_costo DESC`);
     const tot = d.reduce((s, x) => s + N(x.valor_costo), 0);
     return { data: d.map((x) => ({ nombre_categoria: x.nombre_categoria, cantidad_productos: N(x.cantidad_productos), cantidad_total: N(x.cantidad_total), valor_costo: N(x.valor_costo), porcentaje: tot > 0 ? r2(N(x.valor_costo) / tot * 100) : 0 })) };
   },
@@ -68,7 +68,8 @@ export const avanzados: Record<string, (p: URLSearchParams) => Promise<unknown>>
     const { i, f } = rg(p);
     const dias = Math.max(1, Math.round((+new Date(f) - +new Date(i)) / 864e5) + 1);
     const vend = new Map((await filas(sql`SELECT p.id, SUM(df.cantidad) AS u FROM ${LV} WHERE ${V(i, f)} GROUP BY p.id`)).map((x) => [Number(x.id), N(x.u)]));
-    const ps = await filas(sql`SELECT p.id, p."Nombre_comercial" AS nombre_producto, COALESCE(s.cantidad_disponible,0) AS stock_actual FROM productos p LEFT JOIN ${STOCK_POR_PRODUCTO} s ON s.id_producto=p.id`);
+    const ps = await filas(sql`SELECT p.id, p."Nombre_comercial" AS nombre_producto, COALESCE(s.cantidad_disponible,0) AS stock_actual FROM productos p LEFT JOIN ${STOCK_POR_PRODUCTO} s ON s.id_producto=p.id
+      WHERE COALESCE(p.estado,'ACTIVO') <> 'INACTIVO' OR COALESCE(s.stock_total,0) > 0`);
     const data = ps.map((x) => { const u = vend.get(Number(x.id)) ?? 0, st = N(x.stock_actual), base = st > 0 ? st : Math.max(u, 1);
       return { id: x.id, nombre_producto: x.nombre_producto, stock_actual: st, unidades_vendidas: u, tasa_rotacion: u > 0 ? r2(u / base * (365 / dias)) : 0 }; })
       .filter((x) => x.unidades_vendidas > 0 || x.stock_actual > 0).sort((a, b) => b.tasa_rotacion - a.tasa_rotacion).slice(0, 300);
@@ -82,7 +83,7 @@ export const avanzados: Record<string, (p: URLSearchParams) => Promise<unknown>>
     let gastos = 0;
     try { gastos += N((await filas(sql`SELECT COALESCE(SUM(monto),0) AS t FROM flujo_caja_movimientos WHERE estado='ACTIVO' AND tipo='SALIDA' AND fecha BETWEEN ${i}::date AND ${f}::date`))[0].t); } catch { /* sin flujo de caja */ }
     try { gastos += N((await filas(sql`SELECT COALESCE(SUM(d.debe - d.haber),0) AS t FROM detalle_libro_diario d JOIN libro_diario l ON l.id=d.id_asiento JOIN plan_cuentas pc ON pc.id=d.id_cuenta
-      WHERE pc.tipo LIKE 'GASTO%' AND l.fecha BETWEEN ${i}::date AND ${f}::date`))[0].t); } catch { /* sin contabilidad */ }
+      WHERE d.activo AND l.estado <> 'ANULADO' AND pc.tipo LIKE 'GASTO%' AND l.fecha BETWEEN ${i}::date AND ${f}::date`))[0].t); } catch { /* sin contabilidad */ }
     const op = bruta - gastos, imp = ingresos * 0.03 + Math.max(0, op) * 0.25;
     return { data: { periodo: `${i} a ${f}`, ingresos_total: r2(ingresos), cogs: r2(cogs), ganancia_bruta: r2(bruta), margen_bruto_pct: r2(ingresos > 0 ? bruta / ingresos * 100 : 0),
       gastos_op: r2(gastos), ganancia_operacional: r2(op), margen_op_pct: r2(ingresos > 0 ? op / ingresos * 100 : 0), impuestos: r2(imp), ganancia_neta: r2(op - imp) } };

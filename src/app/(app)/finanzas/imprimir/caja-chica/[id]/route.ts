@@ -10,7 +10,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const c = r.rows[0] as Record<string, string> | undefined; if (!c) notFound();
   return respuestaCarta({
     documentType: "COMPROBANTE CAJA CHICA", documentNumber: c.numero_comprobante ?? pad("CC-", id), documentDate: fechaDMY(c.fecha_solicitud),
-    additionalInfo: { Beneficiario: c.beneficiario ?? "-", Concepto: c.concepto ?? "-", Solicitante: c.solicitante ?? "-", Estado: c.estado ?? "-" },
+    additionalInfo: { Beneficiario: c.beneficiario ?? "-", Concepto: c.concepto ?? "-", Solicitante: c.solicitante ?? "-", "Fondo (Bs)": Number(c.monto_fondo).toFixed(2), "Gasto (Bs)": Number(c.monto_gasto ?? 0).toFixed(2), Estado: c.estado ?? "-" },
     items: [{ description: c.concepto ?? "Gasto caja chica" }], total: Number(c.monto_gasto ?? 0), observations: c.observaciones ?? ""
   });
 }

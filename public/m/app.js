@@ -1,6 +1,6 @@
 'use strict';
 /* CHAVIX Móvil — PWA sin dependencias. */
-const APP_VERSION = '1.12.0'; // debe coincidir con version.json y sw.js
+const APP_VERSION = '1.13.0'; // debe coincidir con version.json y sw.js
 
 /* ---------- utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -141,8 +141,8 @@ function viewLogin() {
   $('#app').innerHTML = `<div class="login"><form class="login-card" id="f-login" autocomplete="on">
     <div class="logo"><img src="icons/icon-192.png" alt=""><b>CHAVIX</b></div>
     <p class="sub">Sistema de facturación e inventario</p>
-    <label for="u">Usuario o correo</label><input class="input" id="u" name="username" autocomplete="username" autocapitalize="none" required>
-    <label for="p">Contraseña</label><input class="input" id="p" name="password" type="password" autocomplete="current-password" required>
+    <label for="u">Usuario o correo *</label><input class="input" id="u" name="username" autocomplete="username" autocapitalize="none" required>
+    <label for="p">Contraseña *</label><input class="input" id="p" name="password" type="password" autocomplete="current-password" required>
     <div id="srv" ${store.get('server') ? '' : 'hidden'}><label for="s">Servidor</label><input class="input" id="s" type="url" placeholder="https://mi-servidor.com" value="${esc(store.get('server') || '')}"></div>
     <div class="err" id="e"></div>
     <button class="btn block" id="go">Ingresar</button>

@@ -26,7 +26,7 @@ function Inner() {
   useEffect(() => { cargar(); }, [cargar]);
 
   async function importar() {
-    if (!archivo || !cuenta) return alerta("Indique cuenta y archivo CSV", "warning");
+    if (!archivo || !cuenta.trim()) return alerta("Indique cuenta y archivo CSV", "warning");
     const fd = new FormData(); fd.append("archivo", archivo); fd.append("numero_cuenta", cuenta);
     const r = await api("/api/conciliacion-bancaria/importar-csv", { method: "POST", form: fd });
     if (r.success) { setImp(false); cargar(); alerta(r.mensaje, "success"); } else alerta(msgErr(r), "danger");
@@ -58,12 +58,12 @@ function Inner() {
             <>{c && <a className="fz-btn sec sm" style={{ textDecoration: "none", marginRight: 4 }} target="_blank" href={`/finanzas/imprimir/conciliacion/${c.id}`}>Imprimir</a>}<button className="fz-btn sm" onClick={() => setVinc({ m, tipo: m.tipo === "DEPOSITO" ? "factura" : "compra", doc: "" })}>Vincular</button></>]; })} /></div>
         <div style={{ textAlign: "right", padding: 10 }}><a className="fz-btn sec sm" style={{ textDecoration: "none" }} href={`/api/conciliacion-bancaria/export/csv?fecha_inicio=${f.ini}&fecha_fin=${f.fin}`}><i className="fas fa-download" /> Exportar CSV</a></div></div>
       {imp && <Modal titulo="Importar Movimientos Bancarios" clase="prim" onClose={() => setImp(false)} pie={<><button className="fz-btn sec" onClick={() => setImp(false)}>Cancelar</button><button className="fz-btn" onClick={importar}>Importar</button></>}>
-        <div className="f"><label>Número de Cuenta</label><input value={cuenta} onChange={(e) => setCuenta(e.target.value)} /></div>
-        <div className="f"><label>Archivo CSV</label><input type="file" accept=".csv,.txt" onChange={(e) => setArchivo(e.target.files?.[0] ?? null)} /></div>
+        <div className="f"><label>Número de Cuenta *</label><input maxLength={50} value={cuenta} onChange={(e) => setCuenta(e.target.value)} /></div>
+        <div className="f"><label>Archivo CSV *</label><input type="file" accept=".csv,.txt" onChange={(e) => setArchivo(e.target.files?.[0] ?? null)} /></div>
         <small>Columnas: transacción, descripción, monto, tipo (DEPOSITO/RETIRO), fecha.</small></Modal>}
       {vinc && <Modal titulo="Vincular Documento" clase="prim" onClose={() => setVinc(null)} pie={<><button className="fz-btn sec" onClick={() => setVinc(null)}>Cancelar</button><button className="fz-btn" onClick={vincular}>Vincular</button></>}>
-        <div className="f"><label>Tipo de Documento</label><select value={vinc.tipo} onChange={(e) => setVinc({ ...vinc, tipo: e.target.value, doc: "" })}><option value="factura">Factura</option><option value="compra">Compra</option></select></div>
-        <div className="f"><label>Documento</label><select value={vinc.doc} onChange={(e) => setVinc({ ...vinc, doc: e.target.value })}><option value="">Seleccionar...</option>
+        <div className="f"><label>Tipo de Documento *</label><select value={vinc.tipo} onChange={(e) => setVinc({ ...vinc, tipo: e.target.value, doc: "" })}><option value="factura">Factura</option><option value="compra">Compra</option></select></div>
+        <div className="f"><label>Documento *</label><select value={vinc.doc} onChange={(e) => setVinc({ ...vinc, doc: e.target.value })}><option value="">Seleccionar...</option>
           {docs.map((d) => <option key={d.id} value={d.id}>{d.numero} · {d.nombre} · Bs {fmt(d.total)} · {d.fecha}</option>)}</select></div></Modal>}
     </div>);
 }

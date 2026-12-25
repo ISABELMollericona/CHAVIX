@@ -6,7 +6,7 @@ import { conAcceso, cuerpo, json, err, n, str } from "@/lib/finanzas/http";
 export async function POST(req: Request) {
   const b = await cuerpo(req);
   return conAcceso("finanzas", "crear", async ({ usuario }) => {
-    if (n(b.monto_fondo) < 1 || !b.beneficiario || !b.concepto) return err("Datos inválidos", 422, "error");
+    if (n(b.monto_fondo) < 0.01 || !b.beneficiario || !b.concepto) return err("Datos inválidos", 422, "error");
     const [c] = await db.insert(cajaChica).values({
       idUsuario: usuario.id, numeroComprobante: str(b.numero_comprobante), montoFondo: String(n(b.monto_fondo)), beneficiario: String(b.beneficiario),
       concepto: String(b.concepto), observaciones: str(b.observaciones), estado: "PENDIENTE", fechaSolicitud: new Date(),

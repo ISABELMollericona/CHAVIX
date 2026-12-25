@@ -8,10 +8,27 @@ export const r2 = (n: unknown) => Math.round((Number(n) || 0) * 100) / 100;
 export const n = (v: unknown) => Number(v) || 0;
 export const str = (v: unknown) => (v === undefined || v === null || v === "" ? null : String(v));
 
+/** Agrega una nota sin pisar las anteriores; si viene vacía, se conserva lo que había. */
+export const sumarNota = (antes: string | null, etapa: string, nota: unknown) => {
+  const t = String(nota ?? "").trim();
+  return t ? [antes, `${etapa}: ${t}`].filter(Boolean).join("\n") : antes;
+};
+
 export async function cuerpo(req: Request): Promise<Record<string, unknown>> {
   try { return (await req.json()) ?? {}; } catch { return {}; }
 }
 export const q = (req: Request) => new URL(req.url).searchParams;
+
+/** Traduce los errores de PostgreSQL más comunes. */
+export function mensajeBase(e: unknown): string | null {
+  const x = e as { code?: string; cause?: { code?: string } };
+  const c = x?.cause?.code ?? x?.code;
+  if (c === "22001") return "Un texto es demasiado largo para su campo";
+  if (c === "22003") return "Un monto es demasiado grande";
+  if (c === "22007" || c === "22008") return "Alguna fecha no es válida";
+  if (c === "23505") return "Ya existe un registro con ese mismo número o código";
+  return null;
+}
 
 /** Ejecuta un handler tras autorizar. `modulo` admite "a|b". */
 export async function conAcceso(modulo: string, accion: string, fn: (a: Autorizado) => Promise<Response>): Promise<Response> {
@@ -19,7 +36,8 @@ export async function conAcceso(modulo: string, accion: string, fn: (a: Autoriza
   if ("res" in r) return r.res;
   try { return await fn(r.ok); } catch (e) {
     console.error(e);
-    return NextResponse.json({ success: false, message: "Error: " + (e instanceof Error ? e.message : "interno") }, { status: 500 });
+    const m = mensajeBase(e);
+    return NextResponse.json({ success: false, message: m ?? "No se pudo completar la operación. Revise los datos e intente de nuevo." }, { status: m ? 422 : 500 });
   }
 }
 export const json = (d: unknown, status = 200) => NextResponse.json(d, { status });

@@ -74,12 +74,14 @@ function viewCajaChica() {
         <div class="list cols">${lista.map(c => `<div class="row" style="flex-wrap:wrap"><div class="main"><div class="t">${esc(c.beneficiario)} · ${esc(c.concepto)}</div><div class="s">${fecha(c.fecha_solicitud)} · ${esc(c.usuario?.nombre || '')}${c.numero_comprobante ? ' · ' + esc(c.numero_comprobante) : ''}</div></div>
           <div class="r"><b>${bs(c.monto_fondo)}</b><span class="badge ${c.estado === 'RECHAZADO' ? 'bad' : c.estado === 'PENDIENTE' ? 'warn' : ''}">${esc(c.estado)}</span></div>
           ${c.estado === 'PENDIENTE' ? `<div style="flex:1 1 100%;display:flex;gap:8px"><button class="btn" data-a="aprobar" data-id="${c.id}" style="flex:1;padding:9px">Aprobar</button><button class="btn ghost" data-a="rechazar" data-id="${c.id}" style="flex:1;padding:9px;color:var(--c-bad)">Rechazar</button></div>` : ''}
-          ${c.estado === 'APROBADO' ? `<button class="btn ghost" data-a="gasto" data-id="${c.id}" data-fondo="${c.monto_fondo}" style="flex:1 1 100%;padding:9px">Registrar gasto</button>` : ''}</div>`).join('') || '<div class="empty">Sin solicitudes.</div>'}</div>`;
+          ${c.estado === 'APROBADO' ? `<button class="btn ghost" data-a="gasto" data-id="${c.id}" data-fondo="${c.monto_fondo}" data-obs="${esc(c.observaciones || '')}" style="flex:1 1 100%;padding:9px">Registrar gasto</button>` : ''}</div>`).join('') || '<div class="empty">Sin solicitudes.</div>'}</div>`;
       $('#cc').querySelectorAll('[data-a]').forEach(b => (b.onclick = async () => {
         const id = b.dataset.id, a = b.dataset.a;
-        if (a === 'gasto') return hojaForm('Registrar gasto', [{ n: 'monto_gasto', l: 'Monto gastado (Bs)', t: 'number', v: b.dataset.fondo, req: true }, { n: 'observaciones', l: 'Observaciones' }], 'Registrar', async d => {
+        if (a === 'gasto') return hojaForm('Registrar gasto', [{ n: 'monto_gasto', l: 'Monto gastado (Bs)', t: 'number', v: b.dataset.fondo, req: true }, { n: 'observaciones', l: 'Observaciones', v: b.dataset.obs }], 'Registrar', async d => {
           await apiPost(`/finanzas/caja-chica/${id}/gasto`, { monto_gasto: +d.monto_gasto, observaciones: d.observaciones || null }, 'PUT'); toast('Gasto registrado'); pintar(); });
-        if (!confirm(a === 'aprobar' ? '¿Aprobar esta solicitud?' : '¿Rechazar esta solicitud?')) return;
+        if (a === 'rechazar') return hojaForm('Rechazar solicitud', [{ n: 'observaciones', l: 'Motivo del rechazo', req: true }], 'Rechazar', async d => {
+          await apiPost(`/finanzas/caja-chica/${id}/rechazar`, { observaciones: d.observaciones.trim() }, 'PUT'); toast('Solicitud rechazada'); pintar(); });
+        if (!confirm('¿Aprobar esta solicitud?')) return;
         try { await apiPost(`/finanzas/caja-chica/${id}/${a}`, { observaciones: null }, 'PUT'); toast('Listo'); pintar(); } catch (e) { toast(msgError(e)); }
       }));
     } catch (e) { $('#cc').innerHTML = errBox(e.message); }

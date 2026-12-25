@@ -1,14 +1,14 @@
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { categoria, subcategoria, marca, laboratorios, formaFarmaceutica, unidadMedida, productos } from "@/db/schema";
+import { categoria, subcategoria, marca, laboratorios, formaFarmaceutica, unidadMedida } from "@/db/schema";
 import { registrarAuditoria } from "@/lib/audit";
 import { HttpError, requerir } from "./acceso";
 import { bool } from "./http";
 
 /**
  * CRUD genérico de catálogos (Categoria, Subcategoria, Marca, Laboratorio, Forma farmacéutica, Unidad de medida).
- * Reproduce los controladores originales: mismos permisos, mismos mensajes y la misma
- * semántica de DELETE (alterna ACTIVO/INACTIVO, excepto laboratorio y forma farmacéutica que eliminan).
+ * Reproduce los controladores originales: mismos permisos y mensajes.
+ * Nada se elimina: todos los catálogos se inactivan/activan con la columna ESTADO.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
@@ -18,23 +18,28 @@ type Cfg = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   tabla: any; nombreTabla: string; modulo: string; etiqueta: string; articulo: string; max: number;
   permisos: { ver?: string; crear: string; editar: string; eliminar: string };
-  alterna: boolean; // true: DELETE alterna estado; false: elimina
-  conEstado: boolean;
 };
 
 const CFG: Record<Tipo, Cfg> = {
-  categoria: { tabla: categoria, nombreTabla: "categoria", modulo: "catalogo_categorias", etiqueta: "categoría", articulo: "una", max: 100, permisos: { crear: "crear", editar: "editar", eliminar: "eliminar" }, alterna: true, conEstado: true },
-  subcategoria: { tabla: subcategoria, nombreTabla: "subcategoria", modulo: "catalogo_subcategorias", etiqueta: "subcategoría", articulo: "una", max: 100, permisos: { crear: "crear", editar: "editar", eliminar: "estado" }, alterna: true, conEstado: true },
-  marca: { tabla: marca, nombreTabla: "marca", modulo: "catalogo_marcas", etiqueta: "marca", articulo: "una", max: 100, permisos: { crear: "crear", editar: "editar", eliminar: "eliminar" }, alterna: true, conEstado: true },
-  laboratorio: { tabla: laboratorios, nombreTabla: "laboratorios", modulo: "catalogo_laboratorios", etiqueta: "laboratorio", articulo: "un", max: 100, permisos: { ver: "ver", crear: "crear", editar: "editar", eliminar: "eliminar" }, alterna: false, conEstado: false },
-  formafarmaceutica: { tabla: formaFarmaceutica, nombreTabla: "forma_farmaceutica", modulo: "catalogo_formas_farmaceuticas", etiqueta: "forma farmacéutica", articulo: "una", max: 100, permisos: { ver: "ver", crear: "crear", editar: "editar", eliminar: "eliminar" }, alterna: false, conEstado: false },
-  unidadmedida: { tabla: unidadMedida, nombreTabla: "unidad_medida", modulo: "sistema_unidades_medida", etiqueta: "unidad de medida", articulo: "una", max: 50, permisos: { crear: "crear", editar: "editar", eliminar: "estado" }, alterna: true, conEstado: true },
+  categoria: { tabla: categoria, nombreTabla: "categoria", modulo: "catalogo_categorias", etiqueta: "categoría", articulo: "una", max: 100, permisos: { crear: "crear", editar: "editar", eliminar: "eliminar" } },
+  subcategoria: { tabla: subcategoria, nombreTabla: "subcategoria", modulo: "catalogo_subcategorias", etiqueta: "subcategoría", articulo: "una", max: 100, permisos: { crear: "crear", editar: "editar", eliminar: "estado" } },
+  marca: { tabla: marca, nombreTabla: "marca", modulo: "catalogo_marcas", etiqueta: "marca", articulo: "una", max: 100, permisos: { crear: "crear", editar: "editar", eliminar: "eliminar" } },
+  laboratorio: { tabla: laboratorios, nombreTabla: "laboratorios", modulo: "catalogo_laboratorios", etiqueta: "laboratorio", articulo: "un", max: 100, permisos: { ver: "ver", crear: "crear", editar: "editar", eliminar: "eliminar" } },
+  formafarmaceutica: { tabla: formaFarmaceutica, nombreTabla: "forma_farmaceutica", modulo: "catalogo_formas_farmaceuticas", etiqueta: "forma farmacéutica", articulo: "una", max: 100, permisos: { ver: "ver", crear: "crear", editar: "editar", eliminar: "eliminar" } },
+  unidadmedida: { tabla: unidadMedida, nombreTabla: "unidad_medida", modulo: "sistema_unidades_medida", etiqueta: "unidad de medida", articulo: "una", max: 50, permisos: { crear: "crear", editar: "editar", eliminar: "estado" } },
 };
 
 export const tipoValido = (t: string): t is Tipo => t in CFG;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const esActivo = (e: unknown) => ["ACTIVO", "1"].includes(String(e ?? "").trim().toUpperCase());
 const estadoNorm = (v: unknown) => (esActivo(v) ? "ACTIVO" : "INACTIVO");
+const conDetalle = (t: Tipo) => t === "categoria" || t === "subcategoria" || t === "marca";
+/** Texto opcional: vacío → null; más largo que la columna → 422 (antes reventaba con un 500). */
+function opcional(v: unknown, campo: string, max: number) {
+  const s = String(v ?? "").trim();
+  if (s.length > max) throw new HttpError(422, `El campo ${campo} no debe ser mayor a ${max} caracteres.`);
+  return s || null;
+}
 const err422 = (message: string, error?: string) => new HttpError(422, message, error ? { error } : undefined);
 
 export async function listar(tipo: Tipo, query: URLSearchParams) {
@@ -74,16 +79,15 @@ export async function crear(tipo: Tipo, body: Record<string, unknown>, req: Requ
     throw err422(msg.m, msg.e);
   }
 
-  const valores: Record<string, unknown> = { nombre };
-  if (tipo !== "laboratorio" && tipo !== "formafarmaceutica" && tipo !== "unidadmedida") {
-    valores.descripcion = body.descripcion ? String(body.descripcion) : null;
+  const valores: Record<string, unknown> = { nombre, estado: estadoNorm(body.estado ?? "ACTIVO") };
+  if (conDetalle(tipo)) {
+    if (body.mostrar_en_tienda === "") throw new HttpError(422, "El campo mostrar en tienda es obligatorio.");
+    valores.descripcion = opcional(body.descripcion, "descripción", 255);
     valores.mostrarEnTienda = body.mostrar_en_tienda === undefined ? true : bool(body.mostrar_en_tienda);
-    valores.estado = tipo === "marca" ? estadoNorm(body.estado ?? "ACTIVO") : String(body.estado ?? "ACTIVO");
   }
   if (tipo === "subcategoria") valores.idCategoria = idCategoria;
   if (tipo === "unidadmedida") {
-    valores.abreviatura = body.abreviatura ? String(body.abreviatura) : null;
-    valores.estado = String(body.estado ?? "ACTIVO");
+    valores.abreviatura = opcional(body.abreviatura, "abreviatura", 10);
     valores.creadoPor = u.nombre || "SISTEMA";
     valores.fechaCreacion = new Date();
   }
@@ -101,15 +105,16 @@ export async function actualizar(tipo: Tipo, id: number, body: Record<string, un
   if (!nombre) throw new HttpError(422, "El campo nombre es obligatorio.");
   if (nombre.length > c.max) throw new HttpError(422, `El campo nombre no debe ser mayor a ${c.max} caracteres.`);
 
+  // Lo que no llega en la petición no se toca.
   const valores: Record<string, unknown> = { nombre };
-  if (tipo === "categoria" || tipo === "subcategoria" || tipo === "marca") {
-    valores.descripcion = body.descripcion ? String(body.descripcion) : null;
-    valores.mostrarEnTienda = bool(body.mostrar_en_tienda);
-    if (tipo === "marca") {
-      if (body.mostrar_en_tienda === undefined || body.mostrar_en_tienda === "") throw new HttpError(422, "El campo mostrar en tienda es obligatorio.");
-      if (!["0", "1", "ACTIVO", "INACTIVO"].includes(String(body.estado))) throw new HttpError(422, "El estado seleccionado no es válido.");
-      valores.estado = estadoNorm(body.estado);
-    } else valores.estado = String(body.estado ?? "ACTIVO");
+  if (body.estado !== undefined) {
+    if (!["0", "1", "ACTIVO", "INACTIVO"].includes(String(body.estado))) throw new HttpError(422, "El estado seleccionado no es válido.");
+    valores.estado = estadoNorm(body.estado);
+  }
+  if (conDetalle(tipo)) {
+    if (body.descripcion !== undefined) valores.descripcion = opcional(body.descripcion, "descripción", 255);
+    if (body.mostrar_en_tienda === "") throw new HttpError(422, "El campo mostrar en tienda es obligatorio.");
+    if (body.mostrar_en_tienda !== undefined) valores.mostrarEnTienda = bool(body.mostrar_en_tienda);
   }
   if (tipo === "subcategoria") {
     const idCat = Number(body.id_categoria ?? 0);
@@ -118,9 +123,14 @@ export async function actualizar(tipo: Tipo, id: number, body: Record<string, un
     if (!cat.length || (idCat !== antes.idCategoria && cat[0].estado !== "ACTIVO")) throw new HttpError(422, "La categoría seleccionada no existe o está inactiva.");
     valores.idCategoria = idCat;
   }
+  // El nombre repetido solo se comprueba si cambia el nombre o la categoría (hay repetidos antiguos).
+  if (nombre !== antes.nombre || (tipo === "subcategoria" && valores.idCategoria !== antes.idCategoria)) {
+    const igual = tipo === "subcategoria" ? and(eq(subcategoria.nombre, nombre), eq(subcategoria.idCategoria, valores.idCategoria as number)) : eq(c.tabla.nombre, nombre);
+    const dup = await db.select({ id: c.tabla.id }).from(c.tabla).where(and(igual, ne(c.tabla.id, id))).limit(1);
+    if (dup.length) throw err422(`Ya existe ${c.articulo} ${c.etiqueta} con ese nombre`);
+  }
   if (tipo === "unidadmedida") {
-    valores.abreviatura = body.abreviatura ? String(body.abreviatura) : null;
-    valores.estado = String(body.estado ?? "ACTIVO");
+    if (body.abreviatura !== undefined) valores.abreviatura = opcional(body.abreviatura, "abreviatura", 10);
     valores.actualizadoPor = u.nombre || "SISTEMA";
   }
   const [despues] = (await db.update(c.tabla).set(valores).where(eq(c.tabla.id, id)).returning()) as Row[];
@@ -129,24 +139,15 @@ export async function actualizar(tipo: Tipo, id: number, body: Record<string, un
   return { message: `${cap(c.etiqueta)} ${fem ? "actualizada" : "actualizado"} correctamente` };
 }
 
-export async function eliminarOAlternar(tipo: Tipo, id: number, req: Request) {
+/** Activa o inactiva. Los productos que ya usan el registro lo conservan. */
+export async function alternarEstado(tipo: Tipo, id: number, req: Request) {
   const c = CFG[tipo];
   const u = await requerir(c.modulo, c.permisos.eliminar);
   const [antes] = (await db.select().from(c.tabla).where(eq(c.tabla.id, id)).limit(1)) as Row[];
   if (!antes) throw new HttpError(404, `${cap(c.articulo === "un" ? "El" : "La")} ${c.etiqueta} no existe.`);
-  if (c.alterna) {
-    const activo = esActivo(antes.estado);
-    const nuevo = activo ? "INACTIVO" : "ACTIVO";
-    await db.update(c.tabla).set({ estado: nuevo }).where(eq(c.tabla.id, id));
-    await registrarAuditoria({ idUsuario: u.id, modulo: c.modulo, tabla: c.nombreTabla, registroId: id, accion: "CAMBIAR_ESTADO", antes: { estado: antes.estado }, despues: { estado: nuevo }, req });
-    return { estado: nuevo, message: `${cap(c.etiqueta)} ${nuevo === "ACTIVO" ? "activada" : "desactivada"} correctamente`.replace("Marca activada", "Marca activada").replace("Unidad de medida activada", "Unidad activada").replace("Unidad de medida desactivada", "Unidad desactivada") };
-  }
-  const col = tipo === "laboratorio" ? productos.idLaboratorio : productos.idFormaFarmaceutica;
-  const uso = await db.select({ n: sql<number>`count(*)::int` }).from(productos).where(eq(col, id));
-  if (uso[0].n > 0) throw new HttpError(422, `No se puede eliminar: hay productos que usan ${tipo === "laboratorio" ? "este laboratorio" : "esta forma farmacéutica"}.`);
-  await db.delete(c.tabla).where(eq(c.tabla.id, id));
-  await registrarAuditoria({ idUsuario: u.id, modulo: c.modulo, tabla: c.nombreTabla, registroId: id, accion: "ELIMINAR", antes });
-  return { message: `${cap(c.etiqueta)} ${tipo === "laboratorio" ? "eliminado" : "eliminada"} correctamente` };
+  const nuevo = esActivo(antes.estado ?? "ACTIVO") ? "INACTIVO" : "ACTIVO";
+  await db.update(c.tabla).set({ estado: nuevo }).where(eq(c.tabla.id, id));
+  await registrarAuditoria({ idUsuario: u.id, modulo: c.modulo, tabla: c.nombreTabla, registroId: id, accion: "CAMBIAR_ESTADO", antes: { estado: antes.estado }, despues: { estado: nuevo }, req });
+  const verbo = nuevo === "ACTIVO" ? "activad" : "inactivad";
+  return { estado: nuevo, message: `${cap(c.etiqueta)} ${verbo}${c.articulo === "un" ? "o" : "a"} correctamente` };
 }
-
-void ne;

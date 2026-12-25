@@ -45,7 +45,7 @@ export async function ejecutarPruebas() {
         modulo_id: m.id, accion: a, tiene_permiso: t ? "SÍ" : "NO", tiene_permiso_bool: t, validacion: v, es_correcto: v.includes("CORRECTO"), timestamp: hora() });
     }
   }
-  const asignados = await db.select({ r: rolPermiso.idRol, m: permisos.idModulo, a: permisos.accion }).from(rolPermiso).innerJoin(permisos, eq(permisos.id, rolPermiso.idPermiso));
+  const asignados = await db.select({ r: rolPermiso.idRol, m: permisos.idModulo, a: permisos.accion }).from(rolPermiso).innerJoin(permisos, eq(permisos.id, rolPermiso.idPermiso)).where(eq(rolPermiso.activo, 1));
   const set = new Set(asignados.map((x) => `${x.r}:${x.m}:${x.a}`));
   const matriz = rs.map((r) => ({ rol_id: r.id, rol_nombre: r.nombre, modulos: ms.map((m) => ({
     modulo_id: m.id, modulo_slug: m.slug, modulo_nombre: m.nombre, acciones: Object.fromEntries(ACCIONES.map((a) => [a, set.has(`${r.id}:${m.id}:${a}`)])) })) }));
@@ -90,7 +90,7 @@ export async function simularAcceso(userId: number, modulo: string, accion: stri
 
 export async function reportePermisos() {
   const { rs, ms, tiene } = await cargarBase();
-  const asignados = await db.select({ r: rolPermiso.idRol }).from(rolPermiso);
+  const asignados = await db.select({ r: rolPermiso.idRol }).from(rolPermiso).where(eq(rolPermiso.activo, 1));
   const out = [];
   for (const r of rs) {
     const det: Record<string, Record<string, boolean>> = {};

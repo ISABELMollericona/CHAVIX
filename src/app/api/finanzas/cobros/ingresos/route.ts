@@ -16,10 +16,10 @@ export const GET = (req: Request) => conAcceso("finanzas", "ver", async () => {
 export async function POST(req: Request) {
   const b = await cuerpo(req);
   return conAcceso("finanzas", "crear", async ({ usuario }) => {
-    if (!b.numero_factura || String(b.numero_factura).length > 50 || !b.cliente || String(b.cliente).length > 200 || n(b.monto) < 0.01
+    if (!String(b.numero_factura ?? "").trim() || String(b.numero_factura).length > 50 || !String(b.cliente ?? "").trim() || String(b.cliente).length > 200 || n(b.monto) < 0.01
       || !["EFECTIVO", "TRANSFERENCIA", "QR", "TARJETA", "CHEQUE"].includes(String(b.medio_pago))) return err("Datos inválidos", 422, "error");
     const [c] = await db.insert(cobrosIngresos).values({
-      numeroFactura: String(b.numero_factura), cliente: String(b.cliente), monto: String(n(b.monto)), medioPago: String(b.medio_pago),
+      numeroFactura: String(b.numero_factura).trim(), cliente: String(b.cliente).trim(), monto: String(n(b.monto)), medioPago: String(b.medio_pago),
       referencia: str(b.referencia), observaciones: str(b.observaciones), estado: "REGISTRADO", idUsuario: usuario.id,
     }).returning();
     await registrarAuditoria({ idUsuario: usuario.id, modulo: "finanzas", tabla: "cobros_ingresos", registroId: c.id, accion: "CREATE",

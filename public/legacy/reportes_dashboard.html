@@ -339,7 +339,7 @@
         let filas = '';
         if (datos.data && Array.isArray(datos.data)) {
             datos.data.forEach(item => {
-                html += `
+                filas += `
                     <tr>
                         <td>${item.nombre_vendedor}</td>
                         <td class="text-end">${item.total_facturas}</td>
@@ -372,7 +372,7 @@
         let filas = '';
         if (datos.data && Array.isArray(datos.data)) {
             datos.data.forEach((item, index) => {
-                html += `
+                filas += `
                     <tr>
                         <td><badge class="badge bg-primary">${index + 1}</badge></td>
                         <td>${item.nombre_producto}</td>
@@ -407,7 +407,7 @@
             datos.data.forEach(item => {
                 const margen = parseFloat(item.porcentaje_margen);
                 const color = margen > 30 ? 'success' : margen > 15 ? 'warning' : 'danger';
-                html += `
+                filas += `
                     <tr>
                         <td>${item.nombre_producto}</td>
                         <td class="text-end">Bs. ${parseFloat(item.costo_unitario).toFixed(2)}</td>
@@ -442,7 +442,7 @@
             datos.data.forEach(item => {
                 const estado = parseFloat(item.saldo_deudor) === 0 ? 'success' : 'warning';
                 const estadoText = parseFloat(item.saldo_deudor) === 0 ? 'PAGADO' : 'PENDIENTE';
-                html += `
+                filas += `
                     <tr>
                         <td>${item.nombre_cliente}</td>
                         <td class="text-end">${item.total_facturas}</td>
@@ -479,7 +479,7 @@
         let filas = '';
         if (datos.data && Array.isArray(datos.data)) {
             datos.data.forEach(item => {
-                html += `
+                filas += `
                     <tr>
                         <td>${item.nombre_producto}</td>
                         <td class="text-end">${item.stock_actual}</td>
@@ -516,7 +516,7 @@
             datos.data.forEach(item => {
                 const dias = item.dias_vencimiento;
                 const color = dias <= 7 ? 'danger' : dias <= 30 ? 'warning' : 'info';
-                html += `
+                filas += `
                     <tr>
                         <td>${item.numero_lote}</td>
                         <td>${item.nombre_producto}</td>
@@ -549,7 +549,7 @@
         let filas = '';
         if (datos.data && Array.isArray(datos.data)) {
             datos.data.forEach(item => {
-                html += `
+                filas += `
                     <tr>
                         <td>${item.nombre_categoria}</td>
                         <td class="text-end">${item.cantidad_productos}</td>
@@ -585,7 +585,7 @@
                 const rotacion = parseFloat(item.tasa_rotacion);
                 const estado = rotacion >= 12 ? 'success' : rotacion >= 6 ? 'warning' : 'danger';
                 const estadoText = rotacion >= 12 ? 'Alto movimiento' : rotacion >= 6 ? 'Normal' : 'Bajo movimiento';
-                html += `
+                filas += `
                     <tr>
                         <td>${item.nombre_producto}</td>
                         <td class="text-end">${item.unidades_vendidas}</td>
@@ -737,7 +737,7 @@
             datos.data.forEach(item => {
                 const margen = parseFloat(item.margen_pct);
                 const color = margen > 25 ? 'success' : margen > 10 ? 'warning' : 'danger';
-                html += `
+                filas += `
                     <tr>
                         <td>${item.nombre_producto}</td>
                         <td class="text-end">${item.unidades_vendidas}</td>

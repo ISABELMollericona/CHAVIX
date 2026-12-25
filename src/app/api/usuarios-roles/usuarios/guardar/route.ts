@@ -32,6 +32,12 @@ export async function POST(req: Request) {
       .where(id ? and(eq(usuarios.email, email), ne(usuarios.id, id)) : eq(usuarios.email, email)).limit(1);
     if (dup.length) errors.email = ["El email ya ha sido registrado."];
   }
+  // Opcionales: se guardan sin espacios sobrantes; vacío = NULL. El CI solo es obligatorio al crear (contraseña por defecto).
+  const opc = (k: string) => String(b[k] ?? "").trim() || null;
+  const apellidos = opc("apellidos"), ci = opc("ci"), username = opc("username"), telefono = opc("telefono");
+  if (!id && !ci) errors.ci = ["El campo CI es obligatorio para usuarios nuevos."];
+  for (const [campo, valor, max] of [["apellidos", apellidos, 100], ["ci", ci, 20], ["username", username, 80], ["telefono", telefono, 20]] as const)
+    if (valor && valor.length > max) errors[campo] = [`El campo ${campo} no debe ser mayor a ${max} caracteres.`];
   let nuevoRol: typeof roles.$inferSelect | undefined;
   if (!filled(b.id_rol)) errors.id_rol = ["El campo id rol es obligatorio."];
   else {
@@ -64,11 +70,11 @@ export async function POST(req: Request) {
     return denegarGestion("No puedes asignar un rol con privilegios superiores a los tuyos.", op.id);
 
   const campos = {
-    nombre, apellidos: (b.apellidos as string) || null, ci: (b.ci as string) || null, username: (b.username as string) || null,
-    email, telefono: (b.telefono as string) || null, idRol: Number(b.id_rol), estado: b.estado === undefined || b.estado === null || b.estado === "" ? 1 : Number(b.estado),
+    nombre, apellidos, ci, username,
+    email, telefono, idRol: Number(b.id_rol), estado: b.estado === undefined || b.estado === null || b.estado === "" ? 1 : Number(b.estado),
     updatedAt: new Date(),
   };
-  const passwordPlano = filled(b.password) ? String(b.password) : !id && filled(b.ci) ? String(b.ci) : null;
+  const passwordPlano = filled(b.password) ? String(b.password) : !id ? ci : null;
   const password = passwordPlano ? await bcrypt.hash(passwordPlano, 10) : undefined;
 
   let user: typeof usuarios.$inferSelect;

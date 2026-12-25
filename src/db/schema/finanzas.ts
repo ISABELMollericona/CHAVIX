@@ -52,6 +52,7 @@ export const detalleLibroDiario = pgTable("detalle_libro_diario", {
   glosaDetalle: varchar("glosa_detalle", { length: 255 }),
   debe: dec("debe", 14).default("0").notNull(),
   haber: dec("haber", 14).default("0").notNull(),
+  activo: boolean("activo").default(true).notNull(), // las líneas reemplazadas al editar se inactivan, no se borran
   ...tsAuto(),
 }, (t) => [index("detalle_ld_asiento_idx").on(t.idAsiento), index("detalle_ld_cuenta_idx").on(t.idCuenta)]);
 

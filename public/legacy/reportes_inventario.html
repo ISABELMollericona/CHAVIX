@@ -52,7 +52,7 @@ async function riCargar(){
     Q('#riValorInv').textContent=fmt(res.valor_inventario);Q('#riValorVenta').textContent=fmt(res.valor_venta);
     Q('#riSinStock').textContent=res.sin_stock;Q('#riStockBajo').textContent=res.stock_bajo;
     CHAVIXTable.destroy('#jspread-inventario');
-    riSheet=CHAVIXTable.create('#jspread-inventario',{columns:[{title:'#',width:40,type:'text'},{title:'PRODUCTO',width:200,type:'text'},{title:'CÓDIGO',width:110,type:'text'},{title:'P.COMPRA',width:95,type:'text',align:'right'},{title:'P.VENTA',width:95,type:'text',align:'right'},{title:'STOCK',width:70,type:'text',align:'center'}],data:(list.productos||[]).filter(p=>{const b=Q('#riBuscar').value.trim().toLowerCase();return !b||[p.nombre,p.codigo,p.codigo_barras].some(v=>String(v||'').toLowerCase().includes(b))}).map((p,i)=>[i+1,p.nombre,p.codigo_barras||'-',fmt(p.precio_compra),fmt(p.precio_venta),p.stock]),editable:false,search:false,tableHeight:'100%'});
+    riSheet=CHAVIXTable.create('#jspread-inventario',{columns:[{title:'#',width:40,type:'text'},{title:'PRODUCTO',width:200,type:'text'},{title:'CÓDIGO',width:110,type:'text'},{title:'P.COMPRA',width:95,type:'text',align:'right'},{title:'P.VENTA',width:95,type:'text',align:'right'},{title:'STOCK',width:70,type:'text',align:'center'}],data:(list.productos||[]).filter(p=>{const b=Q('#riBuscar').value.trim().toLowerCase();return !b||[p.nombre,p.codigo,p.codigo_barras].some(v=>String(v||'').toLowerCase().includes(b))}).map((p,i)=>[i+1,p.nombre,p.codigo||p.codigo_barras||'-',fmt(p.precio_compra),fmt(p.precio_venta),p.stock]),editable:false,search:false,tableHeight:'100%'});
 }
 document.addEventListener('DOMContentLoaded',()=>{ riCargar(); });
 </script>

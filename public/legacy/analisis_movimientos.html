@@ -236,6 +236,7 @@
 
 <script>
     let paginaActual = 1;
+    let ultimaPagina = 1;
 
     // Debug: mostrar que el script cargó
     console.log('Script de analisis_movimientos-inventario cargado');
@@ -287,6 +288,7 @@
             // Acceder a data.data (array de movimientos)
             const movimientos = data.data || [];
             const total = data.total || 0;
+            ultimaPagina = data.last_page || 1;
             
             console.log(`Movimientos: ${movimientos.length}, Total: ${total}`);
             
@@ -394,6 +396,7 @@
     }
 
     function paginaSiguiente() {
+        if (paginaActual >= ultimaPagina) return;
         paginaActual++;
         cargarMovimientos();
     }
@@ -417,7 +420,7 @@
             const data = await response.json();
             const movimientos = data.data || [];
             if (!movimientos.length) { alert('No hay datos para exportar.'); return; }
-            const filas = [['Fecha','Tipo','Producto','Cantidad','Stock Anterior','Stock Nuevo','Usuario']];
+            const filas = [['Fecha','Tipo','Producto','Cantidad','Stock Anterior','Stock Nuevo','Usuario','Motivo','Observación','Documento','Lote','Vencimiento']];
             movimientos.forEach(m => {
                 filas.push([
                     m.created_at ? new Date(m.created_at).toLocaleDateString('es-BO') : '',
@@ -426,7 +429,12 @@
                     Number(m.cantidad) || 0,
                     Number(m.stock_anterior) || 0,
                     Number(m.stock_posterior) || 0,
-                    m.usuario ? `${m.usuario.nombre || ''} ${m.usuario.apellidos || ''}`.trim() : ''
+                    m.usuario ? `${m.usuario.nombre || ''} ${m.usuario.apellidos || ''}`.trim() : '',
+                    m.motivo || '',
+                    m.observacion || '',
+                    m.documento_referencia || '',
+                    m.numero_lote || m.lote?.numero_lote || '',
+                    m.lote?.fecha_vencimiento || m.fecha_vencimiento_lote || ''
                 ]);
             });
             exportarXLSX(filas, 'movimientos_inventario_' + new Date().toISOString().slice(0, 10), 'Movimientos');
@@ -440,32 +448,15 @@
         fetch(`/api/movimientos-inventario/${id}`)
             .then(r => r.json())
             .then(data => {
-                alert(`Movimiento ID: ${data.id}\nTipo: ${data.tipo}\nProducto: ${data.producto?.nombre_comercial}\nCantidad: ${data.cantidad}`);
+                const u = data.usuario ? `${data.usuario.nombre || ''} ${data.usuario.apellidos || ''}`.trim() : '';
+                const campos = [['Movimiento', data.id], ['Tipo', data.subtipo || data.tipo], ['Producto', data.producto?.nombre_comercial], ['Cantidad', data.cantidad],
+                    ['Stock anterior', data.stock_anterior], ['Stock nuevo', data.stock_posterior], ['Motivo', data.motivo], ['Observación', data.observacion],
+                    ['Documento', data.documento_referencia], ['Lote', data.numero_lote || data.lote?.numero_lote],
+                    ['Vencimiento', data.lote?.fecha_vencimiento || data.fecha_vencimiento_lote], ['Costo unitario', data.costo_unitario], ['Usuario', u]];
+                alert(campos.filter(c => c[1] !== null && c[1] !== undefined && c[1] !== '').map(c => `${c[0]}: ${c[1]}`).join('\n'));
             });
     }
 
-    // Cargar inicial
-    document.addEventListener('DOMContentLoaded', function() {
-        console.log('DOMContentLoaded disparado');
-        
-        // Agregar listeners a los filtros
-        const tipoMovimiento = document.getElementById('tipoMovimiento');
-        const fechaDesde = document.getElementById('fechaDesde');
-        const fechaHasta = document.getElementById('fechaHasta');
-        const buscarProducto = document.getElementById('buscarProducto');
-        
-        if (tipoMovimiento) tipoMovimiento.addEventListener('change', generarFiltros);
-        if (fechaDesde) fechaDesde.addEventListener('change', generarFiltros);
-        if (fechaHasta) fechaHasta.addEventListener('change', generarFiltros);
-        if (buscarProducto) buscarProducto.addEventListener('keyup', function() {
-            clearTimeout(this.filterTimeout);
-            this.filterTimeout = setTimeout(generarFiltros, 500);
-        });
-        
-        // Cargar datos iniciales
-        cargarMovimientos();
-    });
-    
     // También intentar cargar si el documento ya está listo
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', cargarMovimientos);

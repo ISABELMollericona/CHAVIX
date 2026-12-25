@@ -11,10 +11,16 @@ export type Articulo = { id: number; cantidad: number; precioUnit: number; preci
 export type DatosCompra = {
   id_proveedor?: number | null; nit_proveedor?: string; razon_social?: string; nro_factura?: string | null; fecha_factura?: string | null;
   codigo_autorizacion?: string | null; nro_dui_dim?: string; nro_doc_proveedor?: string | null; glosa?: string | null; codigo_control?: string;
-  descuento?: number; gift_card?: number; total: number; articulos: Articulo[];
+  descuento?: number; gift_card?: number; tipo_cambio?: number; con_factura?: boolean; total: number; articulos: Articulo[];
 };
 
+const LARGOS: [keyof DatosCompra, number, string][] = [["nit_proveedor", 50, "NIT Proveedor"], ["razon_social", 200, "Razón Social"], ["nro_factura", 50, "Nro. de Factura"],
+  ["codigo_autorizacion", 100, "Código de Autorización"], ["nro_dui_dim", 50, "Nro. DUI/DIM"], ["nro_doc_proveedor", 50, "Nro. Doc. Proveedor"], ["glosa", 500, "Glosa"], ["codigo_control", 50, "Código de Control"]];
+
 export function validar(d: DatosCompra): string | null {
+  if (!d.fecha_factura || isNaN(Date.parse(d.fecha_factura))) return "La fecha de factura es obligatoria.";
+  for (const [k, max, n] of LARGOS) if (String(d[k] ?? "").length > max) return `${n}: máximo ${max} caracteres.`;
+  if (Number(d.descuento ?? 0) < 0 || Number(d.gift_card ?? 0) < 0) return "El descuento y la gift card no pueden ser negativos.";
   if (!Array.isArray(d.articulos) || !d.articulos.length) return "Agrega al menos un artículo.";
   for (const [i, a] of d.articulos.entries()) {
     const n = `Línea ${i + 1}: `;
@@ -35,12 +41,13 @@ async function resolverProveedor(tx: Tx, d: DatosCompra, crear: boolean) {
   let nit = d.nit_proveedor ?? ""; let razon = d.razon_social ?? ""; let id: number | null = d.id_proveedor ?? null; let creado = false;
   if (id) {
     const [p] = await tx.select().from(proveedores).where(eq(proveedores.id, id));
-    if (p) { nit = nit || p.numeroDocumento; razon = razon || p.nombreFiscal; }
+    // Solo se autocompleta lo que no se envió: un campo vaciado a propósito se respeta.
+    if (p) { nit = d.nit_proveedor ?? p.numeroDocumento; razon = d.razon_social ?? p.nombreFiscal; }
   } else if (razon || nit) {
     if (crear) await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('candado_alta_proveedor'))`);
     let [p] = razon ? await tx.select().from(proveedores).where(eq(proveedores.nombreFiscal, razon)).limit(1) : [];
     if (!p && nit) [p] = await tx.select().from(proveedores).where(eq(proveedores.numeroDocumento, nit)).limit(1);
-    if (p) { id = p.id; nit = nit || p.numeroDocumento; razon = razon || p.nombreFiscal; }
+    if (p) { id = p.id; nit = d.nit_proveedor ?? p.numeroDocumento; razon = d.razon_social ?? p.nombreFiscal; }
     else if (razon) {
       const [n] = await tx.insert(proveedores).values({ tipoDocumento: "NIT", numeroDocumento: nit || "0", nombreFiscal: razon, estado: "ACTIVO" }).returning({ id: proveedores.id });
       id = n.id; creado = true;
@@ -58,6 +65,7 @@ function cabecera(d: DatosCompra, prov: { id: number | null; nit: string; razon:
     codigoAutorizacion: d.codigo_autorizacion ?? null, nroDuiDim: d.nro_dui_dim ?? "0", nroDocProveedor: d.nro_doc_proveedor ?? null, glosa: d.glosa ?? null,
     codigoControl: d.codigo_control ?? "0", importeTotal: f2(importe), descuento: f2(desc), giftCard: f2(gift), totalPagar: f2(pagar), totalPagado: f2(pagar),
     totalSaldo: "0", subTotal: f2(importe), updatedAt: new Date(),
+    tipoCambio: f2(Number(d.tipo_cambio) > 0 ? Number(d.tipo_cambio) : 6.96), conFactura: !!d.con_factura,
   };
 }
 
@@ -109,7 +117,7 @@ async function esDobleEnvio(tx: Tx, d: DatosCompra, cab: ReturnType<typeof cabec
     AND COALESCE(nro_factura, '') = ${cab.nroFactura ?? ""} AND COALESCE(razon_social, '') = ${cab.razonSocial ?? ""}`)).rows as { id: number }[];
   const pedido = d.articulos.map((a) => huellaLinea(Number(a.id), Number(a.cantidad), Number(a.precioUnit), a.numero_lote, a.vencimiento)).sort().join(";");
   for (const p of previas) {
-    const det = await tx.select().from(detalleCompras).where(eq(detalleCompras.idCompra, p.id));
+    const det = await tx.select().from(detalleCompras).where(and(eq(detalleCompras.idCompra, p.id), eq(detalleCompras.activo, true)));
     const hecho = det.map((x) => huellaLinea(x.idProducto!, x.cantidad, Number(x.precioUnitario), x.numeroLote ?? "", String(x.fechaVencimiento ?? ""))).sort().join(";");
     if (hecho === pedido) return true;
   }
@@ -140,7 +148,7 @@ export async function actualizarCompra(id: number, d: DatosCompra, u: { id: numb
     reglasEdicion({ ...cc, createdAt: cc.createdAt ? new Date(cc.createdAt) : null }, "editar");
     const prov = await resolverProveedor(tx, d, true);
     const antes = await tx.select({ d: detalleCompras, nombre: sql<string>`(SELECT COALESCE(p."Nombre_comercial", p."Nombre_generico") FROM productos p WHERE p.id = ${detalleCompras.idProducto})` })
-      .from(detalleCompras).where(eq(detalleCompras.idCompra, id));
+      .from(detalleCompras).where(and(eq(detalleCompras.idCompra, id), eq(detalleCompras.activo, true)));
     const viejas = new Map<string, { cant: number; idProducto: number; idLote: number | null; nombre: string; lote: string }>();
     for (const { d: x, nombre } of antes) {
       const k = x.idLote ? claveLote(x.idProducto!, x.numeroLote, x.fechaVencimiento) : claveLote(x.idProducto!, null, null);
@@ -168,7 +176,7 @@ export async function actualizarCompra(id: number, d: DatosCompra, u: { id: numb
         } catch (e) { if (e instanceof StockException) throw errorStock(e, `Producto #${a.id}`, a.numero_lote, delta, "editar"); throw e; }
       }
     }
-    await tx.delete(detalleCompras).where(eq(detalleCompras.idCompra, id));
+    await tx.update(detalleCompras).set({ activo: false, updatedAt: new Date() }).where(and(eq(detalleCompras.idCompra, id), eq(detalleCompras.activo, true)));
     const [nueva] = await tx.update(compras).set(cabecera(d, prov)).where(eq(compras.id, id)).returning();
     for (const a of d.articulos) {
       await tx.insert(detalleCompras).values({ idCompra: id, idProducto: a.id, idLote: lotes.get(claveLote(a.id, a.numero_lote, a.vencimiento)) ?? null, numeroLote: a.numero_lote.trim(),
@@ -188,7 +196,7 @@ export async function anularCompra(id: number, u: { id: number }, sucursalId = 1
     const cc = c as { estado: string; estadoEnvio: string; createdAt: Date | string };
     reglasEdicion({ ...cc, createdAt: cc.createdAt ? new Date(cc.createdAt) : null }, "anular");
     const det = await tx.select({ d: detalleCompras, nombre: sql<string>`(SELECT COALESCE(p."Nombre_comercial", p."Nombre_generico") FROM productos p WHERE p.id = ${detalleCompras.idProducto})` })
-      .from(detalleCompras).where(eq(detalleCompras.idCompra, id));
+      .from(detalleCompras).where(and(eq(detalleCompras.idCompra, id), eq(detalleCompras.activo, true)));
     det.sort((a, b) => (a.d.idProducto! - b.d.idProducto!) || ((a.d.idLote ?? 0) - (b.d.idLote ?? 0)) || a.d.id - b.d.id);
     for (const { d, nombre } of det) {
       try { await revertirIngresoCompraTx(tx, d.idProducto!, d.cantidad, d.idLote, { idUsuario: u.id, sucursalId, motivo: "Anulación de compra", subtipo: "ANULACION_COMPRA", documentoReferencia: `COMPRA#${id}`, observacion: `Anulación de compra #${id}, confirmada por código de correo.` }); }
@@ -199,4 +207,4 @@ export async function anularCompra(id: number, u: { id: number }, sucursalId = 1
     return cc;
   });
 }
-void and; void inArray;
+void inArray;

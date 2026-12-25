@@ -16,14 +16,17 @@ async function tomarCandado() {
   return (r.rows ?? r).length > 0;
 }
 
-export async function procesarPendientes(o: { idUsuario?: number | null; req?: Request } = {}) {
+export async function procesarPendientes(o: { idUsuario?: number | null; req?: Request; inspeccion?: boolean } = {}) {
   // entradaSimulada queda en 1 tras una simulación hasta la siguiente entrada: solo cuenta mientras seguimos fuera de línea
-  if ((await simulandoDesconexion()) || ((await estaFueraDeLinea()) && (await entradaSimulada())))
+  const simulado = (await simulandoDesconexion()) || ((await estaFueraDeLinea()) && (await entradaSimulada()));
+  // Paso 4 del simulador (Configuraciones): lo pide la persona a propósito, así que SÍ envía. El evento ya lo registró el paso 3.
+  const manual = simulado && o.inspeccion === true;
+  if (simulado && !manual)
     return { success: false, simulado: true, enviados: 0, error: "Modo Inspección (simulación) activo: no se envía nada solo. Autorice el envío desde la pantalla de SIAT." };
   if (!(await tomarCandado())) return { success: false, enviados: 0, error: "Ya hay un envío en curso" };
   try {
-    await verificarComunicacionSiat(true); // vuelve en línea y registra el evento significativo si faltaba
-    if (await estaFueraDeLinea()) return { success: false, enviados: 0, error: "SIAT sigue sin responder" };
+    if (!manual) await verificarComunicacionSiat(true); // vuelve en línea y registra el evento significativo si faltaba
+    if (!manual && (await estaFueraDeLinea())) return { success: false, enviados: 0, error: "SIAT sigue sin responder" };
     const todas = await pendientes();
     if (!todas.length) return { success: true, enviados: 0, mensaje: "No hay facturas pendientes." };
 

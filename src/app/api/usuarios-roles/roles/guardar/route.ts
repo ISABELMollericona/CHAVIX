@@ -34,7 +34,9 @@ export async function POST(req: Request) {
   }
 
   const estado = b.estado === undefined || b.estado === null || b.estado === "" ? 1 : Number(b.estado);
-  const vals = { nombre, descripcion: (b.descripcion as string) ?? null, estado, updatedAt: new Date() };
+  const descripcion = String(b.descripcion ?? "").trim() || null;
+  if (descripcion && descripcion.length > 255) return validacion({ descripcion: ["El campo descripción no debe ser mayor a 255 caracteres."] });
+  const vals = { nombre, descripcion, estado, updatedAt: new Date() };
   const [rol] = actual
     ? await db.update(roles).set(vals).where(eq(roles.id, actual.id)).returning()
     : await db.insert(roles).values({ ...vals, esAdmin: false }).returning();

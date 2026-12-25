@@ -13,7 +13,7 @@ type Rol = typeof roles.$inferSelect;
 export async function permisosActivosDeRol(idRol: number): Promise<number[]> {
   const f = await db.select({ id: permisos.id }).from(rolPermiso)
     .innerJoin(permisos, eq(permisos.id, rolPermiso.idPermiso))
-    .where(and(eq(rolPermiso.idRol, idRol), eq(permisos.estado, 1)));
+    .where(and(eq(rolPermiso.idRol, idRol), eq(rolPermiso.activo, 1), eq(permisos.estado, 1)));
   return f.map((x) => x.id);
 }
 

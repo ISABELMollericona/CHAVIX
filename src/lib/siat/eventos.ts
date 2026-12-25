@@ -29,7 +29,7 @@ export async function iniciarEvento(p: { codigoEvento: number; descripcion?: str
   const cfg = await obtenerConfiguracionCompleta(pv);
   if (!cfg?.cufd) return { success: false as const, error: ren.mensaje || "Sin CUFD vigente" };
   const descripcion = p.descripcion?.trim() || descripcionEvento(p.codigoEvento);
-  const [ev] = await db.insert(siatEventos).values({ codigoEvento: p.codigoEvento, descripcion, fechaInicioEvento: p.inicio, fechaFinEvento: p.fin, cufdEvento, cuisEvento: cfg.cuis,
+  const [ev] = await db.insert(siatEventos).values({ codigoEvento: p.codigoEvento, codigoPuntoVenta: pv, descripcion, fechaInicioEvento: p.inicio, fechaFinEvento: p.fin, cufdEvento, cuisEvento: cfg.cuis,
     estadoEvento: "pendiente", intentos: 0, usuarioId: p.idUsuario ?? null }).returning();
   return enviarEvento(ev, pv, cfg, p.idUsuario, p.req);
 }
@@ -68,11 +68,11 @@ export async function registrarVentanasPendientes() {
     isNotNull(siatEventos.fechaFinEvento), isNotNull(siatEventos.cufdEvento),
     // solo ventanas recientes: hay miles de eventos viejos en error (984) que bloqueaban cada envío durante minutos
     gte(siatEventos.fechaInicioEvento, new Date(Date.now() - 72 * 3600_000)))).orderBy(siatEventos.fechaInicioEvento).limit(20);
-  // siat_eventos no guarda el punto de venta: la ventana de la contingencia automática usa el que se congeló al entrar
+  // Eventos sin punto de venta guardado: la ventana de la contingencia automática usa el que se congeló al entrar
   const [m] = await q<{ pv: string | null; cufd: string | null }>(sql`SELECT (SELECT valor FROM configuraciones WHERE clave = 'siat_modo_punto_venta') AS pv,
     (SELECT valor FROM configuraciones WHERE clave = 'siat_modo_cufd') AS cufd`);
   const out = [];
-  for (const ev of rows) out.push(await registrarVentanaCerrada(ev, m?.cufd && ev.cufdEvento === m.cufd ? Number(m.pv ?? 0) : 0));
+  for (const ev of rows) out.push(await registrarVentanaCerrada(ev, ev.codigoPuntoVenta ?? (m?.cufd && ev.cufdEvento === m.cufd ? Number(m.pv ?? 0) : 0)));
   return out;
 }
 

@@ -39,6 +39,7 @@ function Inner() {
   const filas = col && txt ? datos.filter((m) => String(m[col] ?? "").toLowerCase().includes(txt.toLowerCase().trim())) : datos;
 
   async function guardar() {
+    if (!form.fecha) return alerta("Ingrese la fecha", "warning");
     if (!form.deudor_acreedor.trim()) return alerta("Ingrese el campo Deudor/Acreedor", "warning");
     const monto = parseFloat(form.monto) || 0; if (monto <= 0) return alerta("El monto debe ser mayor a cero", "warning");
     setGuardando(true);
@@ -122,11 +123,11 @@ function Inner() {
       {modal && (
         <Modal titulo={modal === "ingreso" ? "Registrar Ingreso" : "Registrar Salida"} icono={modal === "ingreso" ? "fa-arrow-down" : "fa-arrow-up"} clase={modal} ancho={480} onClose={() => setModal(null)}
           pie={<button className={"fz-btn " + (modal === "ingreso" ? "ok" : "bad")} style={{ width: "100%" }} disabled={guardando} onClick={guardar}>{guardando ? "Guardando..." : "Aceptar"}</button>}>
-          <div className="fz-row"><div className="f"><label>Fecha *</label><input type="date" value={form.fecha} onChange={set("fecha")} /></div><div className="f"><label>Nro. Documento</label><input value={form.nro_documento} onChange={set("nro_documento")} /></div></div>
-          <div className="fz-row"><div className="f"><label>Nro. Factura</label><input value={form.nro_factura} onChange={set("nro_factura")} /></div>
+          <div className="fz-row"><div className="f"><label>Fecha *</label><input type="date" value={form.fecha} onChange={set("fecha")} /></div><div className="f"><label>Nro. Documento</label><input maxLength={100} value={form.nro_documento} onChange={set("nro_documento")} /></div></div>
+          <div className="fz-row"><div className="f"><label>Nro. Factura</label><input maxLength={100} value={form.nro_factura} onChange={set("nro_factura")} /></div>
             <div className="f"><label>Método de Pago *</label><select value={form.metodo_pago} onChange={set("metodo_pago")}>{METODOS.map((m) => <option key={m} value={m}>{m[0] + m.slice(1).toLowerCase()}</option>)}</select></div></div>
-          <div className="f"><label>Deudor / Acreedor *</label><input value={form.deudor_acreedor} placeholder={modal === "ingreso" ? "Nombre de quien paga" : "A quién se paga"} onChange={set("deudor_acreedor")} /></div>
-          <div className="fz-row"><div className="f"><label>Concepto</label><input value={form.concepto} onChange={set("concepto")} /></div><div className="f"><label>Monto *</label><input type="number" step="0.01" min="0.01" placeholder="0.00" value={form.monto} onChange={set("monto")} /></div></div>
+          <div className="f"><label>Deudor / Acreedor *</label><input maxLength={200} value={form.deudor_acreedor} placeholder={modal === "ingreso" ? "Nombre de quien paga" : "A quién se paga"} onChange={set("deudor_acreedor")} /></div>
+          <div className="fz-row"><div className="f"><label>Concepto</label><input maxLength={200} value={form.concepto} onChange={set("concepto")} /></div><div className="f"><label>Monto *</label><input type="number" step="0.01" min="0.01" placeholder="0.00" value={form.monto} onChange={set("monto")} /></div></div>
           <div className="f"><label>Glosa / Descripción</label><textarea rows={2} value={form.glosa} onChange={set("glosa")} /></div>
           <div className="f"><label>Responsable</label><select value={form.responsable} onChange={set("responsable")}><option value="" />{usuarios.map((u, i) => <option key={u + i}>{u}</option>)}</select></div>
         </Modal>)}

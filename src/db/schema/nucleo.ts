@@ -64,11 +64,14 @@ export const permisos = pgTable("permisos", {
 export const rolPermiso = pgTable("rol_permiso", {
   idRol: integer("id_rol").notNull().references(() => roles.id, { onDelete: "cascade" }),
   idPermiso: integer("id_permiso").notNull().references(() => permisos.id, { onDelete: "cascade" }),
+  activo: smallint("activo").default(1).notNull(), // 0 = permiso retirado (no se borra la fila)
 }, (t) => [primaryKey({ columns: [t.idRol, t.idPermiso] })]);
 
 export const sucursalUsuario = pgTable("sucursal_usuario", {
   usuarioId: integer("usuario_id").notNull().references(() => usuarios.id, { onDelete: "cascade" }),
   sucursalId: integer("sucursal_id").notNull().references(() => sucursales.id, { onDelete: "cascade" }),
+  activo: boolean("activo").default(true).notNull(), // false = usuario quitado de la sucursal
+  predeterminada: boolean("predeterminada").default(false).notNull(), // sucursal que se abre al usuario si no eligió otra
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (t) => [primaryKey({ columns: [t.usuarioId, t.sucursalId] }), index("sucursal_usuario_suc_idx").on(t.sucursalId)]);
@@ -80,6 +83,7 @@ export const configuraciones = pgTable("configuraciones", {
   tipo: varchar("tipo", { length: 30 }).default("texto").notNull(),
   grupo: varchar("grupo", { length: 50 }).default("general").notNull(),
   descripcion: varchar("descripcion", { length: 500 }),
+  activo: boolean("activo").default(true).notNull(), // false = inactivada (nunca se borra)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (t) => [uniqueIndex("configuraciones_clave_uq").on(t.clave)]);

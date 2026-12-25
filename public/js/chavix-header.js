@@ -456,7 +456,7 @@ window.chavixVentana = function (titulo, formato) {
             // "verificando" es un estado transitorio que precede a CADA chequeo (incluso
             // cuando ya estábamos conectados), así que no cuenta como "veníamos
             // desconectados". Solo dispara si el último estado ESTABLE fue de falla.
-            if (estado === 'conectado' && (estadoAnterior === 'sin-internet' || estadoAnterior === 'desconectado')) {
+            if (estado === 'conectado' && (estadoAnterior === 'sin-internet' || estadoAnterior === 'desconectado' || estadoAnterior === 'contingencia')) {
                 console.log('[SIAT] Conexión recuperada, procesando pendientes...');
                 procesarPendientesSiAplica();
             }
@@ -485,6 +485,26 @@ window.chavixVentana = function (titulo, formato) {
                     indicator.title = 'Impuestos (SIAT) responde';
                     break;
                     
+                case 'simulacion':
+                    // Modo Inspección: SIAT se trata como inaccesible aunque responda
+                    statusDot.style.background = '#f59e0b';
+                    statusDot.style.boxShadow = '0 0 8px rgba(245, 158, 11, 0.6)';
+                    statusText.textContent = 'Simulación';
+                    statusText.style.color = '#f59e0b';
+                    indicator.style.background = 'rgba(245, 158, 11, 0.1)';
+                    indicator.title = 'Modo Inspección activo: se simula que Impuestos (SIAT) no responde; las facturas salen fuera de línea';
+                    break;
+
+                case 'contingencia':
+                    // Contingencia real: se emite fuera de línea hasta enviar el paquete
+                    statusDot.style.background = '#f59e0b';
+                    statusDot.style.boxShadow = '0 0 8px rgba(245, 158, 11, 0.6)';
+                    statusText.textContent = 'Contingencia';
+                    statusText.style.color = '#f59e0b';
+                    indicator.style.background = 'rgba(245, 158, 11, 0.1)';
+                    indicator.title = 'Emitiendo fuera de línea: las facturas se envían por paquete al cerrar la contingencia';
+                    break;
+
                 case 'desconectado':
                     // � Desconectado de SIAT
                     statusDot.style.background = '#ef4444';
@@ -526,7 +546,11 @@ window.chavixVentana = function (titulo, formato) {
                 .then(data => {
                     console.log('[SIAT] Respuesta del servidor:', data);
                     
-                    if (data.conectado) {
+                    if (data.simulacion) {
+                        setStatus('simulacion');
+                    } else if (data.fuera_de_linea) {
+                        setStatus('contingencia');
+                    } else if (data.conectado) {
                         setStatus('conectado');
                     } else {
                         setStatus('desconectado');
@@ -1010,7 +1034,7 @@ window.chavixVentana = function (titulo, formato) {
                 btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando...';
             }
 
-            fetch('/api/siat/contingencias/enviar-pendientes', {
+            fetch('/api/siat/contingencias/procesar-pendientes', {
                 method: 'POST',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' }
             })

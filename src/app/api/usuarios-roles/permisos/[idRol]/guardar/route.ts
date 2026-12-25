@@ -33,7 +33,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ idRol: string 
   const editables = vis.map((v) => v.id).filter((i) => delOp.has(i));
   if (seleccionados.some((i) => !delOp.has(i))) return denegarGestion("No puedes otorgar permisos que no posees.", op.id);
 
-  const actuales = (await db.select({ id: rolPermiso.idPermiso }).from(rolPermiso).where(eq(rolPermiso.idRol, idRol))).map((x) => x.id);
+  const vigentes = and(eq(rolPermiso.idRol, idRol), eq(rolPermiso.activo, 1));
+  const actuales = (await db.select({ id: rolPermiso.idPermiso }).from(rolPermiso).where(vigentes)).map((x) => x.id);
   const sens = new Set(await idsSensibles());
   const nuevosSens = seleccionados.filter((i) => !actuales.includes(i) && sens.has(i));
   const confirmar = b.confirmar_privilegios === true || b.confirmar_privilegios === 1 || b.confirmar_privilegios === "1" || b.confirmar_privilegios === "true";
@@ -47,13 +48,15 @@ export async function POST(req: Request, ctx: { params: Promise<{ idRol: string 
   if (invalidos.length) return NextResponse.json({ ok: false, message: "Se enviaron permisos inexistentes o inactivos: " + invalidos.join(", ") }, { status: 422 });
 
   // neon-http no tiene transacciones interactivas: db.batch ejecuta ambas sentencias de forma atómica.
-  const del = editables.length ? db.delete(rolPermiso).where(and(eq(rolPermiso.idRol, idRol), inArray(rolPermiso.idPermiso, editables))) : null;
-  const ins = seleccionados.length ? db.insert(rolPermiso).values(seleccionados.map((idPermiso) => ({ idRol, idPermiso }))).onConflictDoNothing() : null;
-  if (del && ins) await db.batch([del, ins]);
-  else if (del) await del;
-  else if (ins) await ins;
+  // No se borra nada: lo desmarcado queda inactivo y lo marcado se inserta o se reactiva.
+  const baja = editables.length ? db.update(rolPermiso).set({ activo: 0 }).where(and(eq(rolPermiso.idRol, idRol), inArray(rolPermiso.idPermiso, editables))) : null;
+  const alta = seleccionados.length ? db.insert(rolPermiso).values(seleccionados.map((idPermiso) => ({ idRol, idPermiso })))
+    .onConflictDoUpdate({ target: [rolPermiso.idRol, rolPermiso.idPermiso], set: { activo: 1 } }) : null;
+  if (baja && alta) await db.batch([baja, alta]);
+  else if (baja) await baja;
+  else if (alta) await alta;
 
-  const total = (await db.select({ id: rolPermiso.idPermiso }).from(rolPermiso).where(eq(rolPermiso.idRol, idRol))).length;
+  const total = (await db.select({ id: rolPermiso.idPermiso }).from(rolPermiso).where(vigentes)).length;
   await auditar({
     req, idUsuario: op.id, modulo: "usuariosyroles", tabla: "rol_permiso", registroId: idRol, operacion: "ASIGNAR_PERMISOS",
     despues: {

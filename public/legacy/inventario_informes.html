@@ -83,26 +83,9 @@
                     <label style="font-size:0.82rem; display:flex; align-items:center; gap:4px; cursor:pointer;">
                         <input type="checkbox" id="genSoloStockCheck"> Solo con stock
                     </label>
-                    <div style="margin-left:auto; display:flex; align-items:center; gap:4px;">
-                        <input type="checkbox" id="genPrecioTabla" checked style="accent-color:var(--primary);">
-                        <label for="genPrecioTabla" style="font-size:0.82rem; cursor:pointer; color:var(--primary);">Precio de compra y venta desde tabla productos</label>
-                    </div>
                 </div>
                 
                 <div style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; margin-bottom:5px;">
-                    <div style="display:flex; flex-direction:column; gap:1px;">
-                        <span style="font-size:0.75rem; color:#555;">Período:</span>
-                        <select id="genPeriodo" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem;">
-                            <option value="">Personalizado</option>
-                            <option value="hoy">Hoy</option>
-                            <option value="semana">Esta semana</option>
-                            <option value="mes">Este mes</option>
-                        </select>
-                    </div>
-                    <div style="display:flex; flex-direction:column; gap:1px;">
-                        <span style="font-size:0.75rem; color:#555;">Fecha:</span>
-                        <input type="date" id="genFecha" value="__HOY__" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem;">
-                    </div>
                     <div style="display:flex; flex-direction:column; gap:1px; flex:1; min-width:130px;">
                         <span style="font-size:0.75rem; color:#555;">Más opciones:</span>
                         <select id="genMasOpciones" style="padding:3px 6px; border:1px solid #ccc; border-radius:3px; font-size:0.82rem; width:100%;">
@@ -188,10 +171,6 @@
                     <label style="font-size:0.82rem; display:flex; align-items:center; gap:4px; cursor:pointer;">
                         <input type="checkbox" id="esSoloStockCheck"> Solo con stock
                     </label>
-                    <div style="margin-left:auto; display:flex; align-items:center; gap:4px;">
-                        <input type="checkbox" id="esPrecioTabla" checked style="accent-color:var(--primary);">
-                        <label for="esPrecioTabla" style="font-size:0.82rem; cursor:pointer; color:var(--primary);">Precio de compra y venta desde tabla productos</label>
-                    </div>
                 </div>
                 
                 <div style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; margin-bottom:5px;">
@@ -538,7 +517,12 @@
 
     // ===================== UTILIDADES =====================
     function num(v) { return (parseFloat(v) || 0).toLocaleString('es-BO', {minimumFractionDigits:2, maximumFractionDigits:2}); }
-    function formatFecha(f) { return f ? window.formatearFechaBolivia(f) : ''; }
+    // Las fechas sin hora (vencimientos) no se convierten de zona: new Date() las corría un día.
+    function formatFecha(f) {
+        if (!f) return '';
+        const m = String(f).match(/^(\d{4})-(\d{2})-(\d{2})( 00:00)?$/);
+        return m ? `${m[3]}/${m[2]}/${m[1]}` : window.formatearFechaBolivia(f);
+    }
     function trunc(t, len) { return t && t.length > len ? t.substring(0, len) + '...' : (t || ''); }
 
     // ===================== INVENTARIO GENERAL =====================
@@ -625,6 +609,7 @@
             p.nombre || '',
             p.marca || '',
             p.codigo_barras || '',
+            p.stock || '0',
             parseFloat(p.precio_compra || 0).toFixed(2),
             parseFloat(p.total_compra || 0).toFixed(2),
             parseFloat(p.precio_venta || 0).toFixed(2)
@@ -635,11 +620,12 @@
                 {title:'Nombre Comercial', width:280},
                 {title:'Marca', width:130},
                 {title:'Código Barras', width:110},
+                {title:'Stock', width:70},
                 {title:'Precio Compra', width:100},
                 {title:'Total P.Compra', width:110},
                 {title:'Precio Venta', width:100}
             ], 'jspread-general'),
-            data: rows.length ? rows : [['','','','','','','']],
+            data: rows.length ? rows : [['','','','','','','','']],
             allowInsertRow:false, allowManualInsertRow:false, allowDeleteRow:false,
             allowInsertColumn:false, allowManualInsertColumn:false, allowDeleteColumn:false,
             columnSorting:false, editable:false,
@@ -675,9 +661,9 @@
 
     function exportarGeneral() {
         if (!datosGeneral.length) { alert('No hay datos para exportar.'); return; }
-        const cab = ['Código','Nombre Comercial','Marca','Código Barras','Precio Compra','Total P.Compra','Precio Venta'];
+        const cab = ['Código','Nombre Comercial','Marca','Código Barras','Stock','Precio Compra','Total P.Compra','Precio Venta'];
         const filas = datosGeneral.map(p => [
-            p.codigo||'', p.nombre||'', p.marca||'', p.codigo_barras||'',
+            p.codigo||'', p.nombre||'', p.marca||'', p.codigo_barras||'', p.stock||'0',
             p.precio_compra||'0', p.total_compra||'0', p.precio_venta||'0'
         ]);
         _exportarCSV('inventario_general_' + new Date().toISOString().slice(0,10), cab, filas);
@@ -740,6 +726,7 @@
 
     function buscarES() {
         const params = new URLSearchParams({
+            filtro:               document.getElementById('esMasOpciones').value,
             inicio:               document.getElementById('esFechaInicio').value,
             fin:                  document.getElementById('esFechaFin').value,
             id_marca:             document.getElementById('esMarca').value,

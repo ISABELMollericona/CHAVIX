@@ -34,8 +34,8 @@ export default function Proveedores() {
   };
   const toggle = async () => {
     const p = vis[sel ?? -1]; if (!p) return alert("Selecciona un proveedor primero");
-    if (!(await confirm(`¿${p.estado === "ACTIVO" ? "Desactivar" : "Activar"} el proveedor "${p.nombre_fiscal}"?`))) return;
-    const r = await api(`/api/proveedores/${p.id}`, "DELETE"); if (r.data.success) cargar(); else alert(r.data.message || "Error");
+    if (!(await confirm(`¿${p.estado === "ACTIVO" ? "Inactivar" : "Activar"} el proveedor "${p.nombre_fiscal}"?`))) return;
+    const r = await api(`/api/proveedores/${p.id}`, "PATCH"); if (r.data.success) cargar(); else alert(r.data.message || "Error");
   };
   const exportar = () => {
     const X = (window as any).XLSX; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -90,7 +90,7 @@ export default function Proveedores() {
       <div className="cz-bar" style={{ marginTop: 14, display: "flex", gap: 10 }}>
         <button onClick={() => abrir()} style={btn("#28a745")}>+ Agregar nuevo</button>
         <button onClick={() => { const p = vis[sel ?? -1]; p ? abrir(p) : alert("Selecciona un proveedor primero"); }} style={btn("#6c757d")}>✎ Editar</button>
-        <button onClick={toggle} style={btn("#e67700")}>Activar/Desactivar</button>
+        <button onClick={toggle} style={btn("#e67700")}>Activar/Inactivar</button>
       </div>
       {modal && (
         <div className="cz-modal-bg" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.55)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -101,16 +101,16 @@ export default function Proveedores() {
             <div style={{ padding: "20px 24px", overflowY: "auto" }}>
               <div className="cz-grid2" style={{ display: "flex", gap: 14, marginBottom: 18 }}>
                 <div style={{ flex: 1 }}><label style={lbl}>Tipo Documento *</label><select style={fld} value={f.tipo_documento} onChange={set("tipo_documento")}><option>NIT</option><option>CI</option><option>CEX</option><option value="PAS">PASAPORTE</option>{f.tipo_documento === "PASAPORTE" && <option value="PASAPORTE">PASAPORTE</option>}{f.tipo_documento === "OD" && <option>OD</option>}</select></div>
-                <div style={{ flex: 2 }}><label style={lbl}>Número Documento *</label><input style={fld} value={f.numero_documento} onChange={set("numero_documento")} /></div>
+                <div style={{ flex: 2 }}><label style={lbl}>Número Documento *</label><input maxLength={50} style={fld} value={f.numero_documento} onChange={set("numero_documento")} /></div>
               </div>
-              <div style={{ marginBottom: 18 }}><label style={lbl}>Nombre Fiscal / Razón Social *</label><input style={fld} value={f.nombre_fiscal} onChange={set("nombre_fiscal")} /></div>
+              <div style={{ marginBottom: 18 }}><label style={lbl}>Nombre Fiscal / Razón Social *</label><input maxLength={200} style={fld} value={f.nombre_fiscal} onChange={set("nombre_fiscal")} /></div>
               <div className="cz-grid2" style={{ display: "flex", gap: 14, marginBottom: 18 }}>
-                <div style={{ flex: 1 }}><label style={lbl}>Teléfono</label><input style={fld} value={f.telefono ?? ""} onChange={set("telefono")} /></div>
-                <div style={{ flex: 1 }}><label style={lbl}>Email</label><input type="email" style={fld} value={f.email ?? ""} onChange={set("email")} /></div>
+                <div style={{ flex: 1 }}><label style={lbl}>Teléfono</label><input maxLength={50} style={fld} value={f.telefono ?? ""} onChange={set("telefono")} /></div>
+                <div style={{ flex: 1 }}><label style={lbl}>Email</label><input maxLength={150} type="email" style={fld} value={f.email ?? ""} onChange={set("email")} /></div>
               </div>
-              <div style={{ marginBottom: 18 }}><label style={lbl}>Dirección</label><input style={fld} value={f.direccion ?? ""} onChange={set("direccion")} /></div>
+              <div style={{ marginBottom: 18 }}><label style={lbl}>Dirección</label><input maxLength={300} style={fld} value={f.direccion ?? ""} onChange={set("direccion")} /></div>
               <div className="cz-grid2" style={{ display: "flex", gap: 14 }}>
-                <div style={{ flex: 1 }}><label style={lbl}>Persona de Contacto</label><input style={fld} value={f.contacto ?? ""} onChange={set("contacto")} /></div>
+                <div style={{ flex: 1 }}><label style={lbl}>Persona de Contacto</label><input maxLength={200} style={fld} value={f.contacto ?? ""} onChange={set("contacto")} /></div>
                 <div style={{ flex: 1 }}><label style={lbl}>Estado</label><select style={fld} value={f.estado} onChange={set("estado")}><option>ACTIVO</option><option>INACTIVO</option></select></div>
               </div>
             </div>

@@ -71,9 +71,9 @@ function viewCotizacionNueva() {
       <label>Forma de pago</label><input class="input" id="k-pago" value="${esc(d.pago)}"><label>Oferta válida</label><input class="input" id="k-of" placeholder="Ej. 7 días" value="${esc(d.oferta)}">
       <label>Lugar de entrega</label><input class="input" id="k-lug" value="${esc(d.lugar)}"><label>Descuento (Bs)</label><input class="input" id="k-desc" type="number" inputmode="decimal" min="0" step="0.01" value="${d.desc || ''}">
       <label>Glosa</label><input class="input" id="k-glo" value="${esc(d.glosa)}"></div>
-    <div><div class="sec" style="margin-top:0"><h2>Artículos (${d.items.length})</h2><a href="#" id="b-add">${ico('plus')} Agregar</a></div>
+    <div><div class="sec" style="margin-top:0"><h2>Artículos * (${d.items.length})</h2><a href="#" id="b-add">${ico('plus')} Agregar</a></div>
       <div class="list">${d.items.map((i, k) => `<div class="row" style="flex-wrap:wrap"><div class="main" style="flex:1 1 100%"><div class="t">${esc(i.nombre)}</div></div>
-        <input class="input mini" data-f="cantidad" data-k="${k}" type="number" inputmode="numeric" min="1" value="${i.cantidad}" aria-label="Cantidad"><input class="input mini" data-f="precio" data-k="${k}" type="number" inputmode="decimal" min="0" step="0.01" value="${i.precio}" aria-label="Precio">
+        <label class="mini-l">Cantidad *<input class="input mini" data-f="cantidad" data-k="${k}" type="number" inputmode="numeric" min="1" value="${i.cantidad}"></label><label class="mini-l">Precio *<input class="input mini" data-f="precio" data-k="${k}" type="number" inputmode="decimal" min="0" step="0.01" value="${i.precio}"></label>
         <button class="btn ghost" data-del="${k}" style="padding:8px 12px" aria-label="Quitar">${ico('trash')}</button></div>`).join('') || '<div class="empty">Agregue artículos</div>'}</div>
       <div class="card" style="margin-top:12px"><dl class="kv"><dt>Importe</dt><dd id="k-sub">${bs(sub())}</dd></dl><div class="sec" style="margin:10px 0 0"><h2>Total</h2><div class="big" id="k-tot">${bs(tot())}</div></div>
         <div class="err" id="k-e"></div><button class="btn block" id="k-go">Guardar cotización</button></div></div></div>`);
@@ -142,7 +142,7 @@ function viewNotaNueva() {
       const totalFact = r2(lineas.reduce((a, d) => a + +d.sub_total, 0));
       $('#nn').innerHTML = `<div class="two"><div class="card"><dl class="kv"><dt>Factura</dt><dd>N° ${esc(fa.factura.numero ?? f.id)}</dd><dt>Cliente</dt><dd>${esc(fa.factura.cliente)}</dd><dt>NIT / CI</dt><dd>${esc(fa.factura.nit || '—')}</dd><dt>Total</dt><dd>${bs(totalFact)}</dd></dl>
         <label>Glosa / motivo</label><input class="input" id="nn-glo" placeholder="Ej. Producto devuelto por defecto"><div class="err" id="nn-e"></div></div>
-        <div><div class="sec" style="margin-top:0"><h2>Cantidad a devolver</h2></div><div class="list">${lineas.map((d, k) => `<div class="row" style="flex-wrap:wrap"><div class="main" style="flex:1 1 60%"><div class="t">${esc(d.nombre_comercial)}</div><div class="s">Vendido ${num(d.cantidad)} × ${bs(d.precio_unitario)}</div></div>
+        <div><div class="sec" style="margin-top:0"><h2>Cantidad a devolver *</h2></div><div class="list">${lineas.map((d, k) => `<div class="row" style="flex-wrap:wrap"><div class="main" style="flex:1 1 60%"><div class="t">${esc(d.nombre_comercial)}</div><div class="s">Vendido ${num(d.cantidad)} × ${bs(d.precio_unitario)}</div></div>
           <input class="input mini" data-k="${k}" type="number" inputmode="numeric" min="0" max="${d.cantidad}" step="1" value="0" aria-label="Cantidad a devolver"></div>`).join('')}</div>
         <div class="card" style="margin-top:12px"><div class="sec" style="margin:0"><h2>Total a devolver</h2><div class="big" id="nn-tot">${bs(0)}</div></div><button class="btn block" id="nn-go">Guardar nota</button></div></div></div>`;
       const tot = () => r2(lineas.reduce((a, d) => a + d.devolver * +d.precio_unitario, 0));
@@ -211,9 +211,9 @@ function viewDevolucionNueva() {
       const j = await api('/devoluciones/factura/' + f.id);
       const lineas = j.lineas.map(l => ({ ...l, cant: 0 }));
       $('#dn').innerHTML = `<div class="two"><div class="card"><dl class="kv"><dt>Factura</dt><dd>N° ${esc(j.numero ?? f.id)}</dd><dt>Cliente</dt><dd>${esc(f.cliente)}</dd></dl>
-        <label>Motivo</label><select class="input" id="dn-mot">${MOTIVOS_DEV.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
+        <label>Motivo *</label><select class="input" id="dn-mot">${MOTIVOS_DEV.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
         <label>Observación (opcional)</label><input class="input" id="dn-obs"><div class="err" id="dn-e"></div><button class="btn block" id="dn-go">Registrar devolución</button></div>
-        <div><div class="sec" style="margin-top:0"><h2>Cantidad a devolver</h2></div><div class="list">${lineas.map((l, k) => `<div class="row" style="flex-wrap:wrap"><div class="main" style="flex:1 1 60%"><div class="t">${esc(l.nombre)}</div><div class="s">Vendido ${l.vendida} · disponible ${l.disponible}</div></div>
+        <div><div class="sec" style="margin-top:0"><h2>Cantidad a devolver *</h2></div><div class="list">${lineas.map((l, k) => `<div class="row" style="flex-wrap:wrap"><div class="main" style="flex:1 1 60%"><div class="t">${esc(l.nombre)}</div><div class="s">Vendido ${l.vendida} · disponible ${l.disponible}</div></div>
           <input class="input mini" data-k="${k}" type="number" inputmode="numeric" min="0" max="${l.disponible}" step="1" value="0" ${l.disponible < 1 ? 'disabled' : ''} aria-label="Cantidad a devolver"></div>`).join('')}</div></div></div>`;
       $('#dn').querySelectorAll('[data-k]').forEach(inp => (inp.oninput = () => { const l = lineas[+inp.dataset.k]; l.cant = Math.max(0, Math.min(l.disponible, Math.floor(+inp.value || 0))); }));
       $('#dn-go').onclick = async () => {

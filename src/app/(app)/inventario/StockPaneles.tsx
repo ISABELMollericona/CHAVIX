@@ -79,12 +79,12 @@ export default function StockPanel({ mixto = false }: { mixto?: boolean }) {
     } catch (err) { notificar((err as Error).message, true); }
     finally { setEnviando(false); }
   }
-  async function eliminar(l: any) {
-    if (enviando || !(await confirmar(`¿Eliminar el lote «${l.numero_lote}»? Sus ${l.cantidad_actual} unidades volverán a "sin lote".`))) return;
+  async function inactivar(l: any) {
+    if (enviando || !(await confirmar(`¿Inactivar el lote «${l.numero_lote}»? Sus ${l.cantidad_actual} unidades volverán a "sin lote".`))) return;
     setEnviando(true);
     try {
-      const j = await api(`/api/inventario/stock-sin-lote/${detalle.id}/lotes/${l.id}`, "DELETE");
-      notificar(j.message || "Lote eliminado.");
+      const j = await api(`/api/inventario/stock-sin-lote/${detalle.id}/lotes/${l.id}`, "PATCH");
+      notificar(j.message || "Lote inactivado.");
       await refrescar(detalle.id);
     } catch (e) { notificar((e as Error).message, true); }
     finally { setEnviando(false); }
@@ -123,9 +123,9 @@ export default function StockPanel({ mixto = false }: { mixto?: boolean }) {
       {detalle && !forma && <Modal titulo={detalle.Nombre_comercial} onClose={() => setDetalle(null)}>
         <p>Stock total: <b>{n(detalle.stock_total)}</b> · En lotes: <b>{n(detalle.en_lotes)}</b> · Sin lote: <b>{n(detalle.sin_lote)}</b></p>
         {!lotes ? <p>Cargando lotes…</p> : !lotes.length ? <p>Este producto no tiene lotes.</p> :
-          <Lista cabeceras={["Lote", "Vencimiento", "Cantidad", "Costo", "Estado", ""]}>{lotes.map((l) => (
-            <tr key={l.id}><td style={celda}>{l.numero_lote}</td><td style={celda}>{fecha(l.fecha_vencimiento)}</td><td style={celda}>{l.cantidad_actual}</td><td style={celda}>{n(l.costo_unitario).toFixed(2)}</td><td style={celda}>{l.estado}</td>
-              <td style={{ ...celda, whiteSpace: "nowrap" }}><button type="button" onClick={() => abrir("editar", detalle, l)}>Editar</button>{" "}<button type="button" disabled={enviando} onClick={() => void eliminar(l)}>Eliminar</button></td></tr>))}</Lista>}
+          <Lista cabeceras={["Lote", "Fabricación", "Vencimiento", "Cantidad", "Costo", "Estado", "Observación", ""]}>{lotes.map((l) => (
+            <tr key={l.id}><td style={celda}>{l.numero_lote}</td><td style={celda}>{fecha(l.fecha_fabricacion)}</td><td style={celda}>{fecha(l.fecha_vencimiento)}</td><td style={celda}>{l.cantidad_actual}</td><td style={celda}>{n(l.costo_unitario).toFixed(2)}</td><td style={celda}>{l.estado}</td><td style={celda}>{l.observacion}</td>
+              <td style={{ ...celda, whiteSpace: "nowrap" }}><button type="button" onClick={() => abrir("editar", detalle, l)}>Editar</button>{" "}<button type="button" disabled={enviando} onClick={() => void inactivar(l)}>Inactivar</button></td></tr>))}</Lista>}
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 12 }}>
           {n(detalle.sin_lote) > 0 && <button type="button" style={btn("#28a745")} onClick={() => abrir("regularizar", detalle)}>Regularizar</button>}
           <button type="button" style={btn("var(--primary, #0d6efd)")} onClick={() => facturar(detalle.id)}>Facturar</button>
@@ -136,7 +136,7 @@ export default function StockPanel({ mixto = false }: { mixto?: boolean }) {
         <form onSubmit={enviar}>
           {forma.modo !== "baja" && <Campo label="Número de lote" req>{campo("numero_lote", { required: true, list: "lotes-existentes" })}</Campo>}
           <datalist id="lotes-existentes">{forma.modo === "regularizar" && lotes?.map((l) => <option key={l.id} value={l.numero_lote} />)}</datalist>
-          <Campo label={`Cantidad (máximo ${maximo})`} req>{campo("cantidad", { type: "number", min: 1, max: maximo, required: true })}</Campo>
+          <Campo label={`Cantidad (máximo ${maximo})`} req>{campo("cantidad", { type: "number", min: forma.modo === "editar" ? 0 : 1, max: maximo, required: true })}</Campo>
           {forma.modo === "baja" ? <Campo label="Motivo" req>{campo("motivo", { required: true })}</Campo> : <>
             <Campo label="Fecha de vencimiento" req>{campo("fecha_vencimiento", { type: "date", required: true })}</Campo>
             <Campo label="Fecha de fabricación">{campo("fecha_fabricacion", { type: "date" })}</Campo>

@@ -35,7 +35,7 @@ export const GET = (req: Request) => conAcceso("finanzas", "ver", async () => {
   }
   if (!tipo || tipo === "INGRESO" || tipo === "SALIDA") {
     const r = await db.execute(sql`SELECT id, to_char(fecha,'YYYY-MM-DD') AS fecha, tipo AS tipo_documento, nro_documento, nro_factura, deudor_acreedor,
-        COALESCE(concepto,'') || CASE WHEN glosa IS NOT NULL THEN ' - ' || glosa ELSE '' END AS glosa, metodo_pago,
+        concat_ws(' - ', NULLIF(concepto,''), NULLIF(glosa,'')) AS glosa, metodo_pago,
         CASE WHEN tipo='INGRESO' THEN monto ELSE 0 END AS ingreso, CASE WHEN tipo='SALIDA' THEN monto ELSE 0 END AS salida, responsable, estado
       FROM flujo_caja_movimientos WHERE estado = 'ACTIVO' AND fecha BETWEEN ${desde} AND ${hasta}
       ${tipo ? sql`AND tipo = ${tipo}` : sql``} ${metodo ? sql`AND metodo_pago = ${metodo}` : sql``}

@@ -103,7 +103,7 @@ export default function ServiciosSiat() {
                 <option value="2">Computarizada en línea</option>
               </select>
             </label>
-            {amb === 1 && campo(`Las facturas irán a Impuestos de verdad. Escriba ${est.frase} para confirmar`, "frase")}
+            {amb === 1 && campo(`Las facturas irán a Impuestos de verdad. Escriba ${est.frase} para confirmar *`, "frase")}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button type="button" className="st-btn" onClick={guardar}><Icono i="floppy-disk" />Guardar configuración</button>
               <button type="button" className="st-btn claro" onClick={diagnosticar}><Icono i="stethoscope" />Diagnóstico local (sin conexión)</button>

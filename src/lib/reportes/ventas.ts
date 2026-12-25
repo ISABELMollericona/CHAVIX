@@ -7,21 +7,23 @@ function rango(p: URLSearchParams) {
   return { desde: p.get("fecha_desde") || d, hasta: p.get("fecha_hasta") || hoy(), buscar: p.get("buscar") || "" };
 }
 // Las anuladas se listan (el libro de ventas las exige) pero no suman. Fecha en hora de Bolivia.
-const COND = (desde: string, hasta: string) => sql`f.estado IN ('EMITIDA', 'ANULADA') AND ${FECHA_VENTA} BETWEEN ${desde}::date AND ${hasta}::date`;
+// Toda venta no anulada cuenta: EMITIDA, PENDIENTE_SIAT (aún sin enviar), VALIDA (anulación revertida) u OBSERVADA.
+const COND = (desde: string, hasta: string) => sql`${FECHA_VENTA} BETWEEN ${desde}::date AND ${hasta}::date`;
+const VIGENTE = sql`COALESCE(f.estado, 'EMITIDA') <> 'ANULADA'`;
 
 export async function resumenVentas(p: URLSearchParams) {
   const { desde, hasta } = rango(p);
-  const [t] = await filas(sql`SELECT COALESCE(SUM(f.total),0) AS total, COUNT(*) AS cant FROM facturas f WHERE ${COND(desde, hasta)} AND f.estado='EMITIDA'`);
+  const [t] = await filas(sql`SELECT COALESCE(SUM(f.total),0) AS total, COUNT(*) AS cant FROM facturas f WHERE ${COND(desde, hasta)} AND ${VIGENTE}`);
   const total = N(t.total), cant = N(t.cant);
   const dias = await filas(sql`SELECT ${FECHA_VENTA}::text AS fecha, SUM(f.total) AS total, COUNT(*) AS cantidad FROM facturas f
-    WHERE f.estado='EMITIDA' AND ${FECHA_VENTA} BETWEEN ${desde}::date AND ${hasta}::date GROUP BY 1 ORDER BY 1`);
+    WHERE ${VIGENTE} AND ${FECHA_VENTA} BETWEEN ${desde}::date AND ${hasta}::date GROUP BY 1 ORDER BY 1`);
   const prods = await filas(sql`SELECT p."Nombre_comercial" AS nombre, SUM(d.cantidad) AS cantidad, SUM(d.subtotal) AS monto
     FROM detalle_factura d JOIN facturas f ON f.id=d.id_factura JOIN productos p ON p.id=d.id_producto
-    WHERE f.estado='EMITIDA' AND ${FECHA_VENTA} BETWEEN ${desde}::date AND ${hasta}::date
+    WHERE ${VIGENTE} AND ${FECHA_VENTA} BETWEEN ${desde}::date AND ${hasta}::date
     GROUP BY p.id, p."Nombre_comercial" ORDER BY monto DESC LIMIT 10`);
   const clis = await filas(sql`SELECT c.nombre, c.nit_ci, COUNT(f.id) AS cantidad, SUM(f.total) AS total
     FROM facturas f JOIN clientes c ON c.id=f.id_cliente
-    WHERE f.estado='EMITIDA' AND ${FECHA_VENTA} BETWEEN ${desde}::date AND ${hasta}::date AND f.id_cliente <> 1
+    WHERE ${VIGENTE} AND ${FECHA_VENTA} BETWEEN ${desde}::date AND ${hasta}::date AND f.id_cliente <> 1
     GROUP BY c.id, c.nombre, c.nit_ci ORDER BY total DESC LIMIT 10`);
   return {
     total_ventas: r2(total), cant_facturas: cant, promedio_venta: cant > 0 ? r2(total / cant) : 0,
@@ -39,7 +41,7 @@ export async function listadoVentas(p: URLSearchParams) {
   const fs = await filas(sql`SELECT f.id, f.numero_factura, f.estado, f.total, f.fecha, f.fecha_emision, f.total_pagado, f.total_saldo, f.descuento_tipo, f.descuento_valor, c.nombre AS cli_nombre, c.nit_ci AS cli_nit,
       u.nombre AS vendedor FROM facturas f LEFT JOIN clientes c ON c.id=f.id_cliente LEFT JOIN usuarios u ON u.id=f.id_usuario
       WHERE ${COND(desde, hasta)} ${busq}
-      ORDER BY COALESCE(f.fecha_emision, f.fecha) DESC LIMIT 500`);
+      ORDER BY COALESCE(f.fecha_emision, f.fecha) DESC LIMIT 5000`);
   if (!fs.length) return [];
   const ids = fs.map((f) => Number(f.id));
   const ds = await filas(sql`SELECT d.id_factura, d.cantidad, d.precio_unitario, d.subtotal, d.descuento_tipo, d.descuento_valor,

@@ -6,7 +6,7 @@ export const GET = (req: Request) => conAcceso("contabilidad_plancuentas|contabi
   const p = q(req);
   const r = await db.execute(sql`SELECT c.id, c.codigo, c.nombre, c.tipo, SUM(d.debe) AS total_debe, SUM(d.haber) AS total_haber
     FROM plan_cuentas c JOIN detalle_libro_diario d ON d.id_cuenta = c.id JOIN libro_diario a ON a.id = d.id_asiento
-    WHERE c.es_detalle = true AND c.estado = 'ACTIVO' AND a.estado <> 'ANULADO'
+    WHERE d.activo AND c.es_detalle = true AND c.estado = 'ACTIVO' AND a.estado <> 'ANULADO'
     ${p.get("fecha_desde") ? sql`AND a.fecha >= ${p.get("fecha_desde")}` : sql``} ${p.get("fecha_hasta") ? sql`AND a.fecha <= ${p.get("fecha_hasta")}` : sql``}
     GROUP BY c.id, c.codigo, c.nombre, c.tipo ORDER BY c.codigo`);
   const balance = (r.rows as Record<string, string>[]).map((t) => ({ id: Number(t.id), codigo: t.codigo, nombre: t.nombre, tipo: t.tipo, d: Number(t.total_debe), h: Number(t.total_haber) }))

@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { usuarios, roles, permisos, modulos, rolPermiso } from "@/db/schema";
 
@@ -9,7 +10,7 @@ export async function auditoriaCompleta() {
   const rs = await db.select().from(roles);
   const ms = await db.select().from(modulos);
   const ps = await db.select().from(permisos);
-  const rp = await db.select().from(rolPermiso);
+  const rp = await db.select().from(rolPermiso).where(eq(rolPermiso.activo, 1));
   const slugDe = new Map(ms.map((m) => [m.id, m]));
   const permsDeRol = (id: number) => rp.filter((x) => x.idRol === id);
   const tiene = (rol: (typeof rs)[number], slug: string, accion: string) => {

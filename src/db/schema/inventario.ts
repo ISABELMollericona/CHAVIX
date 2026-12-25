@@ -97,6 +97,7 @@ export const productos = pgTable("productos", {
   soloCompra: boolean("Solo_compra").default(false),
   mostrarEnTienda: boolean("mostrar_en_tienda").default(false),
   estado: varchar("estado", { length: 20 }).default("ACTIVO").notNull(),
+  idCategoria: integer("id_categoria"),
   idSubcategoria: integer("id_subcategoria"),
   idFormaFarmaceutica: integer("id_forma_farmaceutica"),
   idMarca: integer("id_marca"),
@@ -110,6 +111,7 @@ export const productoAccionTerapeutica = pgTable("producto_accion_terapeutica", 
   id: serial("id").primaryKey(),
   idProducto: integer("id_producto").notNull(),
   idAccionTerapeutica: integer("id_accion_terapeutica").notNull(),
+  activo: boolean("activo").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -119,6 +121,7 @@ export const productoPrincipioActivo = pgTable("producto_principio_activo", {
   idProducto: integer("id_producto").notNull(),
   idPrincipioActivo: integer("id_principio_activo").notNull(),
   concentracion: varchar("concentracion", { length: 100 }),
+  activo: boolean("activo").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -172,6 +175,7 @@ export const stockLote = pgTable("stock_lote", {
   cantidadDisponible: integer("cantidad_disponible").default(0).notNull(),
   cantidadReservada: integer("cantidad_reservada").default(0).notNull(),
   cantidadVendida: integer("cantidad_vendida").default(0).notNull(),
+  activo: boolean("activo").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -193,6 +197,7 @@ export const movimientosInventario = pgTable("movimientos_inventario", {
   idLote: integer("id_lote"),
   numeroLote: varchar("numero_lote", { length: 100 }),
   fechaVencimientoLote: date("fecha_vencimiento_lote"),
+  fechaDocumento: date("fecha_documento"), // la fecha escrita en el documento de ingreso/salida
   sucursalId: integer("sucursal_id").default(1).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -257,6 +262,7 @@ export const clasificacionAbc = pgTable("clasificacion_abc", {
   id: serial("id").primaryKey(),
   idProducto: integer("id_producto").notNull().unique(),
   clasificacion: varchar("clasificacion", { length: 1 }).notNull(),
+  activo: boolean("activo").notNull().default(true),
   montoTotalVendido: numeric("monto_total_vendido", { precision: 14, scale: 2 }).default("0"),
   cantidadVendida: integer("cantidad_vendida").default(0),
   porcentajeVentas: numeric("porcentaje_ventas", { precision: 8, scale: 4 }).default("0"),

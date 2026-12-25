@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq, isNull, or } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
 import { configuraciones } from "@/db/schema";
 import { autorizar } from "@/lib/auth/guard";
@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   const a = await autorizar("configuraciones", "editar");
   if ("res" in a) return a.res;
   const defs = new Map(DEFAULTS.map((d) => [d.clave, d]));
-  const filas = await db.select().from(configuraciones).where(or(isNull(configuraciones.valor), eq(configuraciones.valor, "null")));
+  const filas = await db.select().from(configuraciones).where(and(eq(configuraciones.activo, true), or(isNull(configuraciones.valor), eq(configuraciones.valor, "null"))));
   let n = 0;
   for (const c of filas) {
     const d = defs.get(c.clave);

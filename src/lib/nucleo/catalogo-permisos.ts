@@ -120,7 +120,7 @@ export async function activarAccionesFuncionales() {
     let rs = [...admins];
     if (f.respaldo) {
       const [r] = await db.select({ id: permisos.id }).from(permisos).where(and(eq(permisos.idModulo, m.id), eq(permisos.accion, f.respaldo)));
-      if (r) rs = rs.concat((await db.select({ id: rolPermiso.idRol }).from(rolPermiso).where(eq(rolPermiso.idPermiso, r.id))).map((x) => x.id));
+      if (r) rs = rs.concat((await db.select({ id: rolPermiso.idRol }).from(rolPermiso).where(and(eq(rolPermiso.idPermiso, r.id), eq(rolPermiso.activo, 1)))).map((x) => x.id));
     }
     for (const idRol of new Set(rs)) {
       await db.insert(rolPermiso).values({ idRol, idPermiso: nuevo.id }).onConflictDoNothing();

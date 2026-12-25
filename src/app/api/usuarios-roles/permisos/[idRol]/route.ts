@@ -15,7 +15,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ idRol: string 
   if (!rol) return NextResponse.json({ message: "Rol no encontrado." }, { status: 404 });
   const pol = new Politica(a.ok.usuario);
 
-  const asignados = (await db.select({ id: rolPermiso.idPermiso }).from(rolPermiso).where(eq(rolPermiso.idRol, idRol))).map((x) => x.id);
+  const asignados = (await db.select({ id: rolPermiso.idPermiso }).from(rolPermiso).where(and(eq(rolPermiso.idRol, idRol), eq(rolPermiso.activo, 1)))).map((x) => x.id);
   const mods = await db.select().from(modulos).where(eq(modulos.estado, 1)).orderBy(asc(modulos.orden));
   const perms = mods.length ? await db.select().from(permisos).where(and(eq(permisos.estado, 1), inArray(permisos.idModulo, mods.map((m) => m.id)))).orderBy(asc(permisos.id)) : [];
   const asig = new Set(asignados);

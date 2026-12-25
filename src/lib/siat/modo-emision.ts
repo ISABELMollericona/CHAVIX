@@ -3,6 +3,7 @@
  * (mismas claves que el original) para compartirlo entre instancias serverless.
  * Al entrar en contingencia se congela el CUFD vigente; al salir se cierra la ventana real como siat_evento 'pendiente'.
  */
+import { and, eq, gte, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
 import { siatEventos } from "@/db/schema";
 import { q, sql } from "./db";
@@ -52,10 +53,13 @@ export async function estado() {
 }
 /** CUFD congelado al entrar en contingencia: el que llevan todas las facturas de la ventana y el que viaja como cufdEvento. */
 export async function cufdCongelado() {
-  if (!(await estaFueraDeLinea())) return null;
-  const cufd = (await obtener(K.cufd)).trim();
+  // una sola consulta para las 6 claves (antes eran 6 viajes a la base por cada factura emitida fuera de línea)
+  const filas = await q<{ clave: string; valor: string | null }>(sql`SELECT clave, valor FROM configuraciones WHERE clave IN (${K.modo}, ${K.cufd}, ${K.control}, ${K.cuis}, ${K.pv})`);
+  const v = (c: string, d = "") => filas.find((r) => r.clave === c)?.valor ?? d;
+  if (v(K.modo, "EN_LINEA") !== "FUERA_DE_LINEA") return null;
+  const cufd = v(K.cufd).trim();
   if (!cufd) return null;
-  return { cufd, codigoControlCufd: (await obtener(K.control)).trim(), cuis: (await obtener(K.cuis)).trim(), codigoPuntoVenta: Number(await obtener(K.pv, "0")) };
+  return { cufd, codigoControlCufd: v(K.control).trim(), cuis: v(K.cuis).trim(), codigoPuntoVenta: Number(v(K.pv, "0")) };
 }
 
 export function motivoSegunError(mensaje: string): number {
@@ -107,7 +111,10 @@ export async function volverEnLinea() {
   if (!(await estaFueraDeLinea())) return null;
   const desde = await obtener(K.desde), motivo = Number(await obtener(K.motivo, "1")), cufd = (await obtener(K.cufd)).trim(), cuis = (await obtener(K.cuis)).trim();
   let evento = null;
-  if (desde && cufd) {
+  // Si el evento de esta misma ventana ya se registró en el SIN (paso 3 del simulador), no se crea otro que lo duplique.
+  const [yaRegistrado] = desde && cufd ? await db.select().from(siatEventos).where(and(eq(siatEventos.cufdEvento, cufd), isNotNull(siatEventos.codigoRecepcion), gte(siatEventos.fechaFinEvento, new Date(desde)))).limit(1) : [];
+  if (yaRegistrado) evento = yaRegistrado;
+  else if (desde && cufd) {
     [evento] = await db.insert(siatEventos).values({ codigoEvento: motivo, descripcion: (await obtener(K.desc)) || descripcionEvento(motivo), fechaInicioEvento: new Date(desde),
       fechaFinEvento: new Date(), cufdEvento: cufd, cuisEvento: cuis, estadoEvento: "pendiente" }).returning();
   }

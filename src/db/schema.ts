@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, varchar, text, timestamp, jsonb, boolean } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, varchar, text, timestamp, jsonb, boolean, smallint } from "drizzle-orm/pg-core";
 
 // Núcleo compartido. Cada módulo añade sus tablas en src/db/schema/<modulo>.ts y las re-exporta aquí.
 export const auditoriaSistema = pgTable("auditoria_sistema", {
@@ -13,6 +13,7 @@ export const auditoriaSistema = pgTable("auditoria_sistema", {
   ipAddress: varchar("ip_address", { length: 64 }),
   userAgent: text("user_agent"),
   fechaAccion: timestamp("fecha_accion").defaultNow().notNull(),
+  archivado: smallint("archivado").default(0).notNull(), // 1 = archivado (no se borra)
 });
 
 // Módulo 1: Núcleo (roles, usuarios, permisos, módulos, sucursales, configuraciones)

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { compras, detalleCompras, proveedores, siatCompras } from "@/db/schema";
 import { autorizar } from "@/lib/auth/guard";
@@ -13,7 +13,7 @@ export async function GET(_: Request, ctx: { params: Promise<{ id: string }> }) 
   const [c] = await db.select().from(compras).where(eq(compras.id, id));
   if (!c) return NextResponse.json({ success: false, error: "No query results for model [App\\Models\\Compra]." }, { status: 404 });
   const [p] = c.idProveedor ? await db.select().from(proveedores).where(eq(proveedores.id, c.idProveedor)) : [];
-  const dets = await db.select().from(detalleCompras).where(eq(detalleCompras.idCompra, id));
+  const dets = await db.select().from(detalleCompras).where(and(eq(detalleCompras.idCompra, id), eq(detalleCompras.activo, true)));
   const [siat] = await db.select().from(siatCompras).where(eq(siatCompras.compraId, id));
   const errores: It[] = [], advertencias: It[] = [], ok: string[] = [];
   if (!p) errores.push({ campo: "proveedor", mensaje: "No hay proveedor asociado", valor: c.idProveedor });

@@ -86,9 +86,8 @@ export async function contabilizarNotaDebito(p: { notaId: number; nroNota: numbe
   ], p);
 }
 
-/** Borra los asientos de una venta (revertirVenta: el original los elimina, no los anula). */
+/** Anula los asientos de una venta (no se borran: quedan como ANULADO y dejan de sumar). */
 export async function revertirVenta(facturaId: number) {
-  const as = await db.select({ id: libroDiario.id }).from(libroDiario).where(eq(libroDiario.documentoReferencia, `FACT-${facturaId}`));
-  for (const a of as) await db.delete(libroDiario).where(eq(libroDiario.id, a.id)); // detalle cae en cascada
+  await db.update(libroDiario).set({ estado: "ANULADO", updatedAt: new Date() }).where(eq(libroDiario.documentoReferencia, `FACT-${facturaId}`));
   return true;
 }

@@ -45,7 +45,7 @@ export async function saldoCuenta(idCuenta: number, naturaleza: string, desde?: 
   const r = await db.execute(sql`
     SELECT COALESCE(SUM(d.debe),0) AS debe, COALESCE(SUM(d.haber),0) AS haber
     FROM detalle_libro_diario d JOIN libro_diario a ON a.id = d.id_asiento
-    WHERE d.id_cuenta = ${idCuenta} AND a.estado <> 'ANULADO'
+    WHERE d.id_cuenta = ${idCuenta} AND d.activo AND a.estado <> 'ANULADO'
       ${desde ? sql`AND a.fecha >= ${desde}` : sql``} ${hasta ? sql`AND a.fecha <= ${hasta}` : sql``}`);
   const debe = Number((r.rows[0] as { debe: string }).debe), haber = Number((r.rows[0] as { haber: string }).haber);
   return { debe, haber, saldo: naturaleza === "DEUDORA" ? debe - haber : haber - debe };

@@ -26,7 +26,9 @@ export async function guardar(d: Record<string, any>) { // eslint-disable-line @
   if (!tipo || !nit || nit.length > 20 || !nombre || nombre.length > 255) throw new VentaError("Datos inválidos: tipo_documento, nit_ci (máx. 20) y nombre (máx. 255) son obligatorios.");
   if (!(tipo in TIPOS_DOCUMENTO)) throw new VentaError(`Tipo de documento '${tipo}' no es válido. Tipos permitidos: ${Object.keys(TIPOS_DOCUMENTO).join(", ")}`);
   const v = validarDocumento(tipo, nit);
-  if (!v.valido) throw new VentaError("Documento inválido", 422, undefined, { errores: v.errores });
+  if (!v.valido) throw new VentaError("Documento inválido: " + v.errores.join(" "), 422, undefined, { errores: v.errores });
+  for (const [campo, max] of [["complemento", 50], ["telefono", 30], ["correo", 100]] as const)
+    if (String(d[campo] ?? "").length > max) throw new VentaError(`El campo ${campo} admite máximo ${max} caracteres.`);
   const data = {
     tipoDocumento: tipo, nitCi: nit.toUpperCase(), complemento: d.complemento ?? null, nombre: nombre.toUpperCase(),
     telefono: d.telefono ?? null, correo: d.correo ?? null, estado: d.estado ?? "ACTIVO", updatedAt: new Date(),
@@ -57,6 +59,7 @@ export async function cambiarEstado(id: number, estado: "ACTIVO" | "INACTIVO") {
 export async function buscarPorCi(nitCi: string, tipo?: string | null) {
   const [c] = await db.select().from(clientes).where(eq(clientes.nitCi, nitCi.trim())).limit(1);
   if (!c) return { found: false };
+  if (c.estado !== "ACTIVO") return { found: false, conflicto_tipo_documento: true, mensaje: `El cliente ${c.nombre} está inactivado. Actívelo en Ventas → Clientes.` };
   if (tipo && tipo.trim() !== "" && mapearTipoDocumento(tipo) !== mapearTipoDocumento(c.tipoDocumento))
     return { found: false, conflicto_tipo_documento: true, mensaje: `Este número ya está registrado como ${c.tipoDocumento} (cliente: ${c.nombre}), no como ${tipo}.` };
   return { found: true, cliente: apiCliente(c) };
@@ -64,7 +67,7 @@ export async function buscarPorCi(nitCi: string, tipo?: string | null) {
 
 export async function buscar(q: string) {
   if (!q.trim()) return [];
-  const rows = await db.select().from(clientes).where(or(ilike(clientes.nitCi, `%${q.trim()}%`), ilike(clientes.nombre, `%${q.trim()}%`))).orderBy(clientes.nombre).limit(30);
+  const rows = await db.select().from(clientes).where(and(eq(clientes.estado, "ACTIVO"), or(ilike(clientes.nitCi, `%${q.trim()}%`), ilike(clientes.nombre, `%${q.trim()}%`)))).orderBy(clientes.nombre).limit(30);
   return rows.map((c) => ({ id: c.id, nit_ci: c.nitCi, nombre: c.nombre, correo: c.correo, tipo_documento: c.tipoDocumento, complemento: c.complemento }));
 }
 

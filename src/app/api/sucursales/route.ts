@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { db } from "@/db";
 import { sucursales, sucursalUsuario } from "@/db/schema";
@@ -17,13 +17,14 @@ export async function GET() {
   const { usuario, can } = a.ok;
   const modo = await modoAcceso();
   const activas = await db.select().from(sucursales).where(eq(sucursales.estado, 1)).orderBy(asc(sucursales.id));
-  const asign = (await db.select().from(sucursalUsuario).where(eq(sucursalUsuario.usuarioId, usuario.id))).map((x) => x.sucursalId);
+  const mias = await db.select().from(sucursalUsuario).where(and(eq(sucursalUsuario.usuarioId, usuario.id), eq(sucursalUsuario.activo, true)));
+  const asign = mias.map((x) => x.sucursalId);
   const todas = usuario.esAdmin || modo === "libre";
   const lista = activas.filter((s) => todas || asign.includes(s.id)).map((s) => ({
     id: s.id, nombre: s.nombre, tipo: s.tipo ?? "SUCURSAL", codigo_sin: s.codigoSin, direccion: s.direccion, telefono: s.telefono, municipio: s.municipio, estado: s.estado,
   }));
   const jar = await cookies();
-  const sel = Number(jar.get("chavix_sucursal")?.value ?? 1);
+  const sel = Number(jar.get("chavix_sucursal")?.value ?? mias.find((x) => x.predeterminada)?.sucursalId ?? 1);
   const puedeVerTodas = usuario.esAdmin || can("sucursales", "ver_todas");
   const seleccion = sel === 0 ? (puedeVerTodas ? 0 : 1) : lista.some((s) => s.id === sel) ? sel : (lista[0]?.id ?? 1);
   return NextResponse.json({

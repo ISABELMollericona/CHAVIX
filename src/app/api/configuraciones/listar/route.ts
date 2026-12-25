@@ -10,7 +10,7 @@ export async function GET(req: Request) {
   if ("res" in a) return a.res;
   const grupo = new URL(req.url).searchParams.get("grupo");
   const defs = new Map(DEFAULTS.map((d) => [d.clave, d]));
-  const w = [notLike(configuraciones.clave, "multisucursal%"), notLike(configuraciones.clave, "precios_sucursal%")];
+  const w = [eq(configuraciones.activo, true), notLike(configuraciones.clave, "multisucursal%"), notLike(configuraciones.clave, "precios_sucursal%")];
   if (grupo) w.push(eq(configuraciones.grupo, grupo));
   const cfgs = await db.select().from(configuraciones).where(and(...w)).orderBy(asc(configuraciones.grupo), asc(configuraciones.clave));
 

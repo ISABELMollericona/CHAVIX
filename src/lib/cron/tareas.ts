@@ -69,13 +69,14 @@ export async function actualizarLotesVencimientos() {
     .returning({ id: lotesMedicamentos.id });
   const agotados = await db.update(lotesMedicamentos).set({ estado: "AGOTADO" })
     .where(and(eq(lotesMedicamentos.cantidadActual, 0), eq(lotesMedicamentos.estado, "ACTIVO"))).returning({ id: lotesMedicamentos.id });
-  await db.execute(sql`UPDATE lotes_medicamentos lm SET cantidad_actual = COALESCE((SELECT SUM(cantidad_disponible) FROM stock_lote WHERE id_lote = lm.id), 0)
-    WHERE EXISTS (SELECT 1 FROM stock_lote WHERE id_lote = lm.id)`);
-  const limpiados = await db.delete(stockLote)
-    .where(and(eq(stockLote.cantidadDisponible, 0), eq(stockLote.cantidadVendida, 0), eq(stockLote.cantidadReservada, 0))).returning({ id: stockLote.id });
+  await db.execute(sql`UPDATE lotes_medicamentos lm SET cantidad_actual = COALESCE((SELECT SUM(cantidad_disponible) FROM stock_lote WHERE id_lote = lm.id AND activo), 0)
+    WHERE lm.estado <> 'INACTIVO' AND EXISTS (SELECT 1 FROM stock_lote WHERE id_lote = lm.id AND activo)`);
+  // Las filas vacías no se borran: se inactivan.
+  const limpiados = await db.update(stockLote).set({ activo: false, updatedAt: new Date() })
+    .where(and(eq(stockLote.activo, true), eq(stockLote.cantidadDisponible, 0), eq(stockLote.cantidadVendida, 0), eq(stockLote.cantidadReservada, 0))).returning({ id: stockLote.id });
   const proximos: any = await db.execute(sql`SELECT count(*)::int AS n FROM lotes_medicamentos WHERE estado='ACTIVO' AND fecha_vencimiento BETWEEN (now() AT TIME ZONE 'America/La_Paz')::date AND (now() AT TIME ZONE 'America/La_Paz')::date + 30`);
   await registrarAuditoria({ modulo: "inventario", tabla: "lotes_medicamentos", accion: "CRON_VENCIMIENTOS", despues: { vencidos: vencidos.length, agotados: agotados.length } });
-  return { vencidos: vencidos.length, agotados: agotados.length, stockVaciosEliminados: limpiados.length, proximosAVencer30d: (proximos.rows ?? proximos)[0]?.n ?? 0 };
+  return { vencidos: vencidos.length, agotados: agotados.length, stockVaciosInactivados: limpiados.length, proximosAVencer30d: (proximos.rows ?? proximos)[0]?.n ?? 0 };
 }
 
 /** Alertas de vencimiento/stock por correo al administrador (ALERTAS_EMAIL). Reusa lib/mail. */

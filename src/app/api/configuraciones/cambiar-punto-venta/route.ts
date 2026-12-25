@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { siatConfig } from "@/db/schema";
 import { autorizar } from "@/lib/auth/guard";
@@ -25,8 +25,8 @@ export async function POST(req: Request) {
   if (!target.cuis?.trim()) return NextResponse.json({ success: false, message: `El Punto de Venta ${pv} no tiene CUIS asignado. No se puede activar.` }, { status: 422 });
 
   const previos = (await db.select({ id: siatConfig.id }).from(siatConfig).where(donde(eq(siatConfig.activo, true)))).map((x) => x.id);
-  await db.update(siatConfig).set({ activo: false }).where(donde(eq(siatConfig.activo, true)));
-  await db.update(siatConfig).set({ activo: true }).where(eq(siatConfig.id, target.id));
+  // En UNA sola sentencia: con dos (apagar y luego encender) había un instante sin configuración activa y el panel SIAT mostraba "Sin CUFD activo".
+  await db.update(siatConfig).set({ activo: sql`(${siatConfig.id} = ${target.id})` }).where(donde(or(eq(siatConfig.activo, true), eq(siatConfig.id, target.id))!));
 
   let fila = target;
   const vence = target.fechaVigenciaCufd?.getTime() ?? 0;
@@ -34,8 +34,7 @@ export async function POST(req: Request) {
     const r = await renovarCufd(target, a.ok.usuario.id);
     if (!r.success) {
       // revertir: vuelven a quedar activas las configuraciones anteriores
-      await db.update(siatConfig).set({ activo: false }).where(eq(siatConfig.id, target.id));
-      for (const id of previos) await db.update(siatConfig).set({ activo: true }).where(eq(siatConfig.id, id));
+      await db.update(siatConfig).set({ activo: previos.length ? sql`(${siatConfig.id} IN (${sql.join(previos.map((i) => sql`${i}`), sql`, `)}))` : sql`false` }).where(donde(or(eq(siatConfig.activo, true), eq(siatConfig.id, target.id))!));
       return NextResponse.json({ success: false, message: `No se pudo renovar el CUFD del PV ${pv}: ${r.mensaje || "error desconocido"}` }, { status: 502 });
     }
     fila = (await db.select().from(siatConfig).where(eq(siatConfig.id, target.id)))[0] ?? target;

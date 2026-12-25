@@ -45,7 +45,7 @@ export async function permisosDeRol(idRol: number | null): Promise<Set<string>> 
     .from(rolPermiso)
     .innerJoin(permisos, eq(permisos.id, rolPermiso.idPermiso))
     .innerJoin(modulos, eq(modulos.id, permisos.idModulo))
-    .where(and(eq(rolPermiso.idRol, idRol), eq(permisos.estado, 1), eq(modulos.estado, 1)));
+    .where(and(eq(rolPermiso.idRol, idRol), eq(rolPermiso.activo, 1), eq(permisos.estado, 1), eq(modulos.estado, 1)));
   return new Set(filas.map((f) => `${f.slug}:${f.accion}`));
 }
 

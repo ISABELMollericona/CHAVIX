@@ -59,7 +59,7 @@ export async function generar(idUsuario: number) {
   return { success: true, total };
 }
 
-/** Elimina solo los casos que nunca se enviaron al SIAT y vuelve a crearlos; los ya enviados conservan su registro. */
+/** Anula (no borra) los casos que nunca se enviaron al SIAT y vuelve a crearlos; los ya enviados conservan su registro. */
 export async function reintegrar(idUsuario: number) {
   const m = await mapa();
   const ids = Object.values(m);
@@ -67,8 +67,7 @@ export async function reintegrar(idUsuario: number) {
     const enviados = new Set((await db.select({ id: siatFacturas.idFactura }).from(siatFacturas).where(inArray(siatFacturas.idFactura, ids))).map((x) => Number(x.id)));
     const borrar = ids.filter((id) => !enviados.has(id));
     if (borrar.length) {
-      await db.delete(detalleFactura).where(inArray(detalleFactura.idFactura, borrar));
-      await db.delete(facturas).where(inArray(facturas.id, borrar));
+      await db.update(facturas).set({ estado: "ANULADA", updatedAt: new Date() }).where(inArray(facturas.id, borrar));
     }
   }
   await guardarMapa({});

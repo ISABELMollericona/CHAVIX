@@ -32,16 +32,17 @@ export async function enviarCodigo(proposito: string, clave: string, titulo: str
 
 export async function verificarCodigo(proposito: string, clave: string, codigo: string) {
   const [p] = await db.select().from(codigosVerificacion).where(and(eq(codigosVerificacion.proposito, proposito), eq(codigosVerificacion.clave, clave)));
-  if (!p) return { ok: false, mensaje: "No hay un código pendiente: pida uno nuevo." };
-  const borrar = () => db.delete(codigosVerificacion).where(eq(codigosVerificacion.id, p.id));
-  if (Date.now() > p.vence.getTime()) { await borrar(); return { ok: false, mensaje: "El código venció. Pida uno nuevo." }; }
+  if (!p || !p.hash) return { ok: false, mensaje: "No hay un código pendiente: pida uno nuevo." };
+  // Sin hash = código consumido o invalidado (la fila se conserva).
+  const invalidar = () => db.update(codigosVerificacion).set({ hash: "", vence: new Date(0) }).where(eq(codigosVerificacion.id, p.id));
+  if (Date.now() > p.vence.getTime()) { await invalidar(); return { ok: false, mensaje: "El código venció. Pida uno nuevo." }; }
   const c = codigo.replace(/\D/g, ""), intentos = p.intentos + 1;
   const bien = c.length === 6 && (() => { const a = Buffer.from(p.hash), b = Buffer.from(h(c, p.sal, proposito, clave)); return a.length === b.length && timingSafeEqual(a, b); })();
   if (!bien) {
-    if (intentos >= MAX_INTENTOS) { await borrar(); return { ok: false, mensaje: "Demasiados intentos fallidos: el código se invalidó. Pida uno nuevo." }; }
+    if (intentos >= MAX_INTENTOS) { await invalidar(); return { ok: false, mensaje: "Demasiados intentos fallidos: el código se invalidó. Pida uno nuevo." }; }
     await db.update(codigosVerificacion).set({ intentos }).where(eq(codigosVerificacion.id, p.id));
     return { ok: false, mensaje: `Código incorrecto. Quedan ${MAX_INTENTOS - intentos} intento(s).` };
   }
-  await borrar();
+  await invalidar();
   return { ok: true, mensaje: "Código correcto." };
 }

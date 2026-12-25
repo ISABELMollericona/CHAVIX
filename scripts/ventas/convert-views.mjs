@@ -1,5 +1,6 @@
 // Convierte las vistas Blade del módulo Ventas en módulos TS {head, content, scripts} para <VistaLegacy>.
 // Uso: node scripts/ventas/convert-views.mjs   (requiere el proyecto Laravel de origen)
+// AVISO: notacredito_debito.ts NO se genera aquí y los .ts de ventas tienen parches manuales (Bolivia UTC-4, stock, número de factura). No regenerar sin reaplicarlos; funciones que el Blade no define viven en public/js/chavix-fixes.js.
 import fs from "fs";
 import path from "path";
 

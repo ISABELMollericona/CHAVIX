@@ -42,7 +42,7 @@ async function viewActivar() {
     <label for="a-nom">Nombre de este dispositivo</label><input class="input" id="a-nom" maxlength="60" value="${esc(DEV.nombre())}">
     <button class="btn block" id="a-pedir">${ico('mail')} Enviar código al correo (${esc(est.destino_codigo || '—')})</button>
     <div class="ok-msg" id="a-ok"></div>
-    <label for="a-cod">Código de 6 dígitos</label><input class="input cod" id="a-cod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······">
+    <label for="a-cod">Código de 6 dígitos *</label><input class="input cod" id="a-cod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······">
     <div class="err" id="a-e"></div><button class="btn block" id="a-go">Activar</button>
     <p class="sub" style="margin-top:12px">También un administrador puede aprobarlo desde otra sesión (Más → Servidor y licencia) o con <code>php artisan chavix:movil-dispositivos</code>.</p>`}
     <button class="link" id="a-srv">Configurar servidor</button>`}
@@ -96,9 +96,9 @@ async function dispositivosAdmin() {
         <div class="r">${pillEstado(d.estado)}</div>
         <div style="flex:1 1 100%;display:flex;gap:8px;flex-wrap:wrap">${d.estado === 'PENDIENTE' ? `<button class="btn" data-a="aprobar" data-id="${d.id}" style="padding:8px 12px">Aprobar</button>` : ''}
           ${d.estado === 'BLOQUEADO' ? `<button class="btn ghost" data-a="desbloquear" data-id="${d.id}" style="padding:8px 12px">Desbloquear</button>` : d.estado === 'ACTIVO' ? `<button class="btn ghost" data-a="bloquear" data-id="${d.id}" style="padding:8px 12px">Bloquear</button>` : ''}
-          <button class="btn ghost" data-a="eliminar" data-id="${d.id}" style="padding:8px 12px;color:var(--c-bad)">Quitar</button></div></div>`).join('') || '<div class="empty">Aún no hay dispositivos.</div>';
+          <button class="btn ghost" data-a="inactivar" data-id="${d.id}" style="padding:8px 12px;color:var(--c-bad)">Inactivar</button></div></div>`).join('') || '<div class="empty">Aún no hay dispositivos.</div>';
       $('#dv-l').querySelectorAll('[data-a]').forEach(b => (b.onclick = async () => {
-        if (b.dataset.a === 'eliminar' && !confirm('¿Quitar este dispositivo? Tendrá que activarse de nuevo.')) return;
+        if (b.dataset.a === 'inactivar' && !confirm('¿Inactivar este dispositivo? Tendrá que activarse de nuevo.')) return;
         try { const r = await apiPost(`/dispositivos/${b.dataset.id}/${b.dataset.a}`, {}); toast(r.message || 'Listo'); pintar(); } catch (e) { toast(msgError(e)); }
       }));
     } catch (e) { $('#dv-l').innerHTML = errBox(e.message); }
@@ -123,7 +123,7 @@ async function bdAdmin() {
     if (e.desbloqueado <= 0) {
       html += `<div class="card" style="margin-top:12px"><div class="aviso">${ico('key')}<span>Para cambiar la base de datos se necesita un código de 6 dígitos que llega al correo de control <b>${esc(e.destino_codigo || '—')}</b>.</span></div>
         <button class="btn block" id="bd-pedir">${ico('mail')} Enviar código al correo</button><div class="ok-msg" id="bd-ok"></div>
-        <label for="bd-cod">Código de 6 dígitos</label><input class="input cod" id="bd-cod" inputmode="numeric" maxlength="6" placeholder="······" autocomplete="one-time-code"><div class="err" id="bd-e"></div>
+        <label for="bd-cod">Código de 6 dígitos *</label><input class="input cod" id="bd-cod" inputmode="numeric" maxlength="6" placeholder="······" autocomplete="one-time-code"><div class="err" id="bd-e"></div>
         <button class="btn block" id="bd-hab">Habilitar cambios</button></div>`;
       $('#bd-c').innerHTML = html;
       $('#bd-pedir').onclick = async () => { $('#bd-pedir').disabled = true; try { const r = await apiPost('/config/bd/codigo', {}); $('#bd-ok').textContent = r.message; $('#bd-cod').focus(); } catch (er) { $('#bd-e').textContent = msgError(er); } setTimeout(() => { const b = $('#bd-pedir'); if (b) b.disabled = false; }, 15000); };

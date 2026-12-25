@@ -615,6 +615,8 @@ function renderRegistroSIAT(facturas) {
             });
     }
 
+    function formatearFechaNota(f) { return String(f).slice(0, 10).split('-').reverse().join('/'); }
+
     function renderNotaDebitoCredito(notas) {
         // Si data es un array, usarlo; si no, convertir a array
         let notasData = Array.isArray(notas) ? notas : (notas.data ? notas.data : [notas]);
@@ -642,9 +644,9 @@ function renderRegistroSIAT(facturas) {
         html += '</tr></thead><tbody>';
 
         notasData.forEach((n, idx) => {
-            const monto = parseFloat(n.total_factura || n.total_devolucion) || 0;
-            const fechaNota = n.fecha_nota ? new Date(n.fecha_nota).toLocaleDateString('es-BO') : '-';
-            const fechaFactura = n.fecha_factura ? new Date(n.fecha_factura).toLocaleDateString('es-BO') : '-';
+            const monto = parseFloat(n.total_devolucion ?? n.total_factura) || 0;
+            const fechaNota = n.fecha_nota ? formatearFechaNota(n.fecha_nota) : '-';
+            const fechaFactura = n.fecha_factura ? formatearFechaNota(n.fecha_factura) : '-';
             const estado = n.tipo ? (n.tipo === 'CREDITO' ? 'Crédito' : 'Débito') : 'N/A';
             const estadoColor = n.tipo === 'CREDITO' ? '#28a745' : '#dc3545';
 
@@ -657,7 +659,7 @@ function renderRegistroSIAT(facturas) {
             html += `<tr style="border:1px solid #eee; background:${bgColor};">
                 <td style="padding:8px; border:1px solid #ddd; white-space:nowrap; font-size:0.75rem;">${fechaNota}</td>
                 <td style="padding:8px; border:1px solid #ddd; text-align:center;"><strong>${n.nro_nota || '-'}</strong></td>
-                <td style="padding:8px; border:1px solid #ddd; font-size:0.75rem; color:#666;">---</td>
+                <td style="padding:8px; border:1px solid #ddd; font-size:0.75rem; color:#666;">${n.cuf || '---'}</td>
                 <td style="padding:8px; border:1px solid #ddd; text-align:center;">${n.nit_ci_cex || '-'}</td>
                 <td style="padding:8px; border:1px solid #ddd; font-size:0.75rem;"><span style="background:${estadoColor}; color:#fff; padding:2px 6px; border-radius:2px;">${estado}</span></td>
                 <td style="padding:8px; border:1px solid #ddd; font-size:0.75rem;">${n.nombre_razon_social || 'N/A'}</td>
@@ -1248,7 +1250,7 @@ function renderRecord(data) {
                 <h4 style="margin:0 0 12px; color:#333; font-size:0.95rem; border-bottom:2px solid #28a745; padding-bottom:6px;"><i class="fa fa-calendar-days" style="color:#28a745; margin-right:6px;"></i>Récord Diario</h4>
                 <div style="margin-bottom:12px; padding:10px; background:#d4edda; border-radius:3px; border-left:4px solid #28a745;">
                     <div style="font-size:0.8rem; color:#666; margin-bottom:4px;">Mejor Día:</div>
-                    <div style="font-size:0.9rem; font-weight:bold; color:#28a745;">${new Date(maxDia.fecha).toLocaleDateString('es-BO')}</div>
+                    <div style="font-size:0.9rem; font-weight:bold; color:#28a745;">${String(maxDia.fecha).split('-').reverse().join('/')}</div>
                     <div style="font-size:1.5rem; font-weight:bold; color:#28a745; margin-top:4px;">Bs. ${parseFloat(maxDia.total).toFixed(2)}</div>
                     <div style="font-size:0.75rem; color:#666; margin-top:4px;">${maxDia.cantidad || 0} facturas</div>
                 </div>
@@ -1267,7 +1269,7 @@ function renderRecord(data) {
             const monto = parseFloat(d.total) || 0;
             const pct = (monto / totalDias * 100).toFixed(0);
             html += `<tr style="border:1px solid #eee; ${idx % 2 === 0 ? 'background:#f9f9f9;' : ''}">
-                <td style="padding:6px; border:1px solid #ddd;">${new Date(d.fecha).toLocaleDateString('es-BO')}</td>
+                <td style="padding:6px; border:1px solid #ddd;">${String(d.fecha).split('-').reverse().join('/')}</td>
                 <td style="padding:6px; border:1px solid #ddd; text-align:right;"><strong>${d.cantidad || 0}</strong></td>
                 <td style="padding:6px; border:1px solid #ddd; text-align:right;"><strong>${monto.toFixed(2)}</strong> <span style="color:#999; font-size:0.75rem;">(${pct}%)</span></td>
             </tr>`;
@@ -1410,7 +1412,7 @@ function imprimirArqueo(id, a) {
 }
 
 // ================= INICIALIZACIÓN =================
-window.addEventListener('load', function() {
+document.addEventListener('DOMContentLoaded', function() {
     inicializarFechas();
     cargares();
 });

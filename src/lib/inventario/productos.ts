@@ -24,14 +24,14 @@ export async function listarProductos(f: FiltrosProducto, sucursalId = 1) {
   const like = f.buscar ? `%${f.buscar.trim()}%` : null;
   const r = rows(await db.execute(sql`
     SELECT p.*, fm.nombre AS forma, lb.nombre AS lab, mk.nombre AS marca_n, ct.nombre AS cat_n, sb.nombre AS sub_n, um.nombre AS um_n,
-      COALESCE((SELECT string_agg(a.nombre, ', ') FROM producto_accion_terapeutica pa JOIN acciones_terapeuticas a ON a.id = pa.id_accion_terapeutica WHERE pa.id_producto = p.id), '') AS acciones,
+      COALESCE((SELECT string_agg(a.nombre, ', ') FROM producto_accion_terapeutica pa JOIN acciones_terapeuticas a ON a.id = pa.id_accion_terapeutica WHERE pa.activo AND pa.id_producto = p.id), '') AS acciones,
       COALESCE((SELECT sum(s.cantidad_disponible) FROM stock s WHERE s.id_producto = p.id AND s.sucursal_id = ${sucursalId}), 0)::int AS stock_disp
     FROM productos p
     LEFT JOIN forma_farmaceutica fm ON fm.id = p.id_forma_farmaceutica
     LEFT JOIN laboratorios lb ON lb.id = p.id_laboratorio
     LEFT JOIN marca mk ON mk.id = p.id_marca
     LEFT JOIN subcategoria sb ON sb.id = p.id_subcategoria
-    LEFT JOIN categoria ct ON ct.id = sb.id_categoria
+    LEFT JOIN categoria ct ON ct.id = COALESCE(sb.id_categoria, p.id_categoria)
     LEFT JOIN unidad_medida um ON um.id = p.id_unidad_medida
     WHERE p."Nombre_comercial" IS NOT NULL AND p."Nombre_comercial" <> ''
       AND (${f.marca ?? null}::text IS NULL OR mk.nombre = ${f.marca ?? null})
@@ -44,8 +44,8 @@ export async function listarProductos(f: FiltrosProducto, sucursalId = 1) {
       AND (${like}::text IS NULL OR p.codigo ILIKE ${like} OR p."Nombre_comercial" ILIKE ${like} OR p."Nombre_generico" ILIKE ${like}
         OR p."Cod_barrras" ILIKE ${like} OR p."Concentracion" ILIKE ${like} OR p."Presentacion" ILIKE ${like}
         OR p."Precio_compra"::text ILIKE ${like} OR p."Precio_venta"::text ILIKE ${like} OR p."Cod_nandina" ILIKE ${like}
-        OR EXISTS (SELECT 1 FROM producto_accion_terapeutica pa JOIN acciones_terapeuticas a ON a.id = pa.id_accion_terapeutica WHERE pa.id_producto = p.id AND a.nombre ILIKE ${like})
-        OR EXISTS (SELECT 1 FROM producto_principio_activo pp JOIN principios_activos x ON x.id = pp.id_principio_activo WHERE pp.id_producto = p.id AND x.nombre ILIKE ${like}))
+        OR EXISTS (SELECT 1 FROM producto_accion_terapeutica pa JOIN acciones_terapeuticas a ON a.id = pa.id_accion_terapeutica WHERE pa.activo AND pa.id_producto = p.id AND a.nombre ILIKE ${like})
+        OR EXISTS (SELECT 1 FROM producto_principio_activo pp JOIN principios_activos x ON x.id = pp.id_principio_activo WHERE pp.activo AND pp.id_producto = p.id AND x.nombre ILIKE ${like}))
     ORDER BY p."Nombre_comercial"`));
   const productosData = r.map((p) => [
     p.id, p.codigo ?? p.id ?? "", p.Nombre_comercial ?? "", p.Nombre_generico ?? "", p.forma ?? p.id_forma_farmaceutica ?? "",
@@ -75,6 +75,8 @@ const precio = (b: Row, k: string, errores: Record<string, string[]>, etiqueta: 
   if (n > TOPE_PRECIO) { (errores[k] ??= []).push(`${etiqueta} es demasiado grande.`); return null; }
   return Math.round(n * 100) / 100;
 };
+const LARGOS: [string, number, string][] = [["Nombre_comercial", 255, "El nombre comercial"], ["Nombre_generico", 255, "El nombre genérico"], ["Concentracion", 255, "La concentración"],
+  ["Accion_terapeutica", 255, "La acción terapéutica"], ["Presentacion", 255, "La presentación"], ["Cod_barrras", 45, "El código de barras"], ["registro_sanitario", 255, "El registro sanitario"]];
 const txt = (v: unknown) => (v === undefined || v === null ? "" : String(v));
 const aliasKey = (b: Row, a: string, c: string) => (b[a] !== undefined ? b[a] : b[c]);
 
@@ -85,6 +87,8 @@ async function validar(b: Row, actual: Row | null) {
   else if (codigo.length > 25) (e.codigo ??= []).push("El código no puede tener más de 25 caracteres.");
   const nombre = txt(b.Nombre_comercial).trim();
   if (!nombre) (e.Nombre_comercial ??= []).push("El campo nombre comercial es obligatorio.");
+  // Largo máximo de cada columna de texto: sin esto la base responde con un error 500.
+  for (const [k, max, etiqueta] of LARGOS) if (txt(b[k]).trim().length > max) (e[k] ??= []).push(`${etiqueta} no puede tener más de ${max} caracteres.`);
   const idMarca = b.id_marca ? Number(b.id_marca) : null;
   const idLab = b.id_laboratorio ? Number(b.id_laboratorio) : null;
   if (!idMarca && !idLab) { (e.id_marca ??= []).push("El campo marca es obligatorio cuando laboratorio no está presente."); (e.id_laboratorio ??= []).push("El campo laboratorio es obligatorio cuando marca no está presente."); }
@@ -105,11 +109,24 @@ async function validar(b: Row, actual: Row | null) {
     if (!m.length) (e.id_marca ??= []).push("La marca seleccionada no existe.");
     else if (!["ACTIVO", "1"].includes(String(m[0].estado).toUpperCase())) (e.id_marca ??= []).push("La marca seleccionada está inactiva.");
   }
+  // Laboratorio, forma y unidad: no se puede asignar uno inactivo (conservar el que ya tenía sí).
+  for (const [clave, tabla, etiqueta] of [["id_laboratorio", "laboratorios", "El laboratorio"], ["id_forma_farmaceutica", "forma_farmaceutica", "La forma farmacéutica"], ["id_unidad_medida", "unidad_medida", "La unidad de medida"]] as const) {
+    const id = Number(b[clave] || 0);
+    if (!id || (actual && id === actual[clave])) continue;
+    const r = rows(await db.execute(sql`SELECT 1 FROM ${sql.identifier(tabla)} WHERE id = ${id} AND upper(coalesce(estado, 'ACTIVO')) IN ('ACTIVO','1')`));
+    if (!r.length) (e[clave] ??= []).push(`${etiqueta} no existe o está inactiv${etiqueta.startsWith("La") ? "a" : "o"}.`);
+  }
   const idSub = b.id_subcategoria ? Number(b.id_subcategoria) : null;
   if (idSub && (!actual || idSub !== actual.id_subcategoria)) {
     const s = (await db.select({ estado: subcategoria.estado, cat: categoria.estado }).from(subcategoria).leftJoin(categoria, eq(categoria.id, subcategoria.idCategoria)).where(eq(subcategoria.id, idSub)).limit(1))[0];
     if (!s) (e.id_subcategoria ??= []).push("La subcategoría seleccionada no existe.");
     else if (s.estado !== "ACTIVO" || s.cat !== "ACTIVO") (e.id_subcategoria ??= []).push("La subcategoría seleccionada o su categoría está inactiva.");
+  }
+  const idCat = b.id_categoria ? Number(b.id_categoria) : null;
+  if (idCat && (!actual || idCat !== actual.id_categoria)) {
+    const c = (await db.select({ estado: categoria.estado }).from(categoria).where(eq(categoria.id, idCat)).limit(1))[0];
+    if (!c) (e.id_categoria ??= []).push("La categoría seleccionada no existe.");
+    else if (c.estado !== "ACTIVO") (e.id_categoria ??= []).push("La categoría seleccionada está inactiva.");
   }
   // Solo se comprueba lo que cambia, para poder seguir editando los repetidos que ya existen.
   const repetido = async (col: ReturnType<typeof sql>, valor: string) =>
@@ -119,7 +136,7 @@ async function validar(b: Row, actual: Row | null) {
   const barras = txt(b.Cod_barrras).trim();
   if (barras && !igual(actual?.cod_barras, barras) && await repetido(sql`"Cod_barrras"`, barras)) (e.Cod_barrras ??= []).push("Ya existe un producto con ese código de barras.");
   if (Object.keys(e).length) throw new HttpError(422, "Error de validación: " + Object.values(e)[0][0], { errors: e });
-  return { codigo, nombre, idMarca, idLab, idSub, vals };
+  return { codigo, nombre, idMarca, idLab, idCat, idSub, vals };
 }
 
 function payload(b: Row, v: Awaited<ReturnType<typeof validar>>) {
@@ -134,7 +151,7 @@ function payload(b: Row, v: Awaited<ReturnType<typeof validar>>) {
     productoImpuestos: txt(b.producto_impuestos) || "OTROS PRODUCTOS FARMACEUTICOS",
     codigoActividad: txt(b.codigo_actividad) || "4772100",
     codigoProductoSin: b.codigo_producto_sin ? String(b.codigo_producto_sin) : null,
-    idSubcategoria: v.idSub, idFormaFarmaceutica: b.id_forma_farmaceutica ? Number(b.id_forma_farmaceutica) : null,
+    idCategoria: v.idCat, idSubcategoria: v.idSub, idFormaFarmaceutica: b.id_forma_farmaceutica ? Number(b.id_forma_farmaceutica) : null,
     idMarca: v.idMarca, idLaboratorio: v.idLab, idUnidadMedida: b.id_unidad_medida ? Number(b.id_unidad_medida) : null,
     controlInventario: bool(b.Control_inventario), recetaMedica: bool(b.Receta_medica ?? b.receta_medica), favorito: bool(b.Favorito ?? b.favorito),
     granel: bool(b.Granel), medicamentoControlado: bool(b.Medicamento_controlado), soloCompra: bool(b.Solo_compra), mostrarEnTienda: bool(b.mostrar_en_tienda),
@@ -148,7 +165,7 @@ const ORIGEN: Partial<Record<keyof ReturnType<typeof payload>, string[]>> = {
   margenUtilidad: ["Margen_utilidad"], cantMinimaPedido: ["Cantidad_minima_pedido", "Cant_minima_pedido"], cantMaxInventario: ["Cantidad_maxima_inventario", "Cant_max_inventario"],
   cantMinInventario: ["Cantidad_minima_inventario", "Cant_min_inventario"], tiempoSinMovimiento: ["Tiempo_sin_movimiento", "tiempo_sin_movimiento"],
   alertaCaducidadDias: ["Alerta_caducidad_dias"], codImpuestosNacionales: ["cod_impuestos_nacionales", "Cod_imp_nacionales"], productoImpuestos: ["producto_impuestos"],
-  codigoActividad: ["codigo_actividad"], codigoProductoSin: ["codigo_producto_sin"], idSubcategoria: ["id_subcategoria"], idFormaFarmaceutica: ["id_forma_farmaceutica"],
+  codigoActividad: ["codigo_actividad"], codigoProductoSin: ["codigo_producto_sin"], idCategoria: ["id_categoria"], idSubcategoria: ["id_subcategoria"], idFormaFarmaceutica: ["id_forma_farmaceutica"],
   idUnidadMedida: ["id_unidad_medida"], controlInventario: ["Control_inventario"], recetaMedica: ["Receta_medica", "receta_medica"], favorito: ["Favorito", "favorito"],
   granel: ["Granel"], medicamentoControlado: ["Medicamento_controlado"], soloCompra: ["Solo_compra"], mostrarEnTienda: ["mostrar_en_tienda"],
 };
@@ -157,16 +174,29 @@ const soloEnviados = (b: Row, datos: ReturnType<typeof payload>) => Object.fromE
   return !claves || claves.some((k) => b[k] !== undefined);
 })) as Partial<ReturnType<typeof payload>>;
 
+/** Las relaciones no se borran: la que se quita queda inactiva y la que vuelve se reactiva. */
 async function sincronizarRelaciones(id: number, b: Row) {
   if (Array.isArray(b.acciones_terapeuticas)) {
-    await db.delete(productoAccionTerapeutica).where(eq(productoAccionTerapeutica.idProducto, id));
-    const ids = (b.acciones_terapeuticas as unknown[]).map(Number).filter(Boolean);
-    if (ids.length) await db.insert(productoAccionTerapeutica).values(ids.map((x) => ({ idProducto: id, idAccionTerapeutica: x })));
+    const t = productoAccionTerapeutica;
+    const ids = [...new Set((b.acciones_terapeuticas as unknown[]).map(Number).filter(Boolean))];
+    const hay = await db.select().from(t).where(eq(t.idProducto, id));
+    await db.update(t).set({ activo: false, updatedAt: new Date() }).where(and(eq(t.idProducto, id), eq(t.activo, true)));
+    for (const x of ids) {
+      const fila = hay.find((h) => h.idAccionTerapeutica === x);
+      if (fila) await db.update(t).set({ activo: true, updatedAt: new Date() }).where(eq(t.id, fila.id));
+      else await db.insert(t).values({ idProducto: id, idAccionTerapeutica: x });
+    }
   }
   if (Array.isArray(b.principios_activos)) {
-    await db.delete(productoPrincipioActivo).where(eq(productoPrincipioActivo.idProducto, id));
-    const pa = (b.principios_activos as Row[]).filter((x) => x?.id);
-    if (pa.length) await db.insert(productoPrincipioActivo).values(pa.map((x) => ({ idProducto: id, idPrincipioActivo: Number(x.id), concentracion: x.concentracion ? String(x.concentracion) : null })));
+    const t = productoPrincipioActivo;
+    const pa = new Map((b.principios_activos as Row[]).filter((x) => Number(x?.id)).map((x) => [Number(x.id), x.concentracion ? String(x.concentracion) : null]));
+    const hay = await db.select().from(t).where(eq(t.idProducto, id));
+    await db.update(t).set({ activo: false, updatedAt: new Date() }).where(and(eq(t.idProducto, id), eq(t.activo, true)));
+    for (const [x, concentracion] of pa) {
+      const fila = hay.find((h) => h.idPrincipioActivo === x);
+      if (fila) await db.update(t).set({ activo: true, concentracion, updatedAt: new Date() }).where(eq(t.id, fila.id));
+      else await db.insert(t).values({ idProducto: id, idPrincipioActivo: x, concentracion });
+    }
   }
 }
 
@@ -183,7 +213,7 @@ export async function actualizarProducto(id: number, b: Row, req: Request) {
   const u = await requerir(MOD, "editar");
   const [antes] = await db.select().from(productos).where(eq(productos.id, id)).limit(1);
   if (!antes) throw new HttpError(404, "El producto no existe.");
-  const v = await validar(b, { id, codigo: antes.codigo, cod_barras: antes.codBarras, id_marca: antes.idMarca, id_subcategoria: antes.idSubcategoria });
+  const v = await validar(b, { id, codigo: antes.codigo, cod_barras: antes.codBarras, id_marca: antes.idMarca, id_categoria: antes.idCategoria, id_subcategoria: antes.idSubcategoria, id_laboratorio: antes.idLaboratorio, id_forma_farmaceutica: antes.idFormaFarmaceutica, id_unidad_medida: antes.idUnidadMedida });
   const [despues] = await db.update(productos).set({ ...soloEnviados(b, payload(b, v)), updatedAt: new Date() }).where(eq(productos.id, id)).returning();
   await sincronizarRelaciones(id, b);
   await registrarAuditoria({ idUsuario: u.id, modulo: MOD, tabla: "productos", registroId: id, accion: "ACTUALIZAR", antes, despues, req });
@@ -206,8 +236,8 @@ export async function detalleProducto(id: number) {
   const [p] = await db.select().from(productos).where(eq(productos.id, id)).limit(1);
   if (!p) throw new HttpError(404, "Producto no encontrado");
   const acc = await db.select({ id: accionesTerapeuticas.id, nombre: accionesTerapeuticas.nombre }).from(productoAccionTerapeutica)
-    .innerJoin(accionesTerapeuticas, eq(accionesTerapeuticas.id, productoAccionTerapeutica.idAccionTerapeutica)).where(eq(productoAccionTerapeutica.idProducto, id));
-  const pas = await db.select().from(productoPrincipioActivo).where(eq(productoPrincipioActivo.idProducto, id));
+    .innerJoin(accionesTerapeuticas, eq(accionesTerapeuticas.id, productoAccionTerapeutica.idAccionTerapeutica)).where(and(eq(productoAccionTerapeutica.idProducto, id), eq(productoAccionTerapeutica.activo, true)));
+  const pas = await db.select().from(productoPrincipioActivo).where(and(eq(productoPrincipioActivo.idProducto, id), eq(productoPrincipioActivo.activo, true)));
   return { ...p, acciones_terapeuticas_ids: acc.map((a) => a.id), principios_activos_ids: pas.map((x) => x.idPrincipioActivo), accion_terapeutica_texto: acc.map((a) => a.nombre).join(", ") };
 }
 
@@ -244,4 +274,4 @@ export async function crearAccionTerapeutica(nombre: string) {
   return row;
 }
 
-void and; void inArray;
+void inArray;

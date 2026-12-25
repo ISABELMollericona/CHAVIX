@@ -33,7 +33,7 @@ const fallo = (m: string, r: any) => (r?.transaccion === false ? `${m}: ${textoM
 async function upsertCat(catalogo: string, filas: { codigo: string; descripcion: string }[]) {
   for (const f of filas) {
     await db.insert(sinCatalogos).values({ catalogo, codigo: f.codigo, descripcion: f.descripcion })
-      .onConflictDoUpdate({ target: [sinCatalogos.catalogo, sinCatalogos.codigo], set: { descripcion: f.descripcion, updatedAt: new Date() } });
+      .onConflictDoUpdate({ target: [sinCatalogos.catalogo, sinCatalogos.codigo], set: { descripcion: f.descripcion, activo: true, updatedAt: new Date() } });
   }
   return filas.length;
 }
@@ -67,7 +67,7 @@ export async function sincronizarLeyendas(pv = 0) {
   const r = await sincronizar("sincronizarListaLeyendasFactura", await ctx(pv));
   const e = fallo("sincronizarListaLeyendasFactura", r); if (e) throw new Error(e);
   const filas = lista(r.listaLeyendas).map((l: any, i: number) => ({ codigo: `${l.codigoActividad ?? "0"}-${i}`, descripcion: String(l.descripcionLeyenda ?? "") }));
-  await db.delete(sinCatalogos).where(sql`${sinCatalogos.catalogo} = 'leyendas'`);
+  await db.update(sinCatalogos).set({ activo: false, updatedAt: new Date() }).where(sql`${sinCatalogos.catalogo} = 'leyendas'`);
   return upsertCat("leyendas", filas);
 }
 

@@ -60,7 +60,7 @@ async function rvCargar(){
     try{
         const[res,list]=await Promise.all([fetch('/api/reportes/ventas/resumen?'+p).then(r=>r.json()),fetch('/api/reportes/ventas/listado?'+p).then(r=>r.json())]);
         Q('#rvTotalVentas').textContent=fmt(res.total_ventas);Q('#rvCantFacturas').textContent=res.cant_facturas;Q('#rvPromedio').textContent=fmt(res.promedio_venta);
-        const hoy=new Date().toISOString().slice(0,10),vh=(res.ventas_por_dia||[]).find(v=>v.fecha===hoy);
+        const hoy=new Date(Date.now()-4*3600000).toISOString().slice(0,10),vh=(res.ventas_por_dia||[]).find(v=>v.fecha===hoy);
         Q('#rvVentasDia').textContent=fmt(vh?vh.total:0);
 
         // jspreadsheet Ventas por Día

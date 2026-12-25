@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { detalleCompras, proveedores } from "@/db/schema";
 import { autorizar } from "@/lib/auth/guard";
@@ -18,16 +18,16 @@ export async function GET(req: Request) {
       barras: sql<string>`(SELECT p."Cod_barrras" FROM productos p WHERE p.id = ${detalleCompras.idProducto})`,
       lote: sql<string>`(SELECT l.numero_lote FROM lotes_medicamentos l WHERE l.id = ${detalleCompras.idLote})`,
       venc: sql<string>`(SELECT l.fecha_vencimiento::text FROM lotes_medicamentos l WHERE l.id = ${detalleCompras.idLote})`,
-    }).from(detalleCompras).where(inArray(detalleCompras.idCompra, ids)).orderBy(detalleCompras.id) : [];
+    }).from(detalleCompras).where(and(inArray(detalleCompras.idCompra, ids), eq(detalleCompras.activo, true))).orderBy(detalleCompras.id) : [];
     const provs = await db.select().from(proveedores);
     const pm = new Map(provs.map((p) => [p.id, p]));
     const out = cs.map((c) => {
       const p = c.idProveedor ? pm.get(c.idProveedor) : undefined;
       return {
         id: c.id, id_proveedor: c.idProveedor,
-        nit_proveedor: c.nitProveedor || p?.numeroDocumento || "", razon_social: c.razonSocial || p?.nombreFiscal || "",
+        nit_proveedor: c.nitProveedor ?? p?.numeroDocumento ?? "", razon_social: c.razonSocial ?? p?.nombreFiscal ?? "",
         nro_factura: c.nroFactura, fecha_factura: c.fechaFactura, codigo_autorizacion: c.codigoAutorizacion, nro_dui_dim: c.nroDuiDim ?? "0",
-        nro_doc_proveedor: p?.numeroDocumento ?? "", glosa: c.glosa ?? "", codigo_control: c.codigoControl ?? "0",
+        nro_doc_proveedor: c.nroDocProveedor ?? "", tipo_cambio: Number(c.tipoCambio), con_factura: c.conFactura, glosa: c.glosa ?? "", codigo_control: c.codigoControl ?? "0",
         importe_total: Number(c.importeTotal), descuento: Number(c.descuento), gift_card: Number(c.giftCard), total: Number(c.importeTotal),
         estado: c.estado, estado_envio: c.estadoEnvio, created_at: c.createdAt?.toISOString() ?? null, fecha_vencimiento: c.fechaVencimiento,
         detalles: det.filter((x) => x.d.idCompra === c.id).map((x) => ({

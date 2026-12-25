@@ -30,17 +30,19 @@ function viewInvForm(tipo) {
   const app = $('#app'); const titulo = { ingreso: 'Ingreso de inventario', salida: 'Salida de inventario', descarte: 'Descartar lote' }[tipo];
   let prod = null, lotes = [];
   const pintar = () => {
+    const escrito = [...app.querySelectorAll('input[id^="f-"], select[id^="f-"]:not(#f-lote)')].map(i => [i.id, i.value]);
     app.innerHTML = shell('movimientos', titulo, `<button class="back" onclick="location.hash='#/movimientos'">${ico('left')} Volver</button><div class="card" style="max-width:560px">
       <label>Producto *</label><div class="row" id="b-prod" style="margin:0"><div class="main"><div class="t">${esc(prod ? nomP(prod.Nombre_comercial, prod.Concentracion) : 'Seleccionar producto')}</div><div class="s">${prod ? 'Stock actual ' + num(prod.stock) : ''}</div></div><span class="chev">${ico('right')}</span></div>
       ${tipo !== 'ingreso' && prod ? `<label>Lote${tipo === 'descarte' ? ' *' : ' (opcional)'}</label><select class="input" id="f-lote">${tipo === 'salida' ? '<option value="">— Automático / sin lote —</option>' : ''}${lotes.map(l => `<option value="${l.id}">Lote ${esc(l.numero_lote)} · vence ${fecha(l.fecha_vencimiento)} · ${num(l.cantidad_actual)} u.</option>`).join('')}</select>` : ''}
       <label>Cantidad *</label><input class="input" id="f-cant" type="number" inputmode="numeric" min="1" step="1">
       ${tipo === 'ingreso' ? `<label>Motivo *</label><select class="input" id="f-mot">${MOT_INGRESO.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>
-        <label>N° de lote (opcional)</label><input class="input" id="f-lote-n"><label>Vencimiento del lote</label><input class="input" id="f-venc" type="date"><label>Costo unitario (Bs)</label><input class="input" id="f-costo" type="number" inputmode="decimal" step="any" min="0">
+        <label>N° de lote *</label><input class="input" id="f-lote-n"><label>Vencimiento del lote *</label><input class="input" id="f-venc" type="date"><label>Costo unitario (Bs)</label><input class="input" id="f-costo" type="number" inputmode="decimal" step="any" min="0">
         <label>Documento de referencia</label><input class="input" id="f-doc">` : ''}
-      ${tipo === 'salida' ? `<label>Motivo *</label><select class="input" id="f-mot">${MOT_SALIDA.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select><label>Documento de referencia</label><input class="input" id="f-doc">` : ''}
+      ${tipo === 'salida' ? `<label>Motivo *</label><select class="input" id="f-mot">${MOT_SALIDA.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select><label>Documento de referencia</label><input class="input" id="f-doc"><label>Documento de autorización <small>(obligatorio si el medicamento es controlado)</small></label><input class="input" id="f-aut">` : ''}
       ${tipo === 'descarte' ? `<label>Razón *</label><select class="input" id="f-mot">${RAZON_DESCARTE.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select><label>Documento de autorización *</label><input class="input" id="f-doc">` : ''}
       <label>Observación</label><input class="input" id="f-obs" maxlength="500"><div class="err" id="f-e"></div><button class="btn block" id="f-go">Registrar</button></div>`);
     bindShell();
+    escrito.forEach(([id, v]) => { const i = $('#' + id); if (i) i.value = v; });
     $('#b-prod').onclick = () => elegirProducto(async p => {
       prod = p; lotes = [];
       if (tipo !== 'ingreso') { try { lotes = (await api('/inventario/lotes/' + p.id)).lotes; } catch (e) { toast(msgError(e)); } }
@@ -53,12 +55,14 @@ function viewInvForm(tipo) {
       if (!(cant >= 1)) return (e.textContent = 'Indique una cantidad válida.');
       let ruta, body;
       if (tipo === 'ingreso') {
-        if (!!$('#f-lote-n').value !== !!$('#f-venc').value) return (e.textContent = 'Un lote necesita número y vencimiento (o ninguno).');
+        if (!$('#f-lote-n').value.trim() || !$('#f-venc').value) return (e.textContent = 'El ingreso necesita número de lote y fecha de vencimiento.');
         ruta = '/inventario/ingreso'; body = { id_producto: prod.id, cantidad: cant, motivo: $('#f-mot').value, documento_referencia: $('#f-doc').value || null, observacion: $('#f-obs').value || null };
-        if ($('#f-lote-n').value) { body.numero_lote = $('#f-lote-n').value; body.fecha_vencimiento = $('#f-venc').value; }
+        body.numero_lote = $('#f-lote-n').value.trim(); body.fecha_vencimiento = $('#f-venc').value;
         if ($('#f-costo').value) body.costo_unitario = +$('#f-costo').value;
       } else if (tipo === 'salida') {
-        ruta = '/inventario/salida'; body = { id_producto: prod.id, cantidad: cant, motivo: $('#f-mot').value, documento_referencia: $('#f-doc').value || null, observacion: $('#f-obs').value || null };
+        const aut = $('#f-aut').value.trim();
+        ruta = '/inventario/salida'; body = { id_producto: prod.id, cantidad: cant, motivo: $('#f-mot').value, documento_referencia: $('#f-doc').value || null, documento_autorizacion: aut || null,
+          observacion: [$('#f-obs').value, aut && 'Autorización: ' + aut].filter(Boolean).join(' | ') || null };
         if ($('#f-lote').value) body.id_lote = +$('#f-lote').value;
       } else {
         if (!$('#f-lote').value) return (e.textContent = 'Elija el lote a descartar.');

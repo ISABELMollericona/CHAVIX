@@ -5,7 +5,7 @@
 3. **Datos iniciales**: `node --env-file=.env.local scripts/nucleo/seed.mjs` y `npx tsx scripts/seed-plan-cuentas.ts`
 4. **Datos existentes** (opcional): define `MYSQL_URL` y ejecuta primero
    `node --env-file=.env.local scripts/migrar-datos.mjs --simular`, luego sin `--simular`
-   (`--vaciar` vacía cada tabla antes de copiar; `--solo=productos,clientes` limita).
+   (nunca vacía las tablas: solo inserta lo que falta; `--solo=productos,clientes` limita).
    Revisa la lista final de tablas de MySQL sin equivalente en Neon.
 5. **Vercel**: importa el repositorio con carpeta raíz `chavix-web` y carga las variables de `.env.example`.
    `CRON_SECRET` es obligatorio para los crons. El plan Hobby solo admite crons diarios:

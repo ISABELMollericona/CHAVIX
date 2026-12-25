@@ -57,7 +57,7 @@ export default function Productos() {
   const pdf = () => { const c = [1, 2, 3, 4, 5, 6, 10, 18, 20]; imprimirLista("Productos", c.map((i) => COLUMNAS.find(([, k]) => k === i)![0]), filtrados.map((r) => c.map((i) => r[i]))); };
 
   const fsel = (k: "marca" | "categoria" | "subcategoria" | "laboratorio" | "forma", etiqueta: string, lista: any[]) => (
-    <label style={{ fontSize: "0.85rem", color: "#555" }}>{etiqueta}<select style={{ ...input, width: 160, display: "block" }} value={flt[k]} onChange={(e) => setFlt({ ...flt, [k]: e.target.value })}><option value="">Todos</option>{nombres(lista).map((n) => <option key={n}>{n}</option>)}</select></label>);
+    <label style={{ fontSize: "0.85rem", color: "#555" }}>{etiqueta}<select style={{ ...input, width: 160, display: "block" }} value={flt[k]} onChange={(e) => setFlt({ ...flt, [k]: e.target.value })}><option value="">Todos</option>{nombres(lista.filter((x) => ["ACTIVO", "1"].includes(String(x.estado ?? "ACTIVO")))).map((n) => <option key={n}>{n}</option>)}</select></label>);
 
   return (
     <Pagina colFija>

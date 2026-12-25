@@ -23,6 +23,7 @@ type Ctx = { producto: { id: number; codigo: string; estado: string }; stock: { 
 export type Porcion = {
   id_lote: number | null; numero_lote: string; fecha_vencimiento: string | null; costo_unitario: string | number | null; cantidad: number;
   crear?: Record<string, unknown>; sumar_recibida?: boolean;
+  reactivar?: { fecha_vencimiento: string; fecha_fabricacion: string | null; costo_unitario: number };
 };
 export type Opciones = {
   idUsuario: number; sucursalId?: number; motivo?: string; subtipo?: string; tipoDocumento?: string | null;
@@ -30,6 +31,7 @@ export type Opciones = {
   idCompra?: number | null; permitirInactivo?: boolean; idLote?: number | null;
   lote?: { numero_lote: string; fecha_vencimiento: string; fecha_fabricacion?: string | null; costo_unitario?: number | string | null };
   estadoLoteVacio?: string;
+  fechaDocumento?: string | null;
 };
 export type ResultadoMov = {
   id_movimiento: number; id_producto: number; sucursal_id: number; tipo: string; subtipo: string | null; cantidad: number;
@@ -124,6 +126,8 @@ function sumarALote(ctx: Ctx, cantidad: number, d: NonNullable<Opciones["lote"]>
   const costo = d.costo_unitario ?? o.costoUnitario ?? 0;
   if (isNaN(Number(costo)) || Number(costo) < 0) throw new StockException("Costo unitario inválido.");
   const existente = ctx.lotes.find((l) => l.numero_lote === numero);
+  // Un lote INACTIVO está vacío y oculto: al volver a ingresarlo toma los datos nuevos y se reactiva.
+  if (existente?.estado === "INACTIVO") return { ...porcionLote({ ...existente, fecha_vencimiento: venc }, cantidad), costo_unitario: Number(costo), sumar_recibida: true, reactivar: { fecha_vencimiento: venc, fecha_fabricacion: d.fecha_fabricacion ?? null, costo_unitario: Number(costo) } };
   if (existente) {
     if (existente.fecha_vencimiento !== venc) throw new StockException("El número de lote ya existe con otra fecha de vencimiento.", 422, { lote: numero, vencimiento_existente: existente.fecha_vencimiento });
     if (existente.estado === "DESCARTADO") throw new StockException("El lote está descartado.", 422, { lote: numero });
@@ -187,13 +191,14 @@ async function aplicar(tx: Tx, ctx: Ctx, suc: number, tipo: string, cantidad: nu
       p.id_lote = ins[0].id; delete p.crear;
       continue;
     }
+    if (p.reactivar) await tx.execute(sql`UPDATE lotes_medicamentos SET fecha_vencimiento = ${p.reactivar.fecha_vencimiento}, fecha_fabricacion = COALESCE(${p.reactivar.fecha_fabricacion}::date, fecha_fabricacion), costo_unitario = ${p.reactivar.costo_unitario} WHERE id = ${p.id_lote}`);
     const l = rows(await tx.execute(sql`SELECT id, numero_lote, cantidad_actual, cantidad_recibida, estado FROM lotes_medicamentos WHERE id = ${p.id_lote} FOR UPDATE`))[0];
     const nuevo = entero(l.cantidad_actual) + signo * p.cantidad;
     if (nuevo < 0) throw new StockException("El lote quedaría en negativo.", 409, { lote: l.numero_lote });
     let estado: string = l.estado; let recibida = entero(l.cantidad_recibida); let descarte = false;
     if (signo > 0) {
       if (p.sumar_recibida) recibida += p.cantidad;
-      if (l.estado === "AGOTADO") estado = "ACTIVO";
+      if (l.estado === "AGOTADO" || l.estado === "INACTIVO") estado = "ACTIVO";
     } else if (nuevo === 0) {
       estado = o.estadoLoteVacio ?? "AGOTADO";
       descarte = estado === "DESCARTADO";
@@ -207,10 +212,10 @@ async function aplicar(tx: Tx, ctx: Ctx, suc: number, tipo: string, cantidad: nu
   const costoMov = o.costoUnitario ?? unLote?.costo_unitario ?? null;
   const mov = rows(await tx.execute(sql`
     INSERT INTO movimientos_inventario (tipo, subtipo, motivo, tipo_documento, id_producto, cantidad, stock_anterior, stock_posterior, costo_unitario,
-      documento_referencia, observacion, id_usuario, id_lote, numero_lote, fecha_vencimiento_lote, sucursal_id, created_at, updated_at)
+      documento_referencia, observacion, id_usuario, id_lote, numero_lote, fecha_vencimiento_lote, fecha_documento, sucursal_id, created_at, updated_at)
     VALUES (${tipo}, ${o.subtipo ?? null}, ${(o.motivo ?? tipo.toLowerCase()).slice(0, 50)}, ${o.tipoDocumento ?? null}, ${idProducto}, ${cantidad}, ${antes}, ${despues},
       ${costoMov}, ${o.documentoReferencia ?? null}, ${o.observacion ?? null}, ${o.idUsuario}, ${unLote?.id_lote ?? null}, ${unLote?.numero_lote ?? null},
-      ${unLote?.fecha_vencimiento ?? null}, ${suc}, now(), now()) RETURNING id`));
+      ${unLote?.fecha_vencimiento ?? null}, ${o.fechaDocumento ?? null}, ${suc}, now(), now()) RETURNING id`));
   const idMov = mov[0].id as number;
   for (const p of porciones) {
     await tx.execute(sql`INSERT INTO detalle_movimiento (id_movimiento, id_producto, cantidad, numero_lote, fecha_vencimiento, costo_unitario, id_lote, created_at, updated_at)

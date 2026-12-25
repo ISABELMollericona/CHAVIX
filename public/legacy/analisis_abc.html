@@ -207,17 +207,17 @@
         <div class="kpi-card kpi-a">
             <div class="kpi-value" id="kpi-a-cant">0</div>
             <div class="kpi-label">Clase A (Productos)</div>
-            <small id="kpi-a-venta" style="opacity: 0.8;">Ventas: $0</small>
+            <small id="kpi-a-venta" style="opacity: 0.8;">Ventas: Bs 0</small>
         </div>
         <div class="kpi-card kpi-b">
             <div class="kpi-value" id="kpi-b-cant">0</div>
             <div class="kpi-label">Clase B (Productos)</div>
-            <small id="kpi-b-venta" style="opacity: 0.8;">Ventas: $0</small>
+            <small id="kpi-b-venta" style="opacity: 0.8;">Ventas: Bs 0</small>
         </div>
         <div class="kpi-card kpi-c">
             <div class="kpi-value" id="kpi-c-cant">0</div>
             <div class="kpi-label">Clase C (Productos)</div>
-            <small id="kpi-c-venta" style="opacity: 0.8;">Ventas: $0</small>
+            <small id="kpi-c-venta" style="opacity: 0.8;">Ventas: Bs 0</small>
         </div>
     </div>
 
@@ -238,7 +238,7 @@
     <!-- Footer -->
     <div class="footer">
         <span id="totalProductos">Total: 0 productos</span>
-        <span id="totalVentas">Ventas Totales: $0</span>
+        <span id="totalVentas">Ventas Totales: Bs 0</span>
     </div>
 </div>
 
@@ -274,9 +274,9 @@
                 '<strong>' + esc(c.producto?.nombre_comercial || 'N/A') + '</strong>',
                 '<span style="background:' + col[0] + ';color:' + col[1] + ';padding:1px 10px;border-radius:10px;font-weight:700;font-size:11px;">' + esc(c.clasificacion) + '</span>',
                 String(c.cantidad_vendida ?? 0),
-                '$' + parseFloat(c.monto_total_vendido || 0).toFixed(2),
+                'Bs ' + parseFloat(c.monto_total_vendido || 0).toFixed(2),
                 parseFloat(c.porcentaje_ventas || 0).toFixed(2) + '%',
-                '$' + parseFloat(c.valor_inventario || 0).toFixed(2)
+                'Bs ' + parseFloat(c.valor_inventario || 0).toFixed(2)
             ];
         });
         CHAVIXTable.destroy('#jxClasificacion');
@@ -305,16 +305,16 @@
             const n = v => parseFloat(v || 0);
 
             document.getElementById('kpi-a-cant').textContent = stats.clase_a.cantidad;
-            document.getElementById('kpi-a-venta').textContent = `Ventas: $${n(stats.clase_a.ventas).toFixed(2)}`;
+            document.getElementById('kpi-a-venta').textContent = `Ventas: Bs ${n(stats.clase_a.ventas).toFixed(2)}`;
 
             document.getElementById('kpi-b-cant').textContent = stats.clase_b.cantidad;
-            document.getElementById('kpi-b-venta').textContent = `Ventas: $${n(stats.clase_b.ventas).toFixed(2)}`;
+            document.getElementById('kpi-b-venta').textContent = `Ventas: Bs ${n(stats.clase_b.ventas).toFixed(2)}`;
 
             document.getElementById('kpi-c-cant').textContent = stats.clase_c.cantidad;
-            document.getElementById('kpi-c-venta').textContent = `Ventas: $${n(stats.clase_c.ventas).toFixed(2)}`;
+            document.getElementById('kpi-c-venta').textContent = `Ventas: Bs ${n(stats.clase_c.ventas).toFixed(2)}`;
 
             document.getElementById('totalProductos').textContent = `Total: ${stats.total_productos} productos`;
-            document.getElementById('totalVentas').textContent = `Ventas Totales: $${n(stats.total_ventas).toFixed(2)}`;
+            document.getElementById('totalVentas').textContent = `Ventas Totales: Bs ${n(stats.total_ventas).toFixed(2)}`;
         } catch (error) {
             console.error('Error:', error);
         }
@@ -359,7 +359,7 @@
     }
 
     function exportarAnalisis() {
-        window.location.href = '/api/clasificacion-abc/export/excel';
+        window.location.href = '/api/clasificacion-abc/export/excel?' + new URLSearchParams({ clasificacion: filtroClaseActual });
     }
 
     document.addEventListener('DOMContentLoaded', cargarClasificacion);

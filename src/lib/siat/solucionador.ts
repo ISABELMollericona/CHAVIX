@@ -82,7 +82,7 @@ export async function ejecutar(aplicar = false, o: { minutos?: number } = {}) {
 
   await chequear("eventosZombie", async () => {
     const r = ids(await q(sql`SELECT e.id FROM siat_eventos e WHERE e.estado_evento IN ('registrado','pendiente') AND (e.codigo_recepcion IS NULL OR e.codigo_recepcion = '') AND e.created_at < ${limite}
-      AND e.fecha_fin_evento IS NULL AND NOT EXISTS (SELECT 1 FROM siat_paquetes p WHERE p.id_evento = e.id)`));
+      AND e.fecha_fin_evento IS NULL AND NOT EXISTS (SELECT 1 FROM siat_paquetes p WHERE p.id_evento = e.id AND p.estado_paquete <> 'anulado')`));
     if (!r.length) return;
     const x = h("EVENTO_ZOMBIE", "baja", "Eventos registrados localmente que el SIN nunca confirmó", r, "Cerrar como error para que no se reutilicen ni cuenten como activos");
     if (aplicar) { await q(sql`UPDATE siat_eventos SET estado_evento='error', mensaje_error='Cerrado por el solucionador: el SIN nunca devolvió código de recepción.', updated_at=now() WHERE id = ANY(${r})`); x.reparados = r.length; }

@@ -1,4 +1,4 @@
-// Acciones de los paneles de stock sin lote (InventarioController: actualizarLote, eliminarLote, apiDiagnosticoOrigen).
+// Acciones de los paneles de stock sin lote (InventarioController: actualizarLote, inactivarLote, apiDiagnosticoOrigen).
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { registrarAuditoria } from "@/lib/audit";
@@ -27,7 +27,7 @@ export async function actualizarLoteSinLote(idProducto: number, idLote: number, 
     const lotes = await lotesBloqueados(tx, idProducto, suc);
     const lote = lotes.find((l) => l.id === idLote);
     if (!lote) throw new HttpError(404, "El lote no existe o no pertenece al producto.");
-    if (lote.estado === "DESCARTADO") throw new HttpError(422, "El lote está descartado y no se puede editar.");
+    if (["DESCARTADO", "INACTIVO"].includes(lote.estado)) throw new HttpError(422, `El lote está ${String(lote.estado).toLowerCase()} y no se puede editar.`);
     if (lotes.some((l) => l.id !== idLote && l.numero_lote === numero)) throw new HttpError(422, `Ya existe otro lote «${numero}» en este producto.`);
     const [st] = rows(await tx.execute(sql`SELECT stock_total FROM stock WHERE id_producto=${idProducto} AND sucursal_id=${suc} FOR UPDATE`));
     const sinLote = n(st?.stock_total) - lotes.filter(cuenta).reduce((a, l) => a + n(l.cantidad_actual), 0);
@@ -35,30 +35,26 @@ export async function actualizarLoteSinLote(idProducto: number, idLote: number, 
     if (nueva > disponible) throw new HttpError(422, `La cantidad máxima para este lote es ${disponible} (lo que tiene más el stock sin lote).`);
     const estado = nueva === 0 ? "AGOTADO" : lote.estado === "AGOTADO" ? "ACTIVO" : lote.estado;
     await tx.execute(sql`UPDATE lotes_medicamentos SET numero_lote=${numero}, fecha_vencimiento=${vence}, fecha_fabricacion=${(b.fecha_fabricacion as string) || null},
-      costo_unitario=${b.costo_unitario || lote.costo_unitario}, cantidad_actual=${nueva}, cantidad_recibida=${Math.max(n(lote.cantidad_recibida), nueva)}, estado=${estado}, updated_at=now() WHERE id=${idLote}`);
+      costo_unitario=${b.costo_unitario === undefined ? lote.costo_unitario : b.costo_unitario === "" || b.costo_unitario === null ? null : Number(b.costo_unitario)}, cantidad_actual=${nueva}, cantidad_recibida=${Math.max(n(lote.cantidad_recibida), nueva)}, estado=${estado}, updated_at=now() WHERE id=${idLote}`);
     return { numero_lote: lote.numero_lote, cantidad: lote.cantidad_actual, vence: lote.fv };
   });
   await registrarAuditoria({ idUsuario: u.id, modulo: "inventario_lotes", tabla: "lotes_medicamentos", registroId: idLote, accion: "EDITAR_LOTE", antes, despues: { numero_lote: numero, cantidad: nueva, vence }, req });
   return { success: true, message: `Lote ${numero} actualizado.` };
 }
 
-/** Sus unidades vuelven a «sin lote»; si el lote tiene historial se conserva vacío como AGOTADO. */
-export async function eliminarLoteSinLote(idProducto: number, idLote: number, req: Request, suc = 1) {
+/** Sus unidades vuelven a «sin lote». El lote no se borra: queda INACTIVO y vacío (se reactiva al volver a registrar su número). */
+export async function inactivarLoteSinLote(idProducto: number, idLote: number, req: Request, suc = 1) {
   const u = await requerir("inventario_lotes", "editar");
   const r = await enTransaccion(async (tx) => {
     const lote = (await lotesBloqueados(tx, idProducto, suc)).find((l) => l.id === idLote);
     if (!lote) throw new HttpError(404, "El lote no existe o no pertenece al producto.");
-    const [{ hay }] = rows(await tx.execute(sql`SELECT (EXISTS(SELECT 1 FROM detalle_compras WHERE id_lote=${idLote}) OR EXISTS(SELECT 1 FROM detalle_factura WHERE id_lote=${idLote})
-      OR EXISTS(SELECT 1 FROM detalle_movimiento WHERE id_lote=${idLote}) OR EXISTS(SELECT 1 FROM movimientos_inventario WHERE id_lote=${idLote})) AS hay`));
-    if (hay) await tx.execute(sql`UPDATE lotes_medicamentos SET cantidad_actual=0, estado='AGOTADO', updated_at=now() WHERE id=${idLote}`);
-    else {
-      await tx.execute(sql`DELETE FROM stock_lote WHERE id_lote=${idLote}`);
-      await tx.execute(sql`DELETE FROM lotes_medicamentos WHERE id=${idLote}`);
-    }
-    return { hay: !!hay, numero: lote.numero_lote, cantidad: lote.cantidad_actual };
+    if (["DESCARTADO", "INACTIVO"].includes(lote.estado)) throw new HttpError(422, `El lote ya está ${String(lote.estado).toLowerCase()}.`);
+    await tx.execute(sql`UPDATE stock_lote SET cantidad_disponible=0, cantidad_reservada=0, activo=false, updated_at=now() WHERE id_lote=${idLote}`);
+    await tx.execute(sql`UPDATE lotes_medicamentos SET cantidad_actual=0, estado='INACTIVO', updated_at=now() WHERE id=${idLote}`);
+    return { numero: lote.numero_lote, cantidad: lote.cantidad_actual, estado_anterior: lote.estado };
   });
-  await registrarAuditoria({ idUsuario: u.id, modulo: "inventario_lotes", tabla: "lotes_medicamentos", registroId: idLote, accion: "ELIMINAR_LOTE", antes: r, req });
-  return { success: true, con_historial: r.hay, message: r.hay ? `El lote ${r.numero} tiene historial: quedó vacío (AGOTADO) y sus ${r.cantidad} unidades volvieron a sin lote.` : `Lote ${r.numero} eliminado; sus ${r.cantidad} unidades volvieron a sin lote.` };
+  await registrarAuditoria({ idUsuario: u.id, modulo: "inventario_lotes", tabla: "lotes_medicamentos", registroId: idLote, accion: "INACTIVAR_LOTE", antes: r, req });
+  return { success: true, message: `Lote ${r.numero} inactivado; sus ${r.cantidad} unidades volvieron a sin lote.` };
 }
 
 export async function diagnosticoOrigen(suc = 1) {

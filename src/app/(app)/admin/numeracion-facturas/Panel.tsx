@@ -137,9 +137,9 @@ function Contenido({ frase }: { frase: string }) {
         <strong>Asignar número a la selección</strong> <span className="nf-chip">{sel.length} seleccionada{sel.length === 1 ? "" : "s"}</span>
         <div className="nf-asig" style={{ marginTop: 8 }}>
           <div><label>Modo</label><select value={a.modo} onChange={(e) => setA({ ...a, modo: e.target.value })}><option value="uno">Una factura → este número</option><option value="consecutivo">Varias → correlativas desde este número</option><option value="desde">Esta es la N y las siguientes van en orden</option></select></div>
-          <div><label>Número (inicial)</label><input type="number" min={1} step={1} placeholder="Ej. 284" value={a.numero} onChange={(e) => setA({ ...a, numero: e.target.value })} /></div>
-          <div style={{ gridColumn: "span 2" }}><label>Motivo (queda en el historial)</label><input maxLength={200} value={a.motivo} onChange={(e) => setA({ ...a, motivo: e.target.value })} placeholder="Ej. corregir salto de numeración" /></div>
-          <div><label>Escriba <b>{frase}</b> para confirmar</label><input autoComplete="off" value={a.conf} onChange={(e) => setA({ ...a, conf: e.target.value })} /></div>
+          <div><label>Número (inicial) *</label><input type="number" min={1} step={1} placeholder="Ej. 284" value={a.numero} onChange={(e) => setA({ ...a, numero: e.target.value })} /></div>
+          <div style={{ gridColumn: "span 2" }}><label>Motivo (queda en el historial) *</label><input maxLength={200} value={a.motivo} onChange={(e) => setA({ ...a, motivo: e.target.value })} placeholder="Ej. corregir salto de numeración" /></div>
+          <div><label>Escriba <b>{frase}</b> para confirmar *</label><input autoComplete="off" value={a.conf} onChange={(e) => setA({ ...a, conf: e.target.value })} /></div>
           <div>{a.modo === "desde" && sel.length === 1 && ini > 0 && <button className="nf-btn gris" onClick={vistaPrevia} style={{ marginRight: 6 }}>Vista previa</button>}
             <button className="nf-btn rojo" disabled={!(valido || (a.modo === "desde" && sel.length === 1 && ini > 0 && a.motivo.trim().length >= 3 && a.conf.trim() === frase))} onClick={asignar}>Asignar números</button></div>
         </div>

@@ -23,7 +23,7 @@ function Inner() {
   const filas = texto ? rows.filter((c) => [c.beneficiario, c.concepto, c.numero_comprobante].some((v) => String(v ?? "").toLowerCase().includes(texto))) : rows;
 
   async function solicitar() {
-    if (!nuevo.beneficiario || !nuevo.concepto) return alerta("Complete los campos obligatorios", "warning");
+    if (!nuevo.beneficiario.trim() || !nuevo.concepto) return alerta("Complete los campos obligatorios", "warning");
     if (!(parseFloat(nuevo.monto_fondo) > 0)) return alerta("El monto debe ser mayor a cero", "warning");
     const r = await api("/api/finanzas/caja-chica/solicitar", { method: "POST", body: nuevo });
     if (r.success) { setNuevo(null); cargar(); alerta("Solicitud registrada correctamente", "success"); } else alerta(msgErr(r), "danger");
@@ -98,9 +98,9 @@ function Inner() {
               {(c.estado === "PAGADO" || c.estado === "RECHAZADO") && <button className="fz-btn sec sm" disabled title="Finalizado"><i className="fas fa-eye" /></button>}
               <a className="fz-btn sec sm" style={{ textDecoration: "none" }} target="_blank" href={`/finanzas/imprimir/caja-chica/${c.id}`}>Imprimir</a></>])} /></div></div>
       {nuevo && <Modal titulo="Solicitar Fondo de Caja Chica" icono="fa-plus-circle" clase="prim" onClose={() => setNuevo(null)} pie={<><button className="fz-btn sec" onClick={() => setNuevo(null)}>Cancelar</button><button className="fz-btn" onClick={solicitar}><i className="fas fa-save" /> Solicitar Fondo</button></>}>
-        <div className="f"><label>Número de Comprobante</label><input placeholder="Ej: CC-001" value={nuevo.numero_comprobante} onChange={sn("numero_comprobante")} /></div>
+        <div className="f"><label>Número de Comprobante</label><input maxLength={255} placeholder="Ej: CC-001" value={nuevo.numero_comprobante} onChange={sn("numero_comprobante")} /></div>
         <div className="f"><label>Monto del Fondo (Bs.) *</label><input type="number" min="0.01" step="0.01" placeholder="0.00" value={nuevo.monto_fondo} onChange={sn("monto_fondo")} /></div>
-        <div className="f"><label>Beneficiario *</label><input placeholder="Nombre de quien recibe el fondo" value={nuevo.beneficiario} onChange={sn("beneficiario")} /></div>
+        <div className="f"><label>Beneficiario *</label><input maxLength={255} placeholder="Nombre de quien recibe el fondo" value={nuevo.beneficiario} onChange={sn("beneficiario")} /></div>
         <div className="f"><label>Concepto *</label><select value={nuevo.concepto} onChange={sn("concepto")}><option value="">Seleccionar...</option>{CONCEPTOS.map((c) => <option key={c}>{c}</option>)}</select></div>
         <div className="f"><label>Observaciones</label><textarea rows={3} placeholder="Detalles adicionales..." value={nuevo.observaciones} onChange={sn("observaciones")} /></div></Modal>}
       {accion && <Modal titulo={titulos[accion.tipo]} icono={iconos[accion.tipo]} clase="prim" onClose={() => setAccion(null)}

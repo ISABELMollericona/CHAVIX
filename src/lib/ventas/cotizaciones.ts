@@ -42,7 +42,7 @@ export async function listar(buscar?: string | null) {
 }
 
 export async function clientesPanel() {
-  const rows = await db.select().from(clientes).orderBy(clientes.nombre);
+  const rows = await db.select().from(clientes).where(eq(clientes.estado, "ACTIVO")).orderBy(clientes.nombre);
   return rows.map((c) => ({ id: c.id, tipo_documento: c.tipoDocumento, nit_ci: c.nitCi, complemento: c.complemento, nombre: c.nombre, correo: c.correo, telefono: c.telefono, estado: c.estado }));
 }
 

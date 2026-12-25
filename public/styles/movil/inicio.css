@@ -2,7 +2,7 @@
 @media (hover: none) and (pointer: coarse) and (max-width: 900px),
        (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
   .CHAVIX-content .inicio-container { padding: 12px; max-width: 100%; box-sizing: border-box; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-  .CHAVIX-content .inicio-banner { padding: 16px; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; justify-content: center; text-align: center; }
+  .CHAVIX-content .inicio-banner { padding: 16px; gap: 12px; margin-bottom: 16px; flex-direction: row; flex-wrap: wrap; justify-content: center; text-align: center; }
   .CHAVIX-content .inicio-banner-icon { width: 52px; height: 52px; font-size: 24px; }
   .CHAVIX-content .inicio-banner-text { min-width: 0; flex: 1 1 200px; }
   .CHAVIX-content .inicio-banner-text h2 { font-size: 18px; overflow-wrap: anywhere; }

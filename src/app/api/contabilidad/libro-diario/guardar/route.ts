@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { dbTx } from "@/db/tx";
 import { libroDiario, detalleLibroDiario } from "@/db/schema";
@@ -22,24 +22,25 @@ export async function POST(req: Request) {
 
     const totalDebe = detalles.reduce((s, d) => s + n(d.debe), 0), totalHaber = detalles.reduce((s, d) => s + n(d.haber), 0);
     if (Math.abs(totalDebe - totalHaber) > 0.01)
-      return err(`El asiento no cuadra. Debe ($${totalDebe.toFixed(2)}) ≠ Haber ($${totalHaber.toFixed(2)})`, 422);
+      return err(`El asiento no cuadra. Debe (Bs ${totalDebe.toFixed(2)}) ≠ Haber (Bs ${totalHaber.toFixed(2)})`, 422);
 
     try {
       const out = await dbTx().transaction(async (tx) => {
         const campos = {
           fecha: String(b.fecha), glosa: String(b.glosa), tipoAsiento: String(b.tipo_asiento ?? "DIARIO"),
           documentoReferencia: str(b.documento_referencia), totalDebe: String(totalDebe), totalHaber: String(totalHaber),
-          estado: String(b.estado ?? "BORRADOR"), updatedAt: new Date(),
+          estado: "BORRADOR", updatedAt: new Date(),
         };
         let id: number, mensaje: string, antes: unknown = undefined;
         if (b.id) {
           id = Number(b.id);
           const [a] = await tx.select().from(libroDiario).where(eq(libroDiario.id, id)).for("update");
           if (!a) throw new Corte(err("Asiento no encontrado", 404));
-          if (a.estado === "APROBADO") throw new Corte(err("No se puede modificar un asiento aprobado", 422));
+          if (a.estado !== "BORRADOR") throw new Corte(err(`No se puede modificar un asiento ${a.estado.toLowerCase()}`, 422));
           antes = a;
           await tx.update(libroDiario).set(campos).where(eq(libroDiario.id, id));
-          await tx.delete(detalleLibroDiario).where(eq(detalleLibroDiario.idAsiento, id));
+          // Las líneas anteriores se inactivan (no se borran) y se insertan las nuevas.
+          await tx.update(detalleLibroDiario).set({ activo: false, updatedAt: new Date() }).where(and(eq(detalleLibroDiario.idAsiento, id), eq(detalleLibroDiario.activo, true)));
           mensaje = "Asiento actualizado correctamente";
         } else {
           const numero = await siguienteNumeroAsiento(tx);

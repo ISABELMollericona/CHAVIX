@@ -3,7 +3,7 @@
 
 const r2 = n => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'tx-' + Date.now() + '-' + Math.random().toString(16).slice(2));
-const hoyISO = () => new Date().toISOString().slice(0, 10);
+const hoyISO = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }; // fecha local (con UTC, de noche salía la de mañana)
 const FALLO_PERMISO = 'No tiene permiso para esta función. Pida acceso al administrador.';
 
 async function apiPost(path, body, method = 'POST') {
@@ -116,7 +116,7 @@ async function viewCarrito() {
       <label>Cliente</label><div class="row" id="b-cli" style="margin:0"><div class="main"><div class="t">${esc(c.cliente.nombre)}</div><div class="s">${esc(c.cliente.nit || 'Sin NIT/CI')}</div></div><span class="chev">Cambiar ${ico('right')}</span></div>
       <label>Descuento</label><div style="display:flex;gap:8px"><input class="input" id="dv" type="number" inputmode="decimal" min="0" step="0.01" value="${c.dv || ''}" placeholder="0"><select class="input" id="dt" style="max-width:90px"><option value="%" ${c.dt === '%' ? 'selected' : ''}>%</option><option value="BS" ${c.dt === 'BS' ? 'selected' : ''}>Bs</option></select></div>
       <label>Forma de pago</label><div class="tabs" style="flex-wrap:wrap">${metodos.map(([k, l]) => `<button data-mt="${k}" class="${c.metodo === k ? 'on' : ''}" style="min-width:45%">${l}</button>`).join('')}</div>
-      ${c.metodo === 'tarjeta' ? `<label>N° de tarjeta (solo primeros y últimos 4 dígitos se usan)</label><input class="input" id="tj" inputmode="numeric" maxlength="19" value="${esc(c.tarjeta)}" placeholder="0000 0000 0000 0000">` : ''}
+      ${c.metodo === 'tarjeta' ? `<label>N° de tarjeta * (solo primeros y últimos 4 dígitos se usan)</label><input class="input" id="tj" inputmode="numeric" maxlength="19" value="${esc(c.tarjeta)}" placeholder="0000 0000 0000 0000">` : ''}
       ${c.metodo === 'efectivo' ? `<label>Efectivo recibido (opcional)</label><input class="input" id="rec" type="number" inputmode="decimal" min="0" step="0.01"><div class="s" id="cambio" style="margin-top:6px;color:var(--mut)"></div>` : ''}
       <dl class="kv" style="margin-top:16px"><dt>Subtotal</dt><dd>${bs(t.bruto)}</dd><dt>Descuento</dt><dd>- ${bs(t.desc)}</dd></dl>
       <div class="sec" style="margin:10px 0 0"><h2>Total</h2><div class="big">${bs(t.total)}</div></div>
@@ -142,9 +142,9 @@ function elegirCliente(alElegir) {
   ov.innerHTML = `<div class="sheet-in"><div class="search" style="top:0"><input class="input" id="cq" placeholder="NIT / CI o nombre" autocomplete="off"><button class="btn ghost" id="cx">${ico('x')}</button></div>
     <div id="cl" class="list"></div>
     <details style="margin-top:12px"><summary class="link">Registrar cliente nuevo</summary>
-      <label>Tipo de documento</label><select class="input" id="n-td"><option value="CI">CI</option><option value="NIT">NIT</option><option value="PAS">Pasaporte</option><option value="CEX">Cédula extranjera</option><option value="OD">Otro documento</option></select>
-      <label>NIT / CI</label><input class="input" id="n-ci" inputmode="numeric"><label>Complemento (opcional)</label><input class="input" id="n-co" maxlength="2">
-      <label>Nombre o razón social</label><input class="input" id="n-no"><label>Correo (opcional)</label><input class="input" id="n-em" type="email">
+      <label>Tipo de documento *</label><select class="input" id="n-td"><option value="CI">CI</option><option value="NIT">NIT</option><option value="PAS">Pasaporte</option><option value="CEX">Cédula extranjera</option><option value="OD">Otro documento</option></select>
+      <label>NIT / CI *</label><input class="input" id="n-ci" inputmode="numeric"><label>Complemento (opcional)</label><input class="input" id="n-co" maxlength="2">
+      <label>Nombre o razón social *</label><input class="input" id="n-no"><label>Correo (opcional)</label><input class="input" id="n-em" type="email">
       <div class="err" id="n-e"></div><button class="btn block" id="n-go">Guardar y usar</button></details></div>`;
   document.body.appendChild(ov);
   const cerrar = () => ov.remove(); $('#cx', ov).onclick = cerrar;
@@ -294,14 +294,14 @@ function viewCompraNueva() {
   const app = $('#app'); const d = draftCompra();
   const tot = () => r2(d.items.reduce((a, i) => a + i.cantidad * i.costo, 0) - (+d.desc || 0));
   app.innerHTML = shell('compras', 'Nueva compra', `<button class="back" onclick="location.hash='#/compras'">${ico('left')} Volver</button><div class="two">
-    <div class="card"><label>Proveedor</label><div class="row" id="b-prov" style="margin:0"><div class="main"><div class="t">${esc(d.prov?.nombre_fiscal || 'Seleccionar proveedor')}</div><div class="s">${esc(d.prov?.numero_documento || '')}</div></div><span class="chev">${ico('right')}</span></div>
+    <div class="card"><label>Proveedor *</label><div class="row" id="b-prov" style="margin:0"><div class="main"><div class="t">${esc(d.prov?.nombre_fiscal || 'Seleccionar proveedor')}</div><div class="s">${esc(d.prov?.numero_documento || '')}</div></div><span class="chev">${ico('right')}</span></div>
       <label>N° de factura</label><input class="input" id="c-nro" value="${esc(d.nro)}"><label>Fecha de factura</label><input class="input" id="c-fecha" type="date" value="${esc(d.fecha)}">
       <label>Descuento (Bs)</label><input class="input" id="c-desc" type="number" inputmode="decimal" min="0" step="0.01" value="${d.desc || ''}"><label>Glosa (opcional)</label><input class="input" id="c-glosa" value="${esc(d.glosa)}"></div>
-    <div><div class="sec" style="margin-top:0"><h2>Artículos (${d.items.length})</h2><a href="#" id="b-add">${ico('plus')} Agregar</a></div>
+    <div><div class="sec" style="margin-top:0"><h2>Artículos * (${d.items.length})</h2><a href="#" id="b-add">${ico('plus')} Agregar</a></div>
       <div class="list" id="c-items">${d.items.map((i, k) => `<div class="row" style="flex-wrap:wrap"><div class="main" style="flex:1 1 100%"><div class="t">${esc(i.nombre)}</div></div>
-        <input class="input mini" data-f="cantidad" data-k="${k}" type="number" inputmode="numeric" min="1" value="${i.cantidad}" aria-label="Cantidad">
-        <input class="input mini" data-f="costo" data-k="${k}" type="number" inputmode="decimal" min="0" step="0.01" value="${i.costo}" aria-label="Costo unitario">
-        <input class="input mini" data-f="lote" data-k="${k}" placeholder="Lote" value="${esc(i.lote || '')}"><input class="input mini" data-f="vence" data-k="${k}" type="date" value="${esc(i.vence || '')}" aria-label="Vencimiento">
+        <label class="mini-l">Cantidad *<input class="input mini" data-f="cantidad" data-k="${k}" type="number" inputmode="numeric" min="1" value="${i.cantidad}"></label>
+        <label class="mini-l">Costo unit. *<input class="input mini" data-f="costo" data-k="${k}" type="number" inputmode="decimal" min="0" step="0.01" value="${i.costo}"></label>
+        <label class="mini-l">Lote *<input class="input mini" data-f="lote" data-k="${k}" value="${esc(i.lote || '')}"></label><label class="mini-l">Vence *<input class="input mini" data-f="vence" data-k="${k}" type="date" value="${esc(i.vence || '')}"></label>
         <button class="btn ghost" data-del="${k}" style="padding:8px 12px" aria-label="Quitar">${ico('trash')}</button></div>`).join('') || '<div class="empty">Agregue artículos</div>'}</div>
       <div class="card" style="margin-top:12px"><div class="sec" style="margin:0"><h2>Total</h2><div class="big" id="c-tot">${bs(tot())}</div></div><div class="err" id="c-e"></div><button class="btn block" id="c-go">Registrar compra</button></div></div></div>`);
   bindShell();
@@ -316,7 +316,7 @@ function viewCompraNueva() {
     if (!d.prov) return (e.textContent = 'Seleccione un proveedor.');
     if (!d.items.length) return (e.textContent = 'Agregue al menos un artículo.');
     if (d.items.some(i => !(i.cantidad >= 1) || !(i.costo >= 0))) return (e.textContent = 'Revise cantidades y costos.');
-    if (d.items.some(i => !!i.lote !== !!i.vence)) return (e.textContent = 'Cada lote necesita número y vencimiento (o ninguno).');
+    if (d.items.some(i => !String(i.lote || '').trim() || !i.vence)) return (e.textContent = 'Cada artículo necesita número de lote y fecha de vencimiento.');
     $('#c-go').disabled = true;
     try {
       const r = await apiPost('/compras/registro/guardar', {

@@ -141,7 +141,7 @@ export default function Pedidos() {
         <div className="cz-bar" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, background: "var(--primary, #1a7f8e)", color: "#fff", padding: "6px 12px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <b>Pedido: {arts.length}</b><span>Proveedor</span>
-            <input value={prov} onChange={(e) => setProv(e.target.value)} style={{ ...box, width: 220, maxWidth: "100%" }} />
+            <input maxLength={255} value={prov} onChange={(e) => setProv(e.target.value)} style={{ ...box, width: 220, maxWidth: "100%" }} />
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <button title="Guardar" onClick={guardar} disabled={guardando} style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", fontSize: "1.1rem" }}><i className="fa fa-save" aria-hidden="true" /></button>
@@ -153,7 +153,7 @@ export default function Pedidos() {
         </div>
         <div className="ped-arts" style={{ flex: 1, overflow: "auto", minHeight: 0 }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead><tr>{["Nombre Comercial", "Marca", "Cantidad Total", "Precio Unit.", "Precio Total", "P.Unit Venta", "Existencia", "Existencia Total", "☐", "Eliminar"].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
+            <thead><tr>{["Nombre Comercial", "Marca", "Cantidad Total", "Precio Unit.", "Precio Total", "P.Unit Venta", "Existencia", "Existencia Total", "☐", "Quitar"].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
             <tbody>{arts.map((a, i) => (
               <tr key={a.id}>
                 <td style={td}>{a.nombre}</td><td style={td}>{a.marca}</td>
@@ -161,7 +161,7 @@ export default function Pedidos() {
                 <td style={td}><Num valor={a.precioUnit} step="0.01" onOk={(n) => upd(i, { precioUnit: Math.max(0, n || 0) })} /></td>
                 <td style={num}>{money(a.cantidad * a.precioUnit)}</td><td style={num}>{money(a.precioVenta)}</td><td style={num}>{a.existencia}</td><td style={num}>{a.existenciaTotal}</td>
                 <td style={{ ...td, textAlign: "center" }}><input type="checkbox" checked={!!a.checked} onChange={(e) => upd(i, { checked: e.target.checked })} /></td>
-                <td style={{ ...td, textAlign: "center" }}><button aria-label="Eliminar" onClick={() => setArts(arts.filter((_, j) => j !== i))} style={{ background: "none", border: "none", cursor: "pointer" }}>🗑️</button></td>
+                <td style={{ ...td, textAlign: "center" }}><button aria-label="Quitar" onClick={() => setArts(arts.filter((_, j) => j !== i))} style={{ background: "none", border: "none", cursor: "pointer" }}>🗑️</button></td>
               </tr>))}</tbody>
           </table>
         </div>

@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { db } from "@/db";
 import { usuarios, dispositivosMoviles, sucursalUsuario } from "@/db/schema";
@@ -27,7 +27,7 @@ const datosUsuario = (u: UsuarioMovil) => ({ id: u.id, nombre: nombreUsuario(u),
 /** Equivale al scope deSucursal(): con multisucursal activo, solo las sucursales asignadas al usuario. */
 async function sucFiltro(uid: number, col: string): Promise<SQL> {
   if (!(await multisucursalHabilitado())) return sql``;
-  const r = await db.select({ s: sucursalUsuario.sucursalId }).from(sucursalUsuario).where(eq(sucursalUsuario.usuarioId, uid));
+  const r = await db.select({ s: sucursalUsuario.sucursalId }).from(sucursalUsuario).where(sql`${sucursalUsuario.usuarioId} = ${uid} AND ${sucursalUsuario.activo}`);
   if (!r.length) return sql``;
   return sql` AND ${sql.raw(col)} IN (${sql.join(r.map((x) => sql`${x.s}`), sql`, `)})`;
 }
@@ -89,7 +89,7 @@ export async function dispositivoMio(c: Ctx) {
 }
 export async function dispositivos(c: Ctx) {
   const no = soloAdmin(c); if (no) return no;
-  const d = await db.select().from(dispositivosMoviles).orderBy(sql`ultimo_acceso DESC NULLS LAST`);
+  const d = await db.select().from(dispositivosMoviles).where(ne(dispositivosMoviles.estado, "INACTIVO")).orderBy(sql`ultimo_acceso DESC NULLS LAST`);
   return json({ ok: true, max: Number(process.env.LICENCIA_MOVIL_MAX ?? 5) || 5, dispositivos: d.map((x) => ({
     id: x.id, codigo: x.codigo, nombre: x.nombre, plataforma: x.plataforma, estado: x.estado, ip: x.ip, ultimo_usuario: x.ultimoUsuario,
     activado_en: x.activadoEn, ultimo_acceso: x.ultimoAcceso, licencia_ok: x.licenciaOk, licencia_msg: x.licenciaMsg })) });
@@ -98,12 +98,12 @@ export async function dispositivoAccion(c: Ctx) {
   const no = soloAdmin(c); if (no) return no;
   const id = Number(c.p[0]), accion = c.p[1];
   const propio = await registroDispositivo(c.req.headers.get("x-device-id") ?? "");
-  if (propio && propio.id === id && ["bloquear", "eliminar"].includes(accion)) return msg("No puede bloquear ni eliminar el dispositivo que está usando ahora.", 422);
-  const [d] = await db.select().from(dispositivosMoviles).where(eq(dispositivosMoviles.id, id));
+  if (propio && propio.id === id && ["bloquear", "inactivar"].includes(accion)) return msg("No puede bloquear ni inactivar el dispositivo que está usando ahora.", 422);
+  const [d] = await db.select().from(dispositivosMoviles).where(and(eq(dispositivosMoviles.id, id), ne(dispositivosMoviles.estado, "INACTIVO")));
   let r: { ok: boolean; mensaje: string };
   if (accion === "aprobar") r = await aprobarDispositivo(id);
   else if (!d) r = { ok: false, mensaje: "Dispositivo no encontrado." };
-  else if (accion === "eliminar") { await db.delete(dispositivosMoviles).where(eq(dispositivosMoviles.id, id)); r = { ok: true, mensaje: "Listo." }; }
+  else if (accion === "inactivar") { await db.update(dispositivosMoviles).set({ estado: "INACTIVO", updatedAt: new Date() }).where(eq(dispositivosMoviles.id, id)); r = { ok: true, mensaje: "Dispositivo inactivado." }; }
   else { await db.update(dispositivosMoviles).set({ estado: accion === "bloquear" ? "BLOQUEADO" : "ACTIVO", updatedAt: new Date() }).where(eq(dispositivosMoviles.id, id)); r = { ok: true, mensaje: "Listo." }; }
   if (r.ok || d) await registrarAuditoria({ idUsuario: c.usuario.id, modulo: "movil", tabla: "dispositivos_moviles", registroId: id, accion: `DISPOSITIVO_${accion.toUpperCase()}`, antes: d, despues: { accion }, req: c.req });
   return json({ ok: r.ok, message: r.mensaje }, r.ok ? 200 : accion === "aprobar" ? 422 : 404);
@@ -246,7 +246,7 @@ export async function devolucionDisponible(c: Ctx) {
   const usadas = await filas(sql`SELECT id_producto, SUM(CASE WHEN estado = 'PENDIENTE_AUTORIZACION' THEN cantidad ELSE COALESCE(cantidad_aprobada, cantidad) END)::int AS u
     FROM devoluciones_ventas WHERE id_factura = ${id} AND estado IN ('PENDIENTE_AUTORIZACION','AUTORIZADA','FINALIZADA') GROUP BY id_producto`);
   const notas = await filas(sql`SELECT d.id_producto, SUM(d.cantidad) AS c FROM detalle_notas_credito_debito d JOIN notas_credito_debito n ON n.id = d.id_nota
-    WHERE d.seccion = 'DEVOLUCION' AND n.id_factura = ${id} AND (n.estado IS NULL OR n.estado <> 'GENERADA') AND (n.estado_siat IS NULL OR n.estado_siat <> 'ANULADA') GROUP BY d.id_producto`);
+    WHERE d.seccion = 'DEVOLUCION' AND d.activo AND n.id_factura = ${id} AND (n.estado IS NULL OR n.estado <> 'GENERADA') AND (n.estado_siat IS NULL OR n.estado_siat <> 'ANULADA') GROUP BY d.id_producto`);
   const mu = new Map(usadas.map((x) => [x.id_producto, N(x.u)])), mn = new Map(notas.map((x) => [x.id_producto, N(x.c)]));
   return json({ ok: true, estado: f.estado, numero: f.numero_factura, lineas: lineas.map((l) => ({ id_producto: l.id_producto, nombre: nombreProducto(l.Nombre_comercial, l.Concentracion),
     vendida: Math.trunc(N(l.vendida)), disponible: Math.max(0, Math.trunc(N(l.vendida)) - (mu.get(l.id_producto) ?? 0) - Math.round(mn.get(l.id_producto) ?? 0)) })) });
@@ -255,14 +255,14 @@ export async function devolucionDisponible(c: Ctx) {
 export async function nota(c: Ctx) {
   const [n] = await filas(sql`SELECT * FROM notas_credito_debito WHERE id = ${Number(c.p[0])}`);
   if (!n) return json({ error: "Nota no encontrada" }, 404);
-  const det = await filas(sql`SELECT d.seccion, d.cantidad, d.precio_unitario, d.sub_total, p."Nombre_comercial", p."Concentracion" FROM detalle_notas_credito_debito d LEFT JOIN productos p ON p.id = d.id_producto WHERE d.id_nota = ${n.id} ORDER BY d.id`);
+  const det = await filas(sql`SELECT d.seccion, d.cantidad, d.precio_unitario, d.sub_total, p."Nombre_comercial", p."Concentracion" FROM detalle_notas_credito_debito d LEFT JOIN productos p ON p.id = d.id_producto WHERE d.id_nota = ${n.id} AND d.activo ORDER BY d.id`);
   return json({ ...n, detalles: det.map((d) => ({ seccion: d.seccion, nombre_comercial: nombreProducto(d.Nombre_comercial ?? "Producto", d.Concentracion), cantidad: N(d.cantidad), precio_unitario: N(d.precio_unitario), sub_total: N(d.sub_total) })) });
 }
 
 export async function catalogos() {
   const act = (t: string) => filas(sql`SELECT id, nombre FROM ${sql.raw(t)} WHERE estado IN ('ACTIVO','1') ORDER BY nombre`);
   return json({ ok: true, marcas: await act("marca"), laboratorios: await act("laboratorios"), formas: await act("forma_farmaceutica"), unidades: await act("unidad_medida"), categorias: await act("categoria"),
-    subcategorias: await filas(sql`SELECT s.id, s.nombre, c.nombre AS categoria FROM subcategoria s JOIN categoria c ON c.id = s.id_categoria WHERE s.estado = 'ACTIVO' ORDER BY c.nombre, s.nombre`) });
+    subcategorias: await filas(sql`SELECT s.id, s.nombre, s.id_categoria, c.nombre AS categoria FROM subcategoria s JOIN categoria c ON c.id = s.id_categoria WHERE s.estado = 'ACTIVO' AND c.estado = 'ACTIVO' ORDER BY c.nombre, s.nombre`) });
 }
 
 export async function productoEditar(c: Ctx) {
@@ -270,7 +270,7 @@ export async function productoEditar(c: Ctx) {
   if (!p) return msg("Producto no encontrado.", 404);
   const campos = { codigo: p.codigo, Nombre_comercial: p.Nombre_comercial, Nombre_generico: p.Nombre_generico, Concentracion: p.Concentracion, Presentacion: p.Presentacion,
     Accion_terapeutica: p.Accion_terapeutica, Cod_barrras: p.Cod_barrras, registro_sanitario: p.registro_sanitario, id_marca: p.id_marca, id_laboratorio: p.id_laboratorio,
-    id_forma_farmaceutica: p.id_forma_farmaceutica, id_unidad_medida: p.id_unidad_medida, id_subcategoria: p.id_subcategoria, Precio_compra: p.Precio_compra, Precio_venta: p.Precio_venta,
+    id_forma_farmaceutica: p.id_forma_farmaceutica, id_unidad_medida: p.id_unidad_medida, id_subcategoria: p.id_subcategoria, id_categoria: p.id_categoria, Precio_compra: p.Precio_compra, Precio_venta: p.Precio_venta,
     Margen_utilidad: p.Margen_utilidad, cod_impuestos_nacionales: p.cod_impuestos_nacionales, producto_impuestos: p.producto_impuestos, codigo_actividad: p.codigo_actividad,
     codigo_producto_sin: p.codigo_producto_sin, Cod_nandina: p.Cod_nandina, Cantidad_minima_pedido: p.Cant_minima_pedido, Cantidad_maxima_inventario: p.Cant_max_inventario,
     Cantidad_minima_inventario: p.Cant_min_inventario, Tiempo_sin_movimiento: p.Tiempo_sin_movimiento, Alerta_caducidad_dias: p.Alerta_caducidad_dias };
@@ -322,7 +322,7 @@ export async function siatCodigo(c: Ctx) {
   const k = `movil-siat-codigo:${c.usuario.id}`;
   if (await limiteExcedido(k, 6)) return msg("Demasiadas solicitudes. Espere unos minutos.", 429);
   await limiteGolpe(k, 900);
-  const r = await enviarCodigo("siat", String(c.usuario.id), "Código para acciones de contingencia SIAT", `<p>Habilita por 10 minutos las <b>acciones de contingencia de SIAT</b> (registrar eventos, generar, enviar y eliminar paquetes) desde la app móvil.</p><p>Usuario: <b>${c.usuario.nombre}</b></p>`, ipDe(c.req));
+  const r = await enviarCodigo("siat", String(c.usuario.id), "Código para acciones de contingencia SIAT", `<p>Habilita por 10 minutos las <b>acciones de contingencia de SIAT</b> (registrar eventos, generar, enviar e inactivar paquetes) desde la app móvil.</p><p>Usuario: <b>${c.usuario.nombre}</b></p>`, ipDe(c.req));
   return json({ ok: r.ok, message: r.mensaje, ...(r.espera ? { espera: r.espera } : {}) }, r.ok ? 200 : 422);
 }
 export async function siatVerificar(c: Ctx) {

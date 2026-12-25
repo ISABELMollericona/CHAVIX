@@ -26,7 +26,9 @@ export async function PUT(req: Request, ctx: { params: Promise<{ sucursal: strin
   const [s] = await db.select().from(sucursales).where(eq(sucursales.id, id));
   if (!s) return NextResponse.json({ message: "Sucursal no encontrada." }, { status: 404 });
   const b = await leerJson(req);
-  if (b.tipo === undefined) b.tipo = s.tipo ?? "SUCURSAL";
+  // Lo que no llega en la petición se conserva.
+  for (const [k, v] of Object.entries({ nombre: s.nombre, tipo: s.tipo ?? "SUCURSAL", codigo_sin: s.codigoSin, direccion: s.direccion, telefono: s.telefono, municipio: s.municipio }))
+    if (b[k] === undefined) b[k] = v;
   const v = await validarSucursal(b, id);
   if ("errors" in v) return validacion(v.errors!);
   const datos: typeof v.datos & { estado?: number } = { ...v.datos! };

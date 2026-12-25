@@ -135,6 +135,7 @@ export const sinCatalogos = pgTable("sin_catalogos", {
   catalogo: varchar("catalogo", { length: 100 }).notNull(),
   codigo: varchar("codigo", { length: 100 }).notNull(),
   descripcion: text("descripcion").default("").notNull(),
+  activo: boolean("activo").default(true).notNull(),
   ...tsAuto(),
 }, (t) => [uniqueIndex("sin_catalogos_cat_cod_uq").on(t.catalogo, t.codigo)]);
 
@@ -253,6 +254,7 @@ export const detalleFactura = pgTable("detalle_factura", {
 export const siatEventos = pgTable("siat_eventos", {
   id: bigserial("id", { mode: "number" }).primaryKey(),
   codigoEvento: smallint("codigo_evento").notNull(),
+  codigoPuntoVenta: smallint("codigo_punto_venta"), // null en eventos anteriores
   descripcion: varchar("descripcion", { length: 255 }).notNull(),
   fechaInicioEvento: ts("fecha_inicio_evento").notNull(),
   fechaFinEvento: ts("fecha_fin_evento"),
@@ -441,6 +443,7 @@ export const detalleNotasCreditoDebito = pgTable("detalle_notas_credito_debito",
   subTotal: money("sub_total"),
   vencimiento: varchar("vencimiento", { length: 30 }),
   existencia: money("existencia"),
+  activo: boolean("activo").default(true).notNull(), // false = línea reemplazada al editar la nota
   ...tsAuto(),
 });
 

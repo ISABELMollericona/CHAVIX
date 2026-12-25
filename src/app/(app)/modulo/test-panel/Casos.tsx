@@ -39,7 +39,7 @@ export default function Casos() {
 
   const preparar = async (accion: "generar" | "reintegrar") => {
     const pregunta = accion === "generar" ? "¿Crear las facturas de prueba que falten? Quedan en la base como pendientes de SIAT."
-      : "¿Eliminar los casos que nunca se enviaron al SIAT y regenerarlos desde cero?";
+      : "¿Anular los casos que nunca se enviaron al SIAT y generarlos de nuevo?";
     if (!await confirm(pregunta)) return;
     setBusy(true); setMsg("Generando casos… puede tardar varios minutos.");
     const r = await api(accion, {});

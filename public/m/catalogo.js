@@ -22,17 +22,19 @@ async function viewProductoForm(id) {
   let cat, ed = null;
   try { cat = await api('/catalogos'); if (!nuevo) ed = await api(`/productos/${encodeURIComponent(id)}/editar`); } catch (e) { app.innerHTML = shell('productos', titulo, errBox(e.message)); return bindShell(); }
   const c = ed ? ed.campos : {}; const fl = ed ? ed.flags : { Control_inventario: 1, mostrar_en_tienda: 1 };
-  const opt = (lista, sel, vacio) => `<option value="">${vacio}</option>` + lista.map(x => `<option value="${x.id}" ${String(x.id) === String(sel) ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('');
+  // si el valor guardado ya está inactivo no viene en la lista: se conserva para no borrarlo al guardar
+  const actual = (lista, sel) => sel && !lista.some(x => String(x.id) === String(sel)) ? `<option value="${esc(String(sel))}" selected>(inactivo)</option>` : '';
+  const opt = (lista, sel, vacio) => `<option value="">${vacio}</option>` + actual(lista, sel) + lista.map(x => `<option value="${x.id}" ${String(x.id) === String(sel) ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('');
   const inp = (n, l, tipo = 'text', extra = '') => `<label>${l}</label><input class="input" data-f="${n}" type="${tipo}" ${tipo === 'number' ? 'inputmode="decimal" step="any" min="0"' : ''} value="${esc(num0(c[n]))}" ${extra}>`;
   const flag = (k, l) => `<label class="chk"><input type="checkbox" data-fl="${k}" ${fl[k] ? 'checked' : ''}> ${l}</label>`;
   app.innerHTML = shell('productos', titulo, `<button class="back" onclick="history.back()">${ico('left')} Volver</button><div class="two">
     <div class="card"><h2 style="margin-bottom:6px">Datos del producto</h2>
       ${inp('codigo', 'Código *', 'text', 'maxlength="25"')}${inp('Nombre_comercial', 'Nombre comercial *')}${inp('Nombre_generico', 'Nombre genérico')}${inp('Concentracion', 'Concentración')}${inp('Presentacion', 'Presentación')}${inp('Cod_barrras', 'Código de barras', 'text', 'maxlength="45"')}
-      <label>Marca (línea) *</label><select class="input" data-f="id_marca">${opt(cat.marcas, c.id_marca, '— Sin marca —')}</select>
-      <label>Laboratorio</label><select class="input" data-f="id_laboratorio">${opt(cat.laboratorios, c.id_laboratorio, '— Sin laboratorio —')}</select>
+      <label>Marca (línea) * <small>(o laboratorio)</small></label><select class="input" data-f="id_marca">${opt(cat.marcas, c.id_marca, '— Sin marca —')}</select>
+      <label>Laboratorio * <small>(o marca)</small></label><select class="input" data-f="id_laboratorio">${opt(cat.laboratorios, c.id_laboratorio, '— Sin laboratorio —')}</select>
       <label>Forma farmacéutica</label><select class="input" data-f="id_forma_farmaceutica">${opt(cat.formas, c.id_forma_farmaceutica, '— Seleccionar —')}</select>
       <label>Unidad de medida</label><select class="input" data-f="id_unidad_medida">${opt(cat.unidades, c.id_unidad_medida, '— Seleccionar —')}</select>
-      <label>Subcategoría</label><select class="input" data-f="id_subcategoria"><option value="">— Seleccionar —</option>${cat.subcategorias.map(x => `<option value="${x.id}" ${String(x.id) === String(c.id_subcategoria) ? 'selected' : ''}>${esc(x.categoria)} › ${esc(x.nombre)}</option>`).join('')}</select></div>
+      <label>Subcategoría</label><select class="input" data-f="id_subcategoria"><option value="">— Seleccionar —</option>${actual(cat.subcategorias, c.id_subcategoria)}${cat.subcategorias.map(x => `<option value="${x.id}" ${String(x.id) === String(c.id_subcategoria) ? 'selected' : ''}>${esc(x.categoria)} › ${esc(x.nombre)}</option>`).join('')}</select></div>
     <div class="card"><h2 style="margin-bottom:6px">Precios y stock</h2>
       ${inp('Precio_compra', 'Precio de compra (Bs)', 'number')}${inp('Precio_venta', 'Precio de venta (Bs)', 'number')}
       ${inp('Cantidad_minima_inventario', 'Stock mínimo (alerta)', 'number', 'step="1"')}${inp('Cantidad_maxima_inventario', 'Stock máximo', 'number', 'step="1"')}${inp('Alerta_caducidad_dias', 'Alerta de vencimiento (días)', 'number', 'step="1"')}
@@ -47,7 +49,7 @@ async function viewProductoForm(id) {
     const bc = document.createElement('button'); bc.type = 'button'; bc.className = 'link'; bc.textContent = '＋ Nueva categoría'; bc.style.cssText = 'display:inline-block;margin:4px 14px 0 0';
     const bs2 = document.createElement('button'); bs2.type = 'button'; bs2.className = 'link'; bs2.textContent = '＋ Nueva subcategoría'; bs2.style.cssText = 'display:inline-block;margin:4px 0 0';
     selSub.insertAdjacentElement('afterend', bs2); selSub.insertAdjacentElement('afterend', bc);
-    const recargarSub = async nombre => { const c2 = await api('/catalogos'); selSub.innerHTML = '<option value="">— Seleccionar —</option>' + c2.subcategorias.map(x => `<option value="${x.id}">${esc(x.categoria)} › ${esc(x.nombre)}</option>`).join(''); const n = nombre && c2.subcategorias.find(x => x.nombre.toLowerCase() === nombre.toLowerCase()); if (n) selSub.value = n.id; return c2; };
+    const recargarSub = async nombre => { const c2 = await api('/catalogos'); cat.subcategorias = c2.subcategorias; selSub.innerHTML = '<option value="">— Seleccionar —</option>' + c2.subcategorias.map(x => `<option value="${x.id}">${esc(x.categoria)} › ${esc(x.nombre)}</option>`).join(''); const n = nombre && c2.subcategorias.find(x => x.nombre.toLowerCase() === nombre.toLowerCase()); if (n) selSub.value = n.id; return c2; };
     bc.onclick = () => hojaForm('Nueva categoría', [{ n: 'nombre', l: 'Nombre', req: true }], 'Crear', async d => { await apiPost('/catalogos/categoria', { nombre: d.nombre.trim() }); toast('Categoría creada: ' + d.nombre.trim()); });
     bs2.onclick = async () => { let c2; try { c2 = await api('/catalogos'); } catch (e) { return toast(msgError(e)); } hojaForm('Nueva subcategoría', [{ n: 'id_categoria', l: 'Categoría', t: 'select', req: true, opts: [['', '— Seleccionar —'], ...c2.categorias.map(x => [x.id, x.nombre])] }, { n: 'nombre', l: 'Nombre', req: true }], 'Crear', async d => { await apiPost('/catalogos/subcategoria', { id_categoria: +d.id_categoria, nombre: d.nombre.trim() }); await recargarSub(d.nombre.trim()); toast('Subcategoría creada'); }); };
   }
@@ -65,16 +67,20 @@ async function viewProductoForm(id) {
   $('#pf-go').onclick = async () => {
     const e = $('#pf-e'); e.textContent = '';
     const body = { ...c }; // se conserva todo lo que el móvil no muestra (datos fiscales, etc.)
-    app.querySelectorAll('[data-f]').forEach(i => { body[i.dataset.f] = i.value === '' ? null : i.value; });
+    const enForm = new Set();
+    app.querySelectorAll('[data-f]').forEach(i => { body[i.dataset.f] = i.value; enForm.add(i.dataset.f); }); // vacío = '' para poder borrar un dato opcional
     if (!String(body.codigo || '').trim() || !String(body.Nombre_comercial || '').trim()) return (e.textContent = 'Código y nombre comercial son obligatorios.');
     if (!body.id_marca && !body.id_laboratorio) return (e.textContent = 'Elija una marca o un laboratorio.');
     if (+body.Precio_venta > 0 && +body.Precio_compra > 0) body.Margen_utilidad = Math.round(((+body.Precio_venta - +body.Precio_compra) / +body.Precio_compra) * 10000) / 100;
-    // Los "checkbox" de CHAVIX se activan solo con que la clave exista: se envían únicamente los marcados.
+    // Se envían todas las casillas (1/0): al editar, lo que no llega el servidor no lo toca y no se podría desmarcar.
     ['Control_inventario', 'Receta_medica', 'Medicamento_controlado', 'Favorito', 'Granel', 'Solo_compra', 'mostrar_en_tienda'].forEach(k => delete body[k]);
-    app.querySelectorAll('[data-fl]').forEach(i => { if (i.checked) body[i.dataset.fl] = 1; });
+    app.querySelectorAll('[data-fl]').forEach(i => { body[i.dataset.fl] = i.checked ? 1 : 0; });
+    // La categoría acompaña a la subcategoría elegida.
+    const sub = (cat.subcategorias || []).find(x => String(x.id) === String(body.id_subcategoria));
+    if (sub?.id_categoria) body.id_categoria = sub.id_categoria;
     // Los textos opcionales van como cadena vacía (en la base no admiten NULL); el resto de vacíos no se envía.
     ['Nombre_generico', 'Concentracion', 'Presentacion', 'Accion_terapeutica', 'Cod_barrras', 'registro_sanitario', 'Cod_nandina'].forEach(k => { if (body[k] === null || body[k] === undefined) body[k] = ''; });
-    Object.keys(body).forEach(k => { if (body[k] === null) delete body[k]; });
+    Object.keys(body).forEach(k => { if (body[k] === null && !enForm.has(k)) delete body[k]; });
     $('#pf-go').disabled = true;
     try {
       const r = await apiPost(nuevo ? '/productos' : `/productos/${id}/actualizar`, body);

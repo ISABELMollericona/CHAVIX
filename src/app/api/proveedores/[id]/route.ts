@@ -26,7 +26,7 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
   return NextResponse.json({ success: true, message: "Proveedor actualizado correctamente" });
 }
 
-export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }> }) {
+export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const a = await autorizar("compras_proveedores", "estado");
   if ("res" in a) return a.res;
   const id = Number((await ctx.params).id);
@@ -35,5 +35,5 @@ export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }
   const estado = antes.estado === "ACTIVO" ? "INACTIVO" : "ACTIVO";
   await db.update(proveedores).set({ estado, updatedAt: new Date() }).where(eq(proveedores.id, id));
   await auditar({ req, idUsuario: a.ok.usuario.id, modulo: "compras", tabla: "proveedores", registroId: id, operacion: "CAMBIAR_ESTADO_PROVEEDOR", accion: "UPDATE", antes: { estado: antes.estado }, despues: { estado } });
-  return NextResponse.json({ success: true, message: estado === "ACTIVO" ? "Proveedor activado correctamente" : "Proveedor desactivado correctamente", estado });
+  return NextResponse.json({ success: true, message: estado === "ACTIVO" ? "Proveedor activado correctamente" : "Proveedor inactivado correctamente", estado });
 }

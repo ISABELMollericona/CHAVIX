@@ -25,6 +25,10 @@ export function validarProveedor(d: DatosProv): { status: number; body: object }
   if (!d.numero_documento) err.numero_documento = ["El campo número documento es obligatorio."];
   if (!d.nombre_fiscal) err.nombre_fiscal = ["El campo nombre fiscal es obligatorio."];
   if (d.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) err.email = ["El campo email debe ser una dirección válida."];
+  const largos = { numero_documento: 50, nombre_fiscal: 200, telefono: 50, direccion: 300, email: 150, contacto: 200 } as const;
+  for (const [k, max] of Object.entries(largos)) if (String(d[k as keyof DatosProv] ?? "").length > max) err[k] = [`El campo ${k.replace("_", " ")} admite máximo ${max} caracteres.`];
+  if (d.estado && d.estado !== "ACTIVO" && d.estado !== "INACTIVO") err.estado = ["El estado no es válido."];
+  if (d.nombre_fiscal && !d.nombre_fiscal.trim()) err.nombre_fiscal = ["El campo nombre fiscal es obligatorio."];
   if (Object.keys(err).length) return { status: 422, body: { message: Object.values(err)[0][0], errors: err } };
   if (!TIPOS.includes(d.tipo_documento!)) return { status: 422, body: { success: false, message: `Tipo de documento '${d.tipo_documento}' no es válido. Tipos permitidos: ${TIPOS.join(", ")}` } };
   const ev = validarDocumento(d.tipo_documento!, d.numero_documento!);

@@ -8,20 +8,23 @@ export type FiltroAud = { id_usuario?: string | null; modulo?: string | null; ac
 // Los días se cortan en hora de Bolivia (UTC-4), no en la del servidor.
 const dia = (s: string, mas = 0) => new Date(new Date(s + "T00:00:00-04:00").getTime() + mas * 86_400_000);
 
+// Lo archivado se conserva en la tabla pero no se lista, cuenta ni exporta.
+const vigente = eq(auditoriaSistema.archivado, 0);
+
 export function condiciones(f: FiltroAud): SQL | undefined {
-  const w: SQL[] = [];
+  const w: SQL[] = [vigente];
   if (f.id_usuario) w.push(eq(auditoriaSistema.idUsuario, Number(f.id_usuario)));
   if (f.modulo) w.push(eq(auditoriaSistema.modulo, f.modulo));
   // La opción "Insertar" de la vista manda INSERT, pero las altas se guardan como CREATE.
   if (f.accion) {
     // Las vistas mandan INSERT/UPDATE/DELETE; en la base hay también las variantes en español.
-    const grupos: Record<string, string[]> = { INSERT: ["INSERT", "CREATE", "CREAR"], UPDATE: ["UPDATE", "ACTUALIZAR"], DELETE: ["DELETE", "ELIMINAR"] };
+    const grupos: Record<string, string[]> = { INSERT: ["INSERT", "CREATE", "CREAR"], UPDATE: ["UPDATE", "ACTUALIZAR"], DELETE: ["DELETE", "ELIMINAR", "INACTIVAR", "ARCHIVAR"] };
     w.push(grupos[f.accion] ? inArray(auditoriaSistema.accion, grupos[f.accion]) : eq(auditoriaSistema.accion, f.accion));
   }
   if (f.tabla) w.push(eq(auditoriaSistema.tabla, f.tabla));
   if (f.fecha_desde) w.push(gte(auditoriaSistema.fechaAccion, dia(f.fecha_desde)));
   if (f.fecha_hasta) w.push(lt(auditoriaSistema.fechaAccion, dia(f.fecha_hasta, 1)));
-  return w.length ? and(...w) : undefined;
+  return and(...w);
 }
 
 const cols = {
@@ -52,7 +55,7 @@ export async function paginar(f: FiltroAud, page: number, per: number) {
 }
 
 export async function una(id: number) {
-  const [r] = await db.select(cols).from(auditoriaSistema).leftJoin(usuarios, eq(usuarios.id, auditoriaSistema.idUsuario)).where(eq(auditoriaSistema.id, id));
+  const [r] = await db.select(cols).from(auditoriaSistema).leftJoin(usuarios, eq(usuarios.id, auditoriaSistema.idUsuario)).where(and(eq(auditoriaSistema.id, id), vigente));
   return r ? conUsuario(r) : null;
 }
 
@@ -60,12 +63,12 @@ export async function estadisticas() {
   const fecha = aLaPaz().toISOString().slice(0, 10);
   const hoy = dia(fecha);
   const mes = dia(fecha.slice(0, 8) + "01");
-  const cuenta = async (w?: SQL) => (await db.select({ n: sql<number>`count(*)::int` }).from(auditoriaSistema).where(w))[0].n;
+  const cuenta = async (w?: SQL) => (await db.select({ n: sql<number>`count(*)::int` }).from(auditoriaSistema).where(and(vigente, w)))[0].n;
   return {
     total_registros: await cuenta(),
     hoy: await cuenta(gte(auditoriaSistema.fechaAccion, hoy)),
     mes: await cuenta(gte(auditoriaSistema.fechaAccion, mes)),
-    usuarios_activos: (await db.select({ n: sql<number>`count(distinct ${auditoriaSistema.idUsuario})::int` }).from(auditoriaSistema))[0].n,
+    usuarios_activos: (await db.select({ n: sql<number>`count(distinct ${auditoriaSistema.idUsuario})::int` }).from(auditoriaSistema).where(vigente))[0].n,
     hoyDate: hoy, mesDate: mes,
   };
 }

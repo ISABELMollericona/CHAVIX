@@ -18,7 +18,7 @@ export const GET = (req: Request) => conAcceso("finanzas", "ver", async () => {
 export async function POST(req: Request) {
   const b = await cuerpo(req);
   return conAcceso("finanzas", "crear", async ({ usuario }) => {
-    if (!b.fecha || !b.pagar_a || String(b.pagar_a).length > 200) return err("Datos inválidos", 422, "error");
+    if (!b.fecha || !String(b.pagar_a ?? "").trim() || String(b.pagar_a).length > 200) return err("La fecha y \"Pagar a\" son obligatorios", 422, "error");
     const eb = n(b.efectivo_bs), tb = n(b.tarjeta_bs), es = n(b.efectivo_sus), ts = n(b.tarjeta_sus);
     if ([eb, tb, es, ts].some((v) => v < 0)) return err("Datos inválidos", 422, "error");
     if (eb + tb <= 0) return err("El importe total debe ser mayor a cero", 422, "error");

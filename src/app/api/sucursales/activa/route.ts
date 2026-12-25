@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   else {
     const [s] = await db.select().from(sucursales).where(and(eq(sucursales.id, id), eq(sucursales.estado, 1)));
     if (s) permitido = usuario.esAdmin || (await modoAcceso()) === "libre" ||
-      (await db.select().from(sucursalUsuario).where(and(eq(sucursalUsuario.usuarioId, usuario.id), eq(sucursalUsuario.sucursalId, id)))).length > 0;
+      (await db.select().from(sucursalUsuario).where(and(eq(sucursalUsuario.usuarioId, usuario.id), eq(sucursalUsuario.sucursalId, id), eq(sucursalUsuario.activo, true)))).length > 0;
   }
   if (!permitido) return NextResponse.json({ success: false, message: "No tiene acceso a esa sucursal." }, { status: 403 });
   const res = NextResponse.json({ success: true, seleccion: id });

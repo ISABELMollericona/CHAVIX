@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { dbTx, type Tx } from "@/db/tx";
 import { devolucionesVentas, facturas, detalleFactura, productos, usuarios, clientes, notasCreditoDebito, detalleNotasCreditoDebito } from "@/db/schema";
 import { devolucionTx } from "@/lib/inventario/stock";
-import { VentaError, n, siguienteContador, configValor, sucursalActual } from "./comun";
+import { VentaError, n, r2, siguienteContador, configValor, sucursalActual } from "./comun";
 
 type Rows<T> = { rows: T[] };
 
@@ -14,7 +14,7 @@ export async function cantidadDisponibleDevolver(ex: Tx | typeof db, idFactura: 
       AND estado IN ('PENDIENTE_AUTORIZACION','AUTORIZADA','FINALIZADA') AND (${excluirId ?? null}::int IS NULL OR id <> ${excluirId ?? null})`)) as unknown as Rows<{ estado: string; cantidad: number; cantidad_aprobada: number | null }>;
   const usada = dev.rows.reduce((a, d) => a + (d.estado === "PENDIENTE_AUTORIZACION" ? d.cantidad : (d.cantidad_aprobada ?? d.cantidad)), 0);
   const notas = (await ex.execute(sql`SELECT COALESCE(SUM(d.cantidad),0)::float AS s FROM detalle_notas_credito_debito d JOIN notas_credito_debito nt ON nt.id = d.id_nota
-      WHERE d.seccion = 'DEVOLUCION' AND d.id_producto = ${idProducto} AND nt.id_factura = ${idFactura}
+      WHERE d.seccion = 'DEVOLUCION' AND d.activo AND d.id_producto = ${idProducto} AND nt.id_factura = ${idFactura}
         AND (nt.estado IS NULL OR nt.estado <> 'GENERADA') AND (nt.estado_siat IS NULL OR nt.estado_siat <> 'ANULADA')`)) as unknown as Rows<{ s: number }>;
   return Math.max(0, Math.trunc(vend.rows[0].s) - usada - Math.round(notas.rows[0].s));
 }
@@ -103,7 +103,12 @@ export async function autorizar(id: number, d: { cantidad_aprobada: number; obse
     const [prod] = await tx.select().from(productos).where(eq(productos.id, dev.idProducto));
     let idNota: number | null = null;
     if (det) {
-      const monto = n(det.precioUnitario) * d.cantidad_aprobada;
+      // Se acredita lo realmente cobrado: con el descuento de la línea y el descuento global de la venta.
+      const [c] = ((await tx.execute(sql`SELECT COALESCE(SUM(subtotal) FILTER (WHERE id_producto = ${dev.idProducto}),0)::float AS sub,
+          COALESCE(SUM(cantidad) FILTER (WHERE id_producto = ${dev.idProducto}),0)::float AS cant, COALESCE(SUM(subtotal),0)::float AS total
+          FROM detalle_factura WHERE id_factura = ${dev.idFactura}`)) as unknown as Rows<{ sub: number; cant: number; total: number }>).rows;
+      const factor = c.total > 0 ? n(f?.total) / c.total : 1;
+      const monto = r2((c.sub / c.cant) * factor * d.cantidad_aprobada);
       const [cli] = f?.idCliente ? await tx.select().from(clientes).where(eq(clientes.id, f.idCliente)) : [];
       const nro = await siguienteContador(tx, "contador_nro_nota", async () => n(((await tx.execute(sql`SELECT COALESCE(MAX(nro_nota),0) AS m FROM notas_credito_debito`)) as unknown as Rows<{ m: number }>).rows[0].m));
       const [nota] = await tx.insert(notasCreditoDebito).values({
@@ -136,7 +141,8 @@ export async function rechazar(id: number, motivo: string, idUsuario: number) {
   if (!motivo || motivo.length > 500) throw new VentaError("motivo_rechazo es obligatorio (≤ 500).");
   const [dev] = await db.select().from(devolucionesVentas).where(eq(devolucionesVentas.id, id));
   if (!dev) throw new VentaError("Devolución no encontrada", 404);
-  const upd = await db.update(devolucionesVentas).set({ estado: "RECHAZADA", idUsuarioAutoriza: idUsuario, fechaAutorizacion: new Date(), observacion: motivo, updatedAt: new Date() })
+  const upd = await db.update(devolucionesVentas).set({ estado: "RECHAZADA", idUsuarioAutoriza: idUsuario, fechaAutorizacion: new Date(), updatedAt: new Date(),
+    observacion: [dev.observacion, "Rechazo: " + motivo].filter(Boolean).join(" | ") })
     .where(and(eq(devolucionesVentas.id, id), eq(devolucionesVentas.estado, "PENDIENTE_AUTORIZACION"))).returning();
   if (!upd.length) throw new VentaError(`Solo se pueden rechazar devoluciones pendientes (estado actual: ${dev.estado})`, 409, "ALREADY_PROCESSED");
   return { antes: dev, despues: upd[0] };

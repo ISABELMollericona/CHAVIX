@@ -61,11 +61,23 @@ export function Homologacion() {
       </div>
       <Msg m={msg} err={!/guardado|quitado|sincronizad|Sincronizando/i.test(msg)} />
       {cargando ? <div>Cargando productos…</div> : (
-        <Tabla cols={["Nombre genérico", "Nombre comercial", "Cód. interno", "Código SIAT actual", "Asignar código SIN", ""]}
-          rows={vis.map((r) => [r.nombre_generico ?? "", r.nombre_comercial ?? "", r.codigo, r.codigo_producto_sin || "SIN ASIGNAR",
-            <input key="i" list="cat-sin" className="st-campo" style={{ width: 130 }} value={edit[r.id] ?? ""} placeholder="código" onChange={(e) => setEdit({ ...edit, [r.id]: e.target.value })} />,
-            <span key="g" style={{ whiteSpace: "nowrap" }}><button disabled={!edit[r.id]} className="st-btn chico" onClick={() => guardar(r.id, edit[r.id])}>Guardar</button>{" "}
-              {r.codigo_producto_sin && <button title="Quitar código" aria-label="Quitar código" className="st-btn chico rojo" onClick={async () => await confirm("¿Quitar el código SIAT de este producto?") && guardar(r.id, null)}>✕</button>}</span>])} />
+        // Tabla HTML normal: la compartida (jspreadsheet) no conserva el valor ni el evento de un <input> dentro de una celda.
+        <div style={{ overflow: "auto", maxHeight: "65vh" }}>
+          <table className="table table-sm" style={{ width: "100%", fontSize: 12.5 }}>
+            <thead><tr><th>Nombre genérico</th><th>Nombre comercial</th><th>Cód. interno</th><th>Código SIAT actual</th><th>Asignar código SIN</th><th /></tr></thead>
+            <tbody>
+              {!vis.length && <tr><td colSpan={6}>Sin registros.</td></tr>}
+              {vis.map((r) => (
+                <tr key={r.id}>
+                  <td>{r.nombre_generico ?? ""}</td><td>{r.nombre_comercial ?? ""}</td><td>{r.codigo}</td><td>{r.codigo_producto_sin || "SIN ASIGNAR"}</td>
+                  <td><input list="cat-sin" className="st-campo" style={{ width: 130 }} maxLength={20} inputMode="numeric" aria-label={`Código SIN para ${r.nombre_comercial || r.nombre_generico || r.codigo}`}
+                    value={edit[r.id] ?? ""} placeholder="código" onChange={(e) => setEdit({ ...edit, [r.id]: e.target.value })} /></td>
+                  <td style={{ whiteSpace: "nowrap" }}><button type="button" disabled={!edit[r.id]?.trim()} className="st-btn chico" onClick={() => guardar(r.id, edit[r.id].trim())}>Guardar</button>{" "}
+                    {r.codigo_producto_sin && <button type="button" title="Quitar código" aria-label="Quitar código" className="st-btn chico rojo" onClick={async () => await confirm("¿Quitar el código SIAT de este producto?") && guardar(r.id, null)}>✕</button>}</td>
+                </tr>))}
+            </tbody>
+          </table>
+        </div>
       )}
     </Marco>
   );
@@ -134,7 +146,7 @@ export function Masiva() {
   const [pend, setPend] = React.useState<any[]>([]); const [lotes, setLotes] = React.useState<any[]>([]);
   const [msg, setMsg] = React.useState(""); const [tab, setTab] = React.useState<"pend" | "lotes">("pend");
   const [cufd, setCufd] = React.useState<any>(null);
-  const [envio, setEnvio] = React.useState(false); const [f, setF] = React.useState({ sector: "1", pv: "0", cantidad: "1000" });
+  const [envio, setEnvio] = React.useState(false); const [f, setF] = React.useState({ sector: "1", pv: "0", cantidad: "500" });
   const [busy, setBusy] = React.useState(false);
   const [det, setDet] = React.useState<any>(null); const [dt, setDt] = React.useState("params");
   const cargar = React.useCallback(async () => {
@@ -145,7 +157,7 @@ export function Masiva() {
   const cerrarEnvio = React.useCallback(() => setEnvio(false), []);
   const cerrarDet = React.useCallback(() => setDet(null), []);
   const elegidas = pend.filter((r) => Number(r.codigo_documento_sector ?? 1) === Number(f.sector) && Number(r.codigo_punto_venta ?? 0) === Number(f.pv))
-    .slice(0, Math.max(0, Math.min(1000, Number(f.cantidad) || 0))).map((r) => Number(r.id_factura));
+    .slice(0, Math.max(0, Math.min(500, Number(f.cantidad) || 0))).map((r) => Number(r.id_factura));
   const ver = async (id: number) => { setDt("params"); const r = await api(`/api/siat/masiva/detalle/${id}`); if (r.data?.lote) setDet(r.data); else setMsg(err(r)); };
   const enviar = async () => {
     setBusy(true); setMsg("Enviando lote a SIAT…");
@@ -176,7 +188,7 @@ export function Masiva() {
         <Modal titulo="Enviar lote masivo" onClose={cerrarEnvio}>
           <Etiqueta t="SECTOR DOCUMENTO"><select style={campoM} value={f.sector} onChange={(e) => setF({ ...f, sector: e.target.value })}><option value="1">1 · Factura compra-venta</option><option value="35">35 · Compra-venta bonificaciones</option></select></Etiqueta>
           <Etiqueta t="PUNTO DE VENTA"><input style={campoM} type="number" min={0} value={f.pv} onChange={(e) => setF({ ...f, pv: e.target.value })} /></Etiqueta>
-          <Etiqueta t="CANTIDAD DE FACTURAS (máx. 1000)"><input style={campoM} type="number" min={1} max={1000} value={f.cantidad} onChange={(e) => setF({ ...f, cantidad: e.target.value })} /></Etiqueta>
+          <Etiqueta t="CANTIDAD DE FACTURAS * (máx. 500)"><input style={campoM} type="number" min={1} max={500} value={f.cantidad} onChange={(e) => setF({ ...f, cantidad: e.target.value })} /></Etiqueta>
           <p>Se enviarán <b>{elegidas.length}</b> factura(s) pendientes.</p>
           <button className="st-btn" disabled={busy || !elegidas.length} onClick={enviar}>Confirmar envío</button>
         </Modal>)}

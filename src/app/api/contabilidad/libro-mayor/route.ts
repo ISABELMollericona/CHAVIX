@@ -10,7 +10,7 @@ export const GET = (req: Request) => conAcceso("contabilidad_plancuentas|contabi
   if (!cuenta) return err("La cuenta no existe", 422);
   const r = await db.execute(sql`SELECT d.id, to_char(a.fecha,'YYYY-MM-DD') AS fecha, a.numero_asiento, a.glosa, d.glosa_detalle, d.debe, d.haber, a.estado
     FROM detalle_libro_diario d JOIN libro_diario a ON a.id = d.id_asiento
-    WHERE d.id_cuenta = ${idc} AND a.estado <> 'ANULADO'
+    WHERE d.activo AND d.id_cuenta = ${idc} AND a.estado <> 'ANULADO'
     ${p.get("fecha_desde") ? sql`AND a.fecha >= ${p.get("fecha_desde")}` : sql``} ${p.get("fecha_hasta") ? sql`AND a.fecha <= ${p.get("fecha_hasta")}` : sql``}
     ORDER BY a.fecha, d.id`);
   let saldo = 0, td = 0, th = 0;

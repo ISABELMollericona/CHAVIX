@@ -7,10 +7,11 @@ import * as schema from "./schema";
  * (SELECT ... FOR UPDATE + varios UPDATE). El driver neon-http de src/db/index.ts
  * no soporta transacciones interactivas.
  */
-let pool: Pool | null = null;
+// En globalThis para que la recarga en caliente (dev) no deje un Pool nuevo por cada recompilación.
+const g = globalThis as unknown as { __chavixPool?: Pool };
 function getPool() {
-  if (!pool) pool = new Pool({ connectionString: process.env.DATABASE_URL! });
-  return pool;
+  if (!g.__chavixPool) g.__chavixPool = new Pool({ connectionString: process.env.DATABASE_URL!, max: 5, idleTimeoutMillis: 30_000 });
+  return g.__chavixPool;
 }
 export function dbTx() {
   return drizzle(getPool(), { schema });

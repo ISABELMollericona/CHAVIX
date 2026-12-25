@@ -58,6 +58,8 @@ export const compras = pgTable("compras", {
   sucursalId: integer("sucursal_id").default(1),
   idUsuario: bigint("id_usuario", { mode: "number" }),
   responsableCompra: varchar("responsable_compra", { length: 100 }),
+  tipoCambio: dec("tipo_cambio", 8).default("6.96").notNull(),
+  conFactura: boolean("con_factura").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (t) => [
@@ -80,6 +82,7 @@ export const detalleCompras = pgTable("detalle_compras", {
   precioTotal: dec("precio_total").default("0").notNull(),
   precioVenta: dec("precio_venta").default("0").notNull(),
   fechaVencimiento: date("fecha_vencimiento"),
+  activo: boolean("activo").default(true).notNull(), // false = línea reemplazada al editar la compra
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (t) => [index("detalle_compras_compra_idx").on(t.idCompra), index("detalle_compras_lote_idx").on(t.idLote), index("detalle_compras_numlote_idx").on(t.numeroLote)]);
@@ -123,6 +126,7 @@ export const detallePedidos = pgTable("detalle_pedidos", {
   precioTotal: dec("precio_total", 15).default("0").notNull(),
   precioVenta: dec("precio_venta", 15).default("0").notNull(),
   fechaVencimiento: date("fecha_vencimiento"),
+  marcado: boolean("marcado").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (t) => [index("detalle_pedidos_pedido_idx").on(t.pedidoId)]);

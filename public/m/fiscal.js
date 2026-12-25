@@ -28,7 +28,9 @@ async function viewRol(id) {
       <div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px">${m.acciones.map(a => `<label class="chk" style="margin:0"><input type="checkbox" data-p="${a.id_permiso}" ${a.activo ? 'checked' : ''} ${bloqueado ? 'disabled' : ''}> ${esc(a.accion)}</label>`).join('')}</div></div>`).join('')}</details>`).join('')}
     ${bloqueado ? '' : '<div class="err" id="rl-e"></div><button class="btn block" id="rl-go">Guardar permisos</button>'}`);
   bindShell();
-  $('#rl-edit').onclick = () => formRol({ id: rol.id, nombre: rol.nombre, descripcion: '', estado: rol.estado });
+  $('#rl-edit').onclick = async () => {
+    try { const actual = (await api('/roles')).find(x => x.id === rol.id); if (!actual) throw new Error('No se pudo leer el rol'); formRol(actual); } catch (e) { toast(msgError(e)); }
+  };
   app.querySelectorAll('[data-p]').forEach(c => (c.onchange = () => { c.checked ? sel.add(+c.dataset.p) : sel.delete(+c.dataset.p); }));
   if ($('#rl-go')) $('#rl-go').onclick = async () => {
     if (!confirm(`¿Guardar los permisos del rol ${rol.nombre}? Afecta a sus ${rol.usuarios_count} usuario(s).`)) return;
@@ -101,7 +103,7 @@ async function viewSiat() {
     const [e, res] = await Promise.all([api('/siat/estado'), api('/siat/contingencias/resumen').catch(() => null)]);
     const vig = x => (x ? `<span class="badge ${x.vigente ? '' : 'bad'}">${x.vigente ? 'Vigente' : 'Vencido'}</span>` : '<span class="badge bad">Sin dato</span>');
     const kv = o => Object.entries(o || {}).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${num(v)}</dd>`).join('') || '<dt>—</dt><dd>sin datos</dd>';
-    app.innerHTML = shell('siat', 'SIAT y contingencias', `<div class="aviso"><span>Esta pantalla solo consulta. Registrar eventos y generar, enviar o eliminar paquetes lo puede hacer un administrador con el código de 6 dígitos del correo (más abajo). Renovar CUIS/CUFD y cambiar la configuración siguen en la versión web.</span></div>
+    app.innerHTML = shell('siat', 'SIAT y contingencias', `<div class="aviso"><span>Esta pantalla solo consulta. Registrar eventos y generar, enviar o inactivar paquetes lo puede hacer un administrador con el código de 6 dígitos del correo (más abajo). Renovar CUIS/CUFD y cambiar la configuración siguen en la versión web.</span></div>
       <div class="two" style="margin-top:12px"><div class="card"><h2 style="margin-bottom:8px">Estado</h2><dl class="kv"><dt>Ambiente</dt><dd>${esc(e.ambiente_texto)}</dd><dt>Modo de venta</dt><dd>${esc(e.tipo_documento)}</dd><dt>Credenciales</dt><dd>${e.credenciales_cargadas ? 'Cargadas' : '<b style="color:var(--c-bad)">Faltan</b>'}</dd>
           <dt>CUIS</dt><dd>${vig(e.cuis)} ${esc(e.cuis?.codigo || '')}</dd><dt>CUFD</dt><dd>${vig(e.cufd)} ${esc(e.cufd?.codigo || '')}</dd><dt>CUFD vence</dt><dd>${fechaHora(e.cufd?.vence)}</dd><dt>Facturas pendientes de envío</dt><dd>${num(e.facturas_pendientes)}</dd></dl></div>
         <div class="card"><h2 style="margin-bottom:8px">Facturas por estado</h2><dl class="kv">${kv(e.facturas_por_estado_siat)}</dl><h2 style="margin:14px 0 8px">Paquetes (contingencia)</h2><dl class="kv">${kv(e.paquetes_por_estado)}</dl>
@@ -110,13 +112,13 @@ async function viewSiat() {
     bindShell();
     const accionesListas = accionesSiat(); // los botones de cada paquete dependen de si las acciones están habilitadas
     api('/siat/contingencias/eventos').then(j => { $('#si-ev').innerHTML = (j.eventos || []).slice(0, 12).map(x => `<div class="row"><div class="main"><div class="t">${esc(x.nombre || x.descripcion || 'Evento ' + x.codigo_evento)}</div><div class="s">${esc(x.fecha_inicio || '')}${x.codigo_recepcion ? ' · recep. ' + esc(x.codigo_recepcion) : ''}</div></div><div class="r">${badgeDe(x.estado_evento || '', /confirm/i.test(x.estado_evento) ? '' : 'warn')}</div></div>`).join('') || '<div class="empty">Sin eventos.</div>'; }).catch(er => ($('#si-ev').innerHTML = errBox(er.message)));
-    const botonesPq = x => (window.__siatDesb > 0 && !/valid|acept|enviado/i.test(x.estado_paquete || '') ? `<div style="flex:1 1 100%;display:flex;gap:8px"><button class="btn ghost" data-pq="enviar" data-id="${x.id}" style="flex:1;padding:8px">Enviar a SIAT</button><button class="btn ghost" data-pq="eliminar" data-id="${x.id}" style="flex:1;padding:8px;color:var(--c-bad)">Eliminar</button></div>` : '');
+    const botonesPq = x => (window.__siatDesb > 0 && !/valid|acept|enviado/i.test(x.estado_paquete || '') ? `<div style="flex:1 1 100%;display:flex;gap:8px"><button class="btn ghost" data-pq="enviar" data-id="${x.id}" style="flex:1;padding:8px">Enviar a SIAT</button><button class="btn ghost" data-pq="inactivar" data-id="${x.id}" style="flex:1;padding:8px;color:var(--c-bad)">Inactivar</button></div>` : '');
     api('/siat/contingencias/paquetes').then(async j => { await accionesListas; $('#si-pq').innerHTML = (j.paquetes || []).slice(0, 12).map(x => `<div class="row" style="flex-wrap:wrap"><div class="main"><div class="t">Paquete #${esc(x.id)} · ${num(x.cantidad_facturas)} factura(s)</div><div class="s">${esc(x.fecha_generacion || '')}${x.mensaje_error ? ' · ' + esc(x.mensaje_error) : ''}</div></div><div class="r">${badgeDe(x.estado_paquete || '', /valid|acept/i.test(x.estado_paquete) ? '' : /observ|rechaz/i.test(x.estado_paquete) ? 'bad' : 'warn')}</div>${botonesPq(x)}</div>`).join('') || '<div class="empty">Sin paquetes.</div>';
       $('#si-pq').querySelectorAll('[data-pq]').forEach(b => (b.onclick = async () => {
         const env = b.dataset.pq === 'enviar';
-        if (!confirm(env ? `¿Enviar el paquete #${b.dataset.id} a Impuestos Nacionales? Esta acción es fiscal.` : `¿Eliminar el paquete #${b.dataset.id}? Sus facturas quedarán libres para volver a empaquetarse.`)) return;
+        if (!confirm(env ? `¿Enviar el paquete #${b.dataset.id} a Impuestos Nacionales? Esta acción es fiscal.` : `¿Inactivar el paquete #${b.dataset.id}? Sus facturas quedarán libres para volver a empaquetarse.`)) return;
         b.disabled = true;
-        try { const r = await apiPost(`/siat/accion/paquete/${b.dataset.id}` + (env ? '/enviar' : ''), {}, env ? 'POST' : 'DELETE'); if (r.success === false) throw new Error(r.error || r.message || 'SIAT respondió con error'); toast(r.message || 'Listo'); viewSiat(); } catch (er) { toast(msgError(er)); b.disabled = false; }
+        try { const r = await apiPost(`/siat/accion/paquete/${b.dataset.id}` + (env ? '/enviar' : '/inactivar'), {}); if (r.success === false) throw new Error(r.error || r.message || 'SIAT respondió con error'); toast(r.message || 'Listo'); viewSiat(); } catch (er) { toast(msgError(er)); b.disabled = false; }
       })); }).catch(er => ($('#si-pq').innerHTML = errBox(er.message)));
   } catch (e) { app.innerHTML = shell('siat', 'SIAT y contingencias', errBox(e.message)); bindShell(); }
 }
@@ -129,8 +131,8 @@ async function accionesSiat() {
   let e; try { e = await api('/siat/acciones'); } catch { window.__siatDesb = 0; return; } // no administrador: no se muestra
   window.__siatDesb = e.desbloqueado;
   if (e.desbloqueado <= 0) {
-    box.innerHTML = `<div class="card" style="margin-top:12px"><h2 style="margin-bottom:6px">Acciones de contingencia</h2><div class="aviso">${ico('key')}<span>Registrar eventos y generar, enviar o eliminar paquetes requiere un código de 6 dígitos que llega al correo de control <b>${esc(e.destino_codigo || '—')}</b>.</span></div>
-      <button class="btn block" id="sa-pedir">${ico('mail')} Enviar código al correo</button><div class="ok-msg" id="sa-ok"></div><label for="sa-cod">Código de 6 dígitos</label><input class="input cod" id="sa-cod" inputmode="numeric" maxlength="6" placeholder="······" autocomplete="one-time-code"><div class="err" id="sa-e"></div><button class="btn block" id="sa-hab">Habilitar acciones</button></div>`;
+    box.innerHTML = `<div class="card" style="margin-top:12px"><h2 style="margin-bottom:6px">Acciones de contingencia</h2><div class="aviso">${ico('key')}<span>Registrar eventos y generar, enviar o inactivar paquetes requiere un código de 6 dígitos que llega al correo de control <b>${esc(e.destino_codigo || '—')}</b>.</span></div>
+      <button class="btn block" id="sa-pedir">${ico('mail')} Enviar código al correo</button><div class="ok-msg" id="sa-ok"></div><label for="sa-cod">Código de 6 dígitos *</label><input class="input cod" id="sa-cod" inputmode="numeric" maxlength="6" placeholder="······" autocomplete="one-time-code"><div class="err" id="sa-e"></div><button class="btn block" id="sa-hab">Habilitar acciones</button></div>`;
     $('#sa-pedir').onclick = async () => { $('#sa-pedir').disabled = true; try { const r = await apiPost('/siat/acciones/codigo', {}); $('#sa-ok').textContent = r.message; $('#sa-cod').focus(); } catch (er) { $('#sa-e').textContent = msgError(er); } setTimeout(() => { const b = $('#sa-pedir'); if (b) b.disabled = false; }, 15000); };
     $('#sa-hab').onclick = async () => { const c = $('#sa-cod').value.replace(/\D/g, ''); if (c.length !== 6) return ($('#sa-e').textContent = 'Escriba los 6 dígitos.'); try { await apiPost('/siat/acciones/verificar', { codigo: c }); toast('Acciones habilitadas'); viewSiat(); } catch (er) { $('#sa-e').textContent = msgError(er); } };
     return;

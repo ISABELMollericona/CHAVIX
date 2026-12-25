@@ -33,6 +33,7 @@ function Inner() {
   async function guardar() {
     if (!ed.fecha || !ed.glosa.trim()) return alerta("Fecha y Glosa son obligatorios", "warning");
     const conMonto = ed.detalles.filter((d: any) => (parseFloat(d.debe) || 0) !== 0 || (parseFloat(d.haber) || 0) !== 0);
+    if (ed.detalles.some((d: any) => !conMonto.includes(d) && (d.id_cuenta || d.txt || d.glosa_detalle))) return alerta("Hay líneas sin monto: complete el Debe o el Haber, o quite la línea", "warning");
     if (conMonto.some((d: any) => !d.id_cuenta)) return alerta("Hay líneas con montos sin una cuenta válida: elíjala de la lista", "warning");
     if (conMonto.length < 2) return alerta("El asiento debe tener al menos 2 líneas con montos", "warning");
     const r = await api("/api/contabilidad/libro-diario/guardar", { method: "POST", body: { ...ed, id: ed.id || undefined, detalles: conMonto } });
@@ -66,12 +67,12 @@ function Inner() {
         <div className="fz-row"><div className="f"><label>Nro. Asiento</label><input readOnly value={ed.numero} /></div>
           <div className="f"><label>Fecha *</label><input type="date" disabled={bloqueado} value={ed.fecha} onChange={(e) => setEd({ ...ed, fecha: e.target.value })} /></div>
           <div className="f"><label>Tipo</label><select disabled={bloqueado} value={ed.tipo_asiento} onChange={(e) => setEd({ ...ed, tipo_asiento: e.target.value })}><option value="DIARIO">Diario</option><option value="APERTURA">Apertura</option><option value="AJUSTE">Ajuste</option><option value="CIERRE">Cierre</option></select></div>
-          <div className="f"><label>Doc. Referencia</label><input disabled={bloqueado} placeholder="Nro. factura, recibo..." value={ed.documento_referencia} onChange={(e) => setEd({ ...ed, documento_referencia: e.target.value })} /></div></div>
-        <div className="f"><label>Glosa / Descripción *</label><input disabled={bloqueado} placeholder="Descripción del asiento contable" value={ed.glosa} onChange={(e) => setEd({ ...ed, glosa: e.target.value })} /></div>
+          <div className="f"><label>Doc. Referencia</label><input maxLength={100} disabled={bloqueado} placeholder="Nro. factura, recibo..." value={ed.documento_referencia} onChange={(e) => setEd({ ...ed, documento_referencia: e.target.value })} /></div></div>
+        <div className="f"><label>Glosa / Descripción *</label><input maxLength={500} disabled={bloqueado} placeholder="Descripción del asiento contable" value={ed.glosa} onChange={(e) => setEd({ ...ed, glosa: e.target.value })} /></div>
         <datalist id="ld-cuentas">{cuentas.map((c) => <option key={c.id} value={rotulo(c)} />)}</datalist>
-        <table className="fz-table"><thead><tr><th>Cuenta</th><th>Detalle</th><th>Debe</th><th>Haber</th><th /></tr></thead><tbody>
+        <table className="fz-table"><thead><tr><th>Cuenta *</th><th>Detalle</th><th>Debe *</th><th>Haber *</th><th /></tr></thead><tbody>
           {ed.detalles.map((d: any, i: number) => <tr key={i}><td style={{ minWidth: 260 }}><input list="ld-cuentas" disabled={bloqueado} placeholder="Escriba código o nombre..." value={nombreCuenta(d)} onChange={(e) => elegirCuenta(i, e.target.value)} /></td>
-            <td><input disabled={bloqueado} value={d.glosa_detalle} onChange={(e) => cambiarLinea(i, { glosa_detalle: e.target.value })} /></td>
+            <td><input maxLength={255} disabled={bloqueado} value={d.glosa_detalle} onChange={(e) => cambiarLinea(i, { glosa_detalle: e.target.value })} /></td>
             <td><input type="number" step="0.01" min="0" disabled={bloqueado} value={d.debe} onChange={(e) => setMonto(i, "debe", e.target.value)} /></td><td><input type="number" step="0.01" min="0" disabled={bloqueado} value={d.haber} onChange={(e) => setMonto(i, "haber", e.target.value)} /></td>
             <td>{!bloqueado && ed.detalles.length > 2 && <button className="fz-btn bad sm" onClick={() => setEd({ ...ed, detalles: ed.detalles.filter((_: any, j: number) => j !== i) })}>×</button>}</td></tr>)}
           <tr><td colSpan={2}><b>Totales</b></td><td><b>{fmt(td)}</b></td><td><b>{fmt(th)}</b></td><td /></tr>

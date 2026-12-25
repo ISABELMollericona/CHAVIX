@@ -1,5 +1,6 @@
 // Copia datos de MySQL (origen Laravel) a Neon (Postgres). Uso:
-//   node --env-file=.env.local scripts/migrar-datos.mjs [--solo=tabla1,tabla2] [--vaciar] [--simular]
+//   node --env-file=.env.local scripts/migrar-datos.mjs [--solo=tabla1,tabla2] [--simular]
+// Nunca vacía ni borra: solo inserta lo que falta (on conflict do nothing).
 // Requiere: MYSQL_URL (mysql://user:pass@host:3306/db) y DATABASE_URL (Neon).
 // Copia solo tablas y columnas que existan en ambos lados (primero ejecuta `npx drizzle-kit push`).
 import mysql from "mysql2/promise";
@@ -7,7 +8,6 @@ import { Pool } from "@neondatabase/serverless";
 
 const args = process.argv.slice(2);
 const solo = (args.find((a) => a.startsWith("--solo=")) || "").slice(7).split(",").filter(Boolean);
-const vaciar = args.includes("--vaciar");
 const simular = args.includes("--simular");
 if (!process.env.MYSQL_URL || !process.env.DATABASE_URL) {
   console.error("Faltan MYSQL_URL o DATABASE_URL");
@@ -64,7 +64,6 @@ try {
     if (!comunes.length) continue;
     const [[{ n }]] = await my.query(`select count(*) n from \`${t}\``);
     if (simular) { resumen.push({ tabla: t, filas: Number(n), columnas: comunes.length }); continue; }
-    if (vaciar) await cli.query(`truncate table "${t}" restart identity cascade`);
     const lista = comunes.map((c) => `"${c}"`).join(",");
     let copiadas = 0;
     for (let off = 0; off < n; off += 500) {

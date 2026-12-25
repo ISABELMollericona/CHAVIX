@@ -12,7 +12,7 @@ export async function GET() {
   const lista = await db.select({
     id: sucursales.id, nombre: sucursales.nombre, tipo: sucursales.tipo, codigo_sin: sucursales.codigoSin, direccion: sucursales.direccion,
     telefono: sucursales.telefono, municipio: sucursales.municipio, estado: sucursales.estado,
-    usuarios_count: sql<number>`(select count(*)::int from ${sucursalUsuario} where ${sucursalUsuario.sucursalId} = ${sucursales.id})`,
+    usuarios_count: sql<number>`(select count(*)::int from ${sucursalUsuario} where ${sucursalUsuario.sucursalId} = ${sucursales.id} and ${sucursalUsuario.activo})`,
   }).from(sucursales).orderBy(asc(sucursales.id));
   return NextResponse.json({
     success: true, sucursales: lista, limite: 0, limite_almacenes: 0,

@@ -75,7 +75,7 @@ export function Lotes() {
   const ajustar = () => {
     const l = elegido(); if (!l) return notificar("Seleccione un lote", true);
     setDlg({ titulo: `Ajustar cantidad: ${l.producto?.Nombre_comercial} · ${l.numero_lote}`, campos: [
-      { k: "tipo", label: "Tipo", tipo: "select", opciones: ["AJUSTE", "VENTA", "DEVOLUCION"], def: "AJUSTE" },
+      { k: "tipo", label: "Tipo", req: true, tipo: "select", opciones: ["AJUSTE", "VENTA", "DEVOLUCION"], def: "AJUSTE" },
       { k: "cantidad", label: "Cantidad", tipo: "number", req: true },
       { k: "motivo", label: "Motivo (mín. 5 caracteres)", req: true }],
       ok: (v) => api(`/api/lotes/${l.id}/cantidad`, "PUT", { tipo: v.tipo, cantidad: Number(v.cantidad), motivo: v.motivo }) });
@@ -99,7 +99,7 @@ export function Lotes() {
         <select value={flt.producto} onChange={(e) => setFlt({ ...flt, producto: e.target.value })} style={{ ...input, width: 240 }}><option value="">Todos los productos</option>{productos.map(([id, nom]) => <option key={id} value={id}>{nom}</option>)}</select>
         <input type="date" aria-label="Vence desde" value={flt.desde} onChange={(e) => setFlt({ ...flt, desde: e.target.value })} style={{ ...input, width: 150 }} />
         <input type="date" aria-label="Vence hasta" value={flt.hasta} onChange={(e) => setFlt({ ...flt, hasta: e.target.value })} style={{ ...input, width: 150 }} />
-        <select value={estado} onChange={(e) => setEstado(e.target.value)} style={{ ...input, width: 180 }}><option value="">Todos los estados</option>{["ACTIVO", "PARCIAL", "AGOTADO", "VENCIDO", "DESCARTADO"].map((x) => <option key={x}>{x}</option>)}</select>
+        <select value={estado} onChange={(e) => setEstado(e.target.value)} style={{ ...input, width: 180 }}><option value="">Todos los estados</option>{["ACTIVO", "PARCIAL", "AGOTADO", "VENCIDO", "DESCARTADO", "INACTIVO"].map((x) => <option key={x}>{x}</option>)}</select>
         {boton("#6c757d", "Limpiar", () => { setFlt(VACIO); setEstado(""); })}
       </div>
       {error && <div style={{ color: "#c62828" }}>{error}</div>}
@@ -124,9 +124,9 @@ export function Movimientos() {
   const { datos, error } = useApi<any[]>(`/api/movimientos-inventario?tipo=${t}&fecha_inicio=${desde}&fecha_fin=${hasta}`, (j) => j.data, []);
   const cols: Col<any>[] = [
     { titulo: "Fecha", ver: (m) => hora(m.created_at) }, { titulo: "Tipo", ver: (m) => m.tipo }, { titulo: "Motivo", ver: (m) => m.motivo },
-    { titulo: "Producto", ver: (m) => m.producto?.Nombre_comercial }, { titulo: "Lote", ver: (m) => m.numero_lote ?? "SIN LOTE" }, { titulo: "Cantidad", ver: (m) => m.cantidad, align: "right" },
+    { titulo: "Producto", ver: (m) => m.producto?.Nombre_comercial }, { titulo: "Lote", ver: (m) => m.lotes_usados ?? m.numero_lote ?? "SIN LOTE" }, { titulo: "Cantidad", ver: (m) => m.cantidad, align: "right" },
     { titulo: "Stock ant.", ver: (m) => m.stock_anterior, align: "right" }, { titulo: "Stock post.", ver: (m) => m.stock_posterior, align: "right" },
-    { titulo: "Documento", ver: (m) => m.documento_referencia }, { titulo: "Usuario", ver: (m) => [m.usuario?.nombre, m.usuario?.apellidos].filter(Boolean).join(" ") },
+    { titulo: "Documento", ver: (m) => m.documento_referencia }, { titulo: "Fecha doc.", ver: (m) => m.fecha_documento }, { titulo: "Observación", ver: (m) => m.observacion }, { titulo: "Usuario", ver: (m) => [m.usuario?.nombre, m.usuario?.apellidos].filter(Boolean).join(" ") },
   ];
   return (
     <Pagina>
@@ -156,7 +156,7 @@ export function Traspasos() {
   const accion = async (pregunta: string, url: string) => { if (await confirmar(pregunta)) void aviso(() => api(url, "POST"), () => { void cargar(); void prods.cargar(); }); };
   const cols: Col<any>[] = [
     { titulo: "#", ver: (t) => t.id }, { titulo: "Origen", ver: (t) => t.origen_nombre }, { titulo: "Destino", ver: (t) => t.destino_nombre }, { titulo: "Estado", ver: (t) => <Estado e={t.estado} /> },
-    { titulo: "Enviado", ver: (t) => hora(t.fecha_envio) }, { titulo: "Productos", ver: detalle },
+    { titulo: "Enviado", ver: (t) => hora(t.fecha_envio) }, { titulo: "Productos", ver: detalle }, { titulo: "Observación", ver: (t) => t.observacion },
     { titulo: "Acciones", ver: (t) => <>{t.puede_recibir && <button onClick={() => accion("¿Confirmar la recepción de este traspaso?", `/api/traspasos/confirmar/${t.id}`)}>Recibir</button>} {t.puede_cancelar && <button onClick={() => accion("¿Cancelar este traspaso? El stock volverá al origen.", `/api/traspasos/cancelar/${t.id}`)}>Cancelar</button>}</> },
   ];
   function agregar() {
@@ -179,11 +179,12 @@ export function Traspasos() {
     <Pagina>
       <T>Nuevo traspaso entre sucursales</T>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
-        <label>Destino<select style={{ ...input, width: 240, display: "block" }} value={destino} onChange={(e) => setDestino(e.target.value)}><option value="">Seleccione…</option>{sucs.datos.map((x) => <option key={x.id} value={x.id}>{x.nombre}{x.tipo === "ALMACEN" ? " (almacén)" : ""}</option>)}</select></label>
+        <label>Destino <span style={{ color: "red" }}>*</span><select style={{ ...input, width: 240, display: "block" }} value={destino} onChange={(e) => setDestino(e.target.value)}><option value="">Seleccione…</option>{sucs.datos.map((x) => <option key={x.id} value={x.id}>{x.nombre}{x.tipo === "ALMACEN" ? " (almacén)" : ""}</option>)}</select></label>
         <label style={{ flex: 1 }}>Observación<input style={{ ...input, display: "block" }} value={obs} onChange={(e) => setObs(e.target.value)} /></label>
         <button type="button" style={{ ...btn("var(--primary, #0d6efd)"), opacity: enviando ? 0.6 : 1 }} disabled={enviando} onClick={enviar}>{enviando ? "Enviando…" : "Enviar"}</button>
       </div>
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+        <b>Producto y cantidad <span style={{ color: "red" }}>*</span></b>
         <input placeholder="Buscar producto..." style={{ ...input, width: 220 }} value={q} onChange={(e) => setQ(e.target.value)} />
         <select style={{ ...input, width: 320 }} value={idProd} onChange={(e) => setIdProd(e.target.value)}><option value="">Producto…</option>{prods.datos.map((p) => <option key={p.id} value={p.id}>{p.nombre} (exist. {p.existencia})</option>)}</select>
         <input type="number" min={1} aria-label="Cantidad" style={{ ...input, width: 90 }} value={cant} onChange={(e) => setCant(e.target.value)} />
@@ -218,7 +219,7 @@ export function Alertas() {
   const cols: Col<any>[] = [
     { titulo: "Producto", ver: (a) => a.producto?.Nombre_comercial }, { titulo: "Stock Actual", ver: (a) => a.stock_actual, align: "right" }, { titulo: "Stock Mínimo", ver: (a) => a.stock_minimo, align: "right" },
     { titulo: "Diferencia", ver: (a) => { const d = (a.stock_actual || 0) - (a.stock_minimo || 0); return <b style={{ color: d <= 0 ? "#c62828" : "#2e7d32" }}>{d > 0 ? `+${d}` : d}</b>; }, align: "right" },
-    { titulo: "Estado", ver: (a) => <Estado e={a.estado} /> }, { titulo: "Fecha Alerta", ver: (a) => String(a.fecha_alerta ?? "").slice(0, 16) },
+    { titulo: "Estado", ver: (a) => <Estado e={a.estado} /> }, { titulo: "Observación", ver: (a) => a.observacion }, { titulo: "Fecha Alerta", ver: (a) => String(a.fecha_alerta ?? "").slice(0, 16) },
     { titulo: "", ver: (a) => a.estado === "ACTIVA" && <button onClick={() => setDlg({ titulo: "Resolver alerta", campos: [{ k: "obs", label: "Observación" }], ok: (v) => api(`/api/alertas-inventario/${a.id}/resolver`, "POST", { observacion: v.obs }) })}>Resolver</button> },
   ];
   const colsL: Col<any>[] = [

@@ -9,11 +9,11 @@ import { api, btn, box, inp, money, Tabla, useBorrador, RespCompras } from "../u
 type Lote = { numero_lote: string; vencimiento: string; cantidad: number };
 type Art = { id: number; nombre: string; marca: string; codigoBarras: string; cantidad: number; precioUnit: number; precioVenta: number; lotes: Lote[] };
 type Prov = { id: number | null; nit: string; razon_social: string };
-type Form = { nit: string; razon: string; nroFactura: string; fecha: string; codAut: string; dui: string; docProv: string; glosa: string; control: string; descuento: number; gift: number; tc: number };
+type Form = { nit: string; razon: string; nroFactura: string; fecha: string; codAut: string; dui: string; docProv: string; glosa: string; control: string; descuento: number; gift: number; tc: number; conFactura: boolean };
 type Fila = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const hoy = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
-const F0 = (): Form => ({ nit: "", razon: "", nroFactura: "", fecha: hoy(), codAut: "", dui: "0", docProv: "", glosa: "", control: "0", descuento: 0, gift: 0, tc: 6.96 });
+const F0 = (): Form => ({ nit: "", razon: "", nroFactura: "", fecha: hoy(), codAut: "", dui: "0", docProv: "", glosa: "", control: "0", descuento: 0, gift: 0, tc: 6.96, conFactura: false });
 const lab: React.CSSProperties = { fontSize: "0.88rem", color: "#555", whiteSpace: "nowrap" };
 const fila: React.CSSProperties = { display: "flex", alignItems: "center", gap: 15, marginBottom: 8 };
 
@@ -28,7 +28,7 @@ export default function Registro() {
   const [pedidosL, setPedidosL] = React.useState<Fila[]>([]); const [provsL, setProvsL] = React.useState<Fila[]>([]);
   const [busq, setBusq] = React.useState(""); const [busq2, setBusq2] = React.useState(""); const [colBus, setColBus] = React.useState("todos");
   const [selCompra, setSelCompra] = React.useState<number | null>(null); // id de la compra (no la posición en la tabla filtrada)
-  const [menu, setMenu] = React.useState(false); const [chkFactura, setChkFactura] = React.useState(false); const [formato, setFormato] = React.useState(false);
+  const [menu, setMenu] = React.useState(false); const [formato, setFormato] = React.useState(false);
   const [sugLotes, setSugLotes] = React.useState<{ k: number; items: Fila[] } | null>(null);
   const barrasRef = React.useRef<HTMLInputElement>(null);
   const [barras, setBarras] = React.useState(""); const [loteIdx, setLoteIdx] = React.useState<number | null>(null);
@@ -59,7 +59,7 @@ export default function Registro() {
   const pagar = Math.max(0, importe - f.descuento - f.gift);
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: ["descuento", "gift", "tc"].includes(k) ? parseFloat(e.target.value) || 0 : e.target.value });
 
-  function nueva() { setEdicion(null); setProv({ id: null, nit: "", razon_social: "" }); setArts([]); setF(F0()); setPausado(false); setChkFactura(false); b.limpiar(); }
+  function nueva() { setEdicion(null); setProv({ id: null, nit: "", razon_social: "" }); setArts([]); setF(F0()); setPausado(false); b.limpiar(); }
   const agregar = (p: Fila) => {
     const i = arts.findIndex((x) => x.id === p.id);
     if (i >= 0) setArts(arts.map((a, j) => j === i ? { ...a, cantidad: a.cantidad + 1, lotes: a.lotes.length ? a.lotes.map((l, k) => k === 0 ? { ...l, cantidad: l.cantidad + 1 } : l) : a.lotes } : a));
@@ -91,7 +91,7 @@ export default function Registro() {
     if (errores.length) return alert("Revise los lotes. Cada producto debe entrar con número de lote Y fecha de vencimiento:\n\n" + errores.join("\n"));
     const nit = f.nit.trim(), razon = f.razon.trim();
     const idProv = prov.id && razon === prov.razon_social && nit === prov.nit ? prov.id : null;
-    const payload = { id_proveedor: idProv, nit_proveedor: nit || prov.nit, razon_social: razon || prov.razon_social, nro_factura: f.nroFactura, fecha_factura: f.fecha, codigo_autorizacion: f.codAut, nro_dui_dim: f.dui, nro_doc_proveedor: f.docProv, glosa: f.glosa, codigo_control: f.control, descuento: f.descuento, gift_card: f.gift, total: pagar, articulos: planos };
+    const payload = { id_proveedor: idProv, nit_proveedor: nit, razon_social: razon, tipo_cambio: f.tc, con_factura: f.conFactura, nro_factura: f.nroFactura, fecha_factura: f.fecha, codigo_autorizacion: f.codAut, nro_dui_dim: f.dui, nro_doc_proveedor: f.docProv, glosa: f.glosa, codigo_control: f.control, descuento: f.descuento, gift_card: f.gift, total: pagar, articulos: planos };
     setGuardando(true);
     const r = await api(edicion ? `/api/compras/actualizar/${edicion}` : "/api/compras/guardar", edicion ? "PUT" : "POST", payload);
     setGuardando(false);
@@ -111,7 +111,7 @@ export default function Registro() {
     const h = c.created_at ? (Date.now() - new Date(c.created_at).getTime()) / 3600000 : 0;
     if (h > 24) return alert("Esta compra ya tiene más de 24 horas.\n\nNo se puede editar compras después de 24 horas de su creación.\n\nSolo puedes ver sus detalles.");
     setEdicion(c.id); setProv({ id: c.id_proveedor || null, nit: c.nit_proveedor || "", razon_social: c.razon_social || "" });
-    setF({ nit: c.nit_proveedor || "", razon: c.razon_social || "", nroFactura: c.nro_factura || "", fecha: (c.fecha_factura || "").slice(0, 10), codAut: c.codigo_autorizacion || "", dui: c.nro_dui_dim || "0", docProv: c.nro_doc_proveedor || "", glosa: c.glosa || "", control: c.codigo_control || "0", descuento: parseFloat(c.descuento || 0), gift: parseFloat(c.gift_card || 0), tc: f.tc });
+    setF({ nit: c.nit_proveedor || "", razon: c.razon_social || "", nroFactura: c.nro_factura || "", fecha: (c.fecha_factura || "").slice(0, 10), codAut: c.codigo_autorizacion || "", dui: c.nro_dui_dim ?? "0", docProv: c.nro_doc_proveedor ?? "", glosa: c.glosa || "", control: c.codigo_control ?? "0", descuento: parseFloat(c.descuento || 0), gift: parseFloat(c.gift_card || 0), tc: Number(c.tipo_cambio) || 6.96, conFactura: !!c.con_factura });
     const m = new Map<string, Art>(); const ls = (a: Art, l: Lote) => { a.lotes.push(l); };
     for (const d of c.detalles ?? []) {
       const a = m.get(String(d.id_producto)) ?? { id: d.id_producto, nombre: d.nombre_producto, marca: d.marca, codigoBarras: d.codigo_barras, cantidad: 0, precioUnit: d.precio_unitario, precioVenta: d.precio_venta, lotes: [] };
@@ -128,7 +128,7 @@ export default function Registro() {
   };
   const confirmarAnulacion = async () => {
     if (!/^\d{6}$/.test(codigo.trim())) return setErrCod("Escribe los 6 dígitos que recibiste por correo.");
-    const r = await api(`/api/compras/anular/${anular!.id}`, "DELETE", { codigo: codigo.trim() });
+    const r = await api(`/api/compras/anular/${anular!.id}`, "PATCH", { codigo: codigo.trim() });
     if (!r.ok || !r.data.success) return setErrCod(r.data.message || "No se pudo anular la compra.");
     setAnular(null); avisar(r.data.message); cargarCompras();
   };
@@ -204,9 +204,9 @@ export default function Registro() {
           <button onClick={() => setColapsado(!colapsado)} style={{ background: "rgba(255,255,255,.2)", color: "#fff", border: "1px solid rgba(255,255,255,.3)", padding: "5px 12px", borderRadius: 4, cursor: "pointer" }}>{colapsado ? "▾" : "▴"}</button>
         </div>
         {!colapsado && <div style={{ padding: "10px 15px", borderBottom: "1px solid #eee" }}>
-          <div className="cz-fila" style={fila}><label style={lab}>NIT Proveedor:</label><input style={{ ...inp, width: 130 }} value={f.nit} onChange={set("nit")} /><label style={lab}>Nombre Fiscal / Razón Social:</label><input style={{ ...inp, flex: 1 }} value={f.razon} onChange={set("razon")} /></div>
-          <div className="cz-fila" style={fila}><label style={lab}>Nro. de Factura:</label><input type="checkbox" checked={chkFactura} onChange={(e) => setChkFactura(e.target.checked)} /><input style={{ ...inp, width: 80 }} value={f.nroFactura} onChange={set("nroFactura")} /><label style={lab}>Fecha de Factura:</label><input type="date" style={box} value={f.fecha} onChange={set("fecha")} /><label style={lab}>Código de Autorización:</label><input style={{ ...inp, flex: 1 }} value={f.codAut} onChange={set("codAut")} /></div>
-          <div className="cz-fila" style={{ ...fila, marginBottom: 4 }}><label style={lab}>Nro. DUI/DIM:</label><input style={{ ...inp, width: 80 }} value={f.dui} onChange={set("dui")} /><label style={lab}>Nro. Doc. Proveedor</label><input style={{ ...inp, width: 120 }} value={f.docProv} onChange={set("docProv")} /><label style={lab}>Glosa / Observación:</label><input style={{ ...inp, flex: 1 }} value={f.glosa} onChange={set("glosa")} /></div>
+          <div className="cz-fila" style={fila}><label style={lab}>NIT Proveedor:</label><input style={{ ...inp, width: 130 }} maxLength={50} value={f.nit} onChange={set("nit")} /><label style={lab}>Nombre Fiscal / Razón Social:</label><input style={{ ...inp, flex: 1 }} maxLength={200} value={f.razon} onChange={set("razon")} /></div>
+          <div className="cz-fila" style={fila}><label style={lab}>Nro. de Factura:</label><input type="checkbox" title="Compra con factura" aria-label="Compra con factura" checked={!!f.conFactura} onChange={(e) => setF({ ...f, conFactura: e.target.checked })} /><input maxLength={50} style={{ ...inp, width: 80 }} value={f.nroFactura} onChange={set("nroFactura")} /><label style={lab}>Fecha de Factura *:</label><input type="date" required style={box} value={f.fecha} onChange={set("fecha")} /><label style={lab}>Código de Autorización:</label><input style={{ ...inp, flex: 1 }} maxLength={100} value={f.codAut} onChange={set("codAut")} /></div>
+          <div className="cz-fila" style={{ ...fila, marginBottom: 4 }}><label style={lab}>Nro. DUI/DIM:</label><input style={{ ...inp, width: 80 }} maxLength={50} value={f.dui} onChange={set("dui")} /><label style={lab}>Nro. Doc. Proveedor</label><input style={{ ...inp, width: 120 }} maxLength={50} value={f.docProv} onChange={set("docProv")} /><label style={lab}>Glosa / Observación:</label><input style={{ ...inp, flex: 1 }} maxLength={500} value={f.glosa} onChange={set("glosa")} /></div>
         </div>}
         <div className="cz-bar" style={{ display: "flex", alignItems: "center", padding: "6px 15px", background: "#e9f5f7", borderBottom: "1px solid var(--primary, #1a7f8e)" }}>
           <input ref={barrasRef} placeholder="Código de barras... (F9)" value={barras} onChange={(e) => setBarras(e.target.value)} onKeyDown={(e) => e.key === "Enter" && porBarras()} style={{ ...box, width: 220 }} />
@@ -216,12 +216,12 @@ export default function Registro() {
           {!arts.length ? <p style={{ textAlign: "center", padding: 20, color: "#aaa" }}>Sin artículos. Agrega productos desde el panel o por código de barras.</p> :
             // Tabla HTML real (no jspreadsheet): las celdas necesitan <input> controlados que sí reaccionan al teclear.
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.88rem" }}>
-              <thead><tr>{["Nombre Comercial", "Marca", "Lote", "Cantidad", "P. Unit Bs", "P. Total Bs", "P. Venta Bs", "Vencimiento", "Acciones"].map((h) => <th key={h} style={{ background: "var(--primary, #1a7f8e)", color: "#fff", padding: "8px 6px", textAlign: "center", position: "sticky", top: 0 }}>{h.toUpperCase()}</th>)}</tr></thead>
+              <thead><tr>{["Nombre Comercial", "Marca", "Lote *", "Cantidad *", "P. Unit Bs", "P. Total Bs", "P. Venta Bs", "Vencimiento *", "Acciones"].map((h) => <th key={h} style={{ background: "var(--primary, #1a7f8e)", color: "#fff", padding: "8px 6px", textAlign: "center", position: "sticky", top: 0 }}>{h.toUpperCase()}</th>)}</tr></thead>
               <tbody>{arts.map((a, i) => (
                 <tr key={a.id} style={{ borderBottom: "1px solid #eee", textAlign: "center" }}>
                   <td style={{ textAlign: "left", padding: "6px" }}><b>{a.nombre || "—"}</b></td>
                   <td>{a.marca || "—"}</td>
-                  <td>{a.codigoBarras || a.lotes[0]?.numero_lote || "—"}</td>
+                  <td>{a.lotes.map((l) => l.numero_lote).filter(Boolean).join(", ") || "—"}</td>
                   <td><input type="number" min={1} style={{ ...box, width: 60, textAlign: "center" }} value={a.cantidad} onChange={(e) => { const c = Math.max(1, parseInt(e.target.value) || 1); upd(i, { cantidad: c, lotes: a.lotes.length === 1 ? [{ ...a.lotes[0], cantidad: c }] : a.lotes }); }} /></td>
                   <td><input type="number" step="0.01" min={0} style={{ ...box, width: 80, textAlign: "right" }} value={a.precioUnit} onChange={(e) => upd(i, { precioUnit: Math.max(0, parseFloat(e.target.value) || 0) })} /></td>
                   <td><b style={{ color: "#28a745" }}>{money(a.cantidad * a.precioUnit)}</b></td>
@@ -233,7 +233,7 @@ export default function Registro() {
         </div>
         <div className="cz-sum" style={{ display: "flex", justifyContent: "flex-end", gap: 30, padding: "6px 15px", fontWeight: 700 }}><span>Total: {money(importe)}</span><span>Importe: {money(importe)}</span></div>
         <div className="cz-reg-foot" style={{ display: "flex", justifyContent: "space-between", padding: "6px 15px", borderTop: "1px solid #eee", fontSize: "0.88rem" }}>
-          <div>Código de Control:<br /><input style={{ ...inp, width: 80 }} value={f.control} onChange={set("control")} /></div>
+          <div>Código de Control:<br /><input style={{ ...inp, width: 80 }} maxLength={50} value={f.control} onChange={set("control")} /></div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-end" }}>
             <span><b style={{ color: "#dc3545" }}>Descuento General</b> <input type="number" step="0.01" min={0} style={{ ...box, width: 65, textAlign: "right" }} value={f.descuento} onChange={set("descuento")} /> {money(f.descuento)}</span>
             <span>Gift Card: <input type="number" step="0.01" min={0} style={{ ...box, width: 65, textAlign: "right" }} value={f.gift} onChange={set("gift")} /></span>
@@ -273,9 +273,9 @@ export default function Registro() {
             <span style={{ fontSize: "0.8rem", color: "#666" }}>{estadoSel}</span>
           </div>}
           {tab === "productos" && <Tabla cols={["Nombre", "Marca", "P. Compra", "Exist."]} rows={vis(productos).slice(0, 200).map((p) => [p.nombre_comercial, p.marca, money(p.precio_compra), p.existencia])} onDbl={(i) => agregar(vis(productos)[i])} />}
-          {tab === "pedidos" && <Tabla cols={["Fecha", "Proveedor", "Ítems", "Total"]} rows={vis(pedidosL).map((p) => [p.fecha, p.proveedor, p.articulos?.length ?? 0, money(p.total)])} onDbl={(i) => { const p = vis(pedidosL)[i]; setF({ ...f, razon: p.proveedor || f.razon }); setArts(p.articulos.map((a: Fila) => ({ id: a.id, nombre: a.nombre, marca: a.marca, codigoBarras: a.codigoBarras, cantidad: a.cantidad, precioUnit: a.precioUnit, precioVenta: a.precioVenta, lotes: [] }))); }} />}
+          {tab === "pedidos" && <Tabla cols={["Fecha", "Proveedor", "Ítems", "Total"]} rows={vis(pedidosL).map((p) => [p.fecha, p.proveedor, p.articulos?.length ?? 0, money(p.total)])} onDbl={(i) => { const p = vis(pedidosL)[i]; setF({ ...f, razon: p.proveedor || f.razon, descuento: Number(p.descuento) || 0 }); setArts(p.articulos.map((a: Fila) => ({ id: a.id, nombre: a.nombre, marca: a.marca, codigoBarras: a.codigoBarras, cantidad: a.cantidad, precioUnit: a.precioUnit, precioVenta: a.precioVenta, lotes: [] }))); }} />}
           {tab === "compras" && <Tabla cols={["Fecha", "NIT", "Proveedor", "Total", "Estado / SIAT"]} onRow={(i) => setSelCompra(vis(comprasL)[i]?.id ?? null)} onDbl={(i) => editar(vis(comprasL)[i])} rows={vis(comprasL).map((c) => [(c.fecha_factura || "—").slice(0, 10), c.nit_proveedor || "—", c.razon_social || "—", money(c.importe_total), `${c.estado || "—"} / SIAT ${c.estado_envio || "—"}`])} />}
-          {tab === "proveedores" && <Tabla cols={["Nombre Fiscal", "NIT/CI", "Teléfono", "Email"]} rows={vis(provsL).map((p) => [p.nombre_fiscal, p.numero_documento, p.telefono, p.email])} onDbl={(i) => { const p = vis(provsL)[i]; setProv({ id: p.id, nit: p.numero_documento, razon_social: p.nombre_fiscal }); setF({ ...f, nit: p.numero_documento, razon: p.nombre_fiscal, docProv: p.numero_documento }); }} />}
+          {tab === "proveedores" && <Tabla cols={["Nombre Fiscal", "NIT/CI", "Teléfono", "Email"]} rows={vis(provsL.filter((p) => p.estado === "ACTIVO")).map((p) => [p.nombre_fiscal, p.numero_documento, p.telefono, p.email])} onDbl={(i) => { const p = vis(provsL.filter((x) => x.estado === "ACTIVO"))[i]; setProv({ id: p.id, nit: p.numero_documento, razon_social: p.nombre_fiscal }); setF({ ...f, nit: p.numero_documento, razon: p.nombre_fiscal, docProv: p.numero_documento }); }} />}
         </div>
       )}
       {art && loteIdx !== null && (
@@ -287,12 +287,12 @@ export default function Registro() {
             </div>
             <div style={{ padding: "12px 16px", minHeight: 260, maxHeight: "60vh", overflowY: "auto" }}>
               <div style={{ background: "#e7f3ff", borderLeft: "4px solid #0066cc", padding: "10px 14px", marginBottom: 12, borderRadius: 4, fontSize: "0.87rem" }}><b>Instrucciones:</b> Cada lote es un grupo de unidades del mismo número y vencimiento. Especifica la cantidad de unidades que recibiste de cada lote. La cantidad total se calcula automáticamente.</div>
-              <table className="cz-lotes-t" style={{ width: "100%", borderCollapse: "collapse" }}><thead><tr><th style={{ padding: 8, textAlign: "left" }}>N° de Lote</th><th style={{ textAlign: "left" }}>Fecha Vencimiento</th><th style={{ textAlign: "left" }}>Cant. Unidades</th><th>Quitar</th></tr></thead>
+              <table className="cz-lotes-t" style={{ width: "100%", borderCollapse: "collapse" }}><thead><tr><th style={{ padding: 8, textAlign: "left" }}>N° de Lote *</th><th style={{ textAlign: "left" }}>Fecha Vencimiento *</th><th style={{ textAlign: "left" }}>Cant. Unidades *</th><th>Quitar</th></tr></thead>
                 <tbody>{art.lotes.map((l, k) => {
                   const ch = (p: Partial<Lote>) => setLotes(loteIdx, art.lotes.map((x, j) => j === k ? { ...x, ...p } : x));
                   return <tr key={k}><td style={{ padding: 6 }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setSugLotes(null); }}>
                       <div style={{ display: "flex", gap: 4 }}>
-                        <input style={{ ...box, width: "100%", fontFamily: "monospace" }} placeholder="Ej: LOTE123" autoComplete="off" value={l.numero_lote} onFocus={() => buscarLotes(k, l.numero_lote)} onChange={(e) => { ch({ numero_lote: e.target.value }); buscarLotes(k, e.target.value); }} onKeyDown={(e) => e.key === "Escape" && setSugLotes(null)} />
+                        <input style={{ ...box, width: "100%", fontFamily: "monospace" }} maxLength={100} placeholder="Ej: LOTE123 *" autoComplete="off" value={l.numero_lote} onFocus={() => buscarLotes(k, l.numero_lote)} onChange={(e) => { ch({ numero_lote: e.target.value }); buscarLotes(k, e.target.value); }} onKeyDown={(e) => e.key === "Escape" && setSugLotes(null)} />
                         <button type="button" title="Ver lotes existentes" onClick={(e) => { e.currentTarget.focus(); if (sugLotes?.k === k) setSugLotes(null); else buscarLotes(k, ""); }} style={{ ...box, cursor: "pointer" }}>▾</button>
                       </div>
                       {sugLotes?.k === k && <div className="cz-sug" style={{ border: "1px solid #ccc", borderRadius: 4, maxHeight: 130, overflowY: "auto" }}>

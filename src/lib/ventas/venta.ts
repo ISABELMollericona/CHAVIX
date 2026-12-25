@@ -13,7 +13,7 @@ export type LineaVenta = {
   descuento_tipo?: string; descuento_valor?: number; es_bonificacion?: boolean;
 };
 export type EntradaVenta = {
-  transaction_id: string; total: number; productos: LineaVenta[]; id_cliente?: number; complemento?: string;
+  transaction_id: string; total: number; productos: LineaVenta[]; id_cliente?: number; complemento?: string; nombre_cliente?: string; correo_cliente?: string;
   es_nota_venta?: boolean; descuento_tipo?: string; descuento_valor?: number;
   monto_efectivo?: number; monto_qr?: number; monto_tarjeta?: number; monto_transferencia?: number; monto_deposito?: number;
   numero_tarjeta?: string; monto_total_usd?: number; tipo_cambio?: number; fecha_vencimiento?: string | null;
@@ -87,7 +87,9 @@ export async function registrarVenta(e: EntradaVenta, u: { id: number; puedeDesc
   if (e.codigo_excepcion != null && ![0, 1].includes(Number(e.codigo_excepcion))) throw new VentaError("codigo_excepcion inválido.");
   await validarPrecios(e, u.puedeDescuentoEspecial);
 
-  const reserva = await db.insert(ventasTransacciones).values({ transactionId: e.transaction_id, idUsuario: u.id }).onConflictDoNothing().returning({ id: ventasTransacciones.transactionId });
+  // Una reserva "anulada" (la venta se revirtió) se puede reutilizar; en proceso o procesada, no.
+  const reserva = await db.insert(ventasTransacciones).values({ transactionId: e.transaction_id, idUsuario: u.id })
+    .onConflictDoUpdate({ target: ventasTransacciones.transactionId, set: { estado: "en_proceso", idUsuario: u.id }, setWhere: eq(ventasTransacciones.estado, "anulada") }).returning({ id: ventasTransacciones.transactionId });
   if (!reserva.length) throw new VentaError("Esta transacción ya fue procesada", 409, "DUPLICATE_TRANSACTION");
 
   const suc = sucursalActual();
@@ -98,9 +100,24 @@ export async function registrarVenta(e: EntradaVenta, u: { id: number; puedeDesc
       if (idCliente === 1) await tx.execute(sql`INSERT INTO clientes (id, tipo_documento, nit_ci, nombre, estado) VALUES (1, 'CI', '1', 'CONSUMIDOR FINAL', 'ACTIVO') ON CONFLICT DO NOTHING`);
       const [cli] = await tx.select().from(clientes).where(eq(clientes.id, idCliente)).limit(1);
       if (!cli) throw new VentaError(`Cliente no existe (ID: ${idCliente})`, 400, "CLIENT_NOT_FOUND");
-      if (e.complemento !== undefined && idCliente !== 1) {
-        const c = String(e.complemento ?? "").trim();
-        if (c !== (cli.complemento ?? "")) await tx.update(clientes).set({ complemento: c || null }).where(eq(clientes.id, idCliente));
+      if (idCliente !== 1 && cli.estado !== "ACTIVO") throw new VentaError(`El cliente ${cli.nombre} está inactivado. Actívelo en Ventas → Clientes.`, 422, "CLIENT_INACTIVE");
+      // Datos del cliente corregidos en la ventana de cobro
+      if (idCliente !== 1) {
+        const cambios: Partial<typeof clientes.$inferInsert> = {};
+        const nombre = String(e.nombre_cliente ?? "").trim().slice(0, 255);
+        if (nombre && nombre.toUpperCase() !== cli.nombre.toUpperCase()) cambios.nombre = nombre.toUpperCase();
+        if (e.correo_cliente !== undefined) {
+          const c = String(e.correo_cliente ?? "").trim().slice(0, 100);
+          if (c !== (cli.correo ?? "")) cambios.correo = c || null;
+        }
+        if (e.complemento !== undefined && cli.tipoDocumento === "CI") {
+          const c = String(e.complemento ?? "").trim().slice(0, 50);
+          if (c !== (cli.complemento ?? "")) cambios.complemento = c || null;
+        }
+        if (Object.keys(cambios).length) {
+          await tx.update(clientes).set({ ...cambios, updatedAt: new Date() }).where(eq(clientes.id, idCliente));
+          Object.assign(cli, cambios);
+        }
       }
 
       // Caja abierta (bloqueada: un cierre simultáneo espera a esta venta)
@@ -194,8 +211,8 @@ export async function registrarVenta(e: EntradaVenta, u: { id: number; puedeDesc
     if (!numero) numero = (await db.select({ nf: facturas.numeroFactura }).from(facturas).where(eq(facturas.id, out.id)))[0]?.nf ?? null;
     return { factura_id: out.id, numero_factura: numero, tipo_documento: out.esNota ? "nota_venta" : "factura", total: out.total, siat };
   } catch (err) {
-    // la venta se revirtió: se libera la reserva para permitir reintentar con el mismo id
-    await db.delete(ventasTransacciones).where(eq(ventasTransacciones.transactionId, e.transaction_id)).catch(() => {});
+    // la venta se revirtió: se inactiva la reserva para permitir reintentar con el mismo id
+    await db.update(ventasTransacciones).set({ estado: "anulada" }).where(eq(ventasTransacciones.transactionId, e.transaction_id)).catch(() => {});
     throw err;
   }
 }

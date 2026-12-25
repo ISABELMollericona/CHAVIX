@@ -230,3 +230,7 @@ details summary{cursor:pointer;list-style:none}
 .chk{display:flex;align-items:center;gap:10px;margin:14px 0 0;font-size:14px;color:var(--txt);font-weight:500}
 .chk input{width:20px;height:20px}
 select.input{appearance:auto}
+
+/* rótulo sobre los campos pequeños de cada línea */
+.mini-l{display:flex;flex-direction:column;gap:2px;margin:0;flex:1 1 40%;min-width:0;font-size:12px}
+.mini-l .input.mini{width:100%;flex:none}

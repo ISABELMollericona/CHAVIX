@@ -67,6 +67,24 @@ function extraer(blade, { standalone = false } = {}) {
   return { head, content, scripts: [...sc, ...extraS] };
 }
 
+// Correcciones propias de CHAVIX web sobre el Blade original: se reaplican en cada regeneración (no editar el .ts generado a mano).
+// [vista, texto del original, texto corregido]
+const PARCHES = [
+  // En Next la ruta de "Solucionar todo" es /api/siat/solucionador/todo (en Laravel era /api/siat/contingencias/solucionar-todo).
+  ["inicio", "/api/siat/contingencias/solucionar-todo", "/api/siat/solucionador/todo"],
+];
+function parchear(k, v) {
+  for (const [vista, de, a] of PARCHES) {
+    if (vista !== k) continue;
+    let n = 0;
+    const cambia = (t) => { if (typeof t !== "string") return t; const partes = t.split(de); n += partes.length - 1; return partes.join(a); };
+    v.head = cambia(v.head); v.content = cambia(v.content);
+    v.scripts = v.scripts.map((sc) => ({ ...sc, body: cambia(sc.body) }));
+    if (!n) console.warn(`PARCHE sin efecto en ${k}: no se encontró "${de}" (¿cambió el Blade?)`);
+  }
+  return v;
+}
+
 const vistas = {
   usuariosyroles: ["content/usuariosyroles"],
   sucursales: ["content/sucursales"],
@@ -81,7 +99,7 @@ const indice = [];
 for (const [k, [p]] of Object.entries(vistas)) {
   let b = read(p);
   if (k === "seguridad") b = b.replace("@extends('layouts.app')", "@extends('menu')");
-  const v = extraer(b);
+  const v = parchear(k, extraer(b));
   fs.writeFileSync(`${OUT}/${k}.ts`, `// GENERADO por scripts/nucleo/convert-views.mjs desde ${p}.blade.php — no editar a mano.\nconst v = ${JSON.stringify(v)};\nexport default v;\n`);
   indice.push(k);
   const resto = (v.head + v.content).match(/@\w+|\{\{[^}]*\}\}/g);

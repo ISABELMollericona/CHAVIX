@@ -6,7 +6,7 @@ import { conAcceso, cuerpo, json, err, n, str } from "@/lib/finanzas/http";
 export async function POST(req: Request) {
   const b = await cuerpo(req);
   return conAcceso("finanzas", "crear", async ({ usuario }) => {
-    if (!b.fecha || !b.deudor_acreedor || n(b.monto) < 0.01 || !["EFECTIVO", "TRANSFERENCIA", "QR", "TARJETA", "CHEQUE"].includes(String(b.metodo_pago)))
+    if (!b.fecha || !String(b.deudor_acreedor ?? "").trim() || n(b.monto) < 0.01 || !["EFECTIVO", "TRANSFERENCIA", "QR", "TARJETA", "CHEQUE"].includes(String(b.metodo_pago)))
       return err("Datos inválidos", 422, "error");
     const [m] = await db.insert(flujoCajaMovimientos).values({
       fecha: String(b.fecha), tipo: "SALIDA", nroDocumento: str(b.nro_documento), nroFactura: str(b.nro_factura), deudorAcreedor: String(b.deudor_acreedor),

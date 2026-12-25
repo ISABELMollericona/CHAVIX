@@ -25,7 +25,8 @@ export async function limiteGolpe(clave: string, segundos: number) {
     ON CONFLICT (clave) DO UPDATE SET n = CASE WHEN movil_limites.expira > now() THEN movil_limites.n + 1 ELSE 1 END,
     expira = CASE WHEN movil_limites.expira > now() THEN movil_limites.expira ELSE now() + (${segundos} * interval '1 second') END`);
 }
-export const limiteLimpiar = (clave: string) => db.delete(movilLimites).where(eq(movilLimites.clave, clave));
+// Sin DELETE: el contador se inactiva (vencido = no cuenta).
+export const limiteLimpiar = (clave: string) => db.update(movilLimites).set({ n: 0, expira: new Date(0) }).where(eq(movilLimites.clave, clave));
 /** Equivale a `limitar()`: devuelve respuesta 429 si se pasó del máximo; si no, cuenta el golpe. */
 export async function limitar(req: Request, nombre: string, max: number, extra = "") {
   const k = `movil-${nombre}:${ipDe(req)}${extra}`;
@@ -49,7 +50,8 @@ export async function emitirToken(idUsuario: number) {
   await db.insert(movilTokens).values({ hash: sha256(token), idUsuario, expira: new Date(Date.now() + DIAS_TOKEN * 864e5) });
   return token;
 }
-export const revocarToken = (token: string) => db.delete(movilTokens).where(eq(movilTokens.hash, sha256(token)));
+// Sin DELETE: el token queda vencido (despachar() exige expira > ahora).
+export const revocarToken = (token: string) => db.update(movilTokens).set({ expira: new Date(0) }).where(eq(movilTokens.hash, sha256(token)));
 export const bearer = (req: Request) => (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
 
 // ───────────── Licencia por dispositivo ─────────────
@@ -69,7 +71,7 @@ export async function dispositivoAutorizado(id: string | null, usuario?: string)
   if (!obligatoria()) return { ok: true, code: "OK", message: "Licencia por dispositivo desactivada." };
   if (!idValido(id)) return { ok: false, code: "DISPOSITIVO_NO_ACTIVADO", message: "La app no envió la identificación del dispositivo. Actualice la app." };
   const r = await registroDispositivo(id!);
-  if (!r) return { ok: false, code: "DISPOSITIVO_NO_ACTIVADO", message: "Este dispositivo no está activado. Pida el código de activación al administrador." };
+  if (!r || r.estado === "INACTIVO") return { ok: false, code: "DISPOSITIVO_NO_ACTIVADO", message: "Este dispositivo no está activado. Pida el código de activación al administrador." };
   if (r.estado === "PENDIENTE") return { ok: false, code: "DISPOSITIVO_NO_ACTIVADO", message: "Este dispositivo está pendiente de activación. Pida el código al administrador." };
   if (r.estado !== "ACTIVO") return { ok: false, code: "DISPOSITIVO_BLOQUEADO", message: "Este dispositivo fue bloqueado. Contacte al administrador." };
   if (!r.licenciaOk) return { ok: false, code: "LICENCIA_INVALIDA", message: r.licenciaMsg || "Licencia inválida" };
@@ -84,7 +86,7 @@ type Info = { nombre: string; plataforma: string; user_agent: string };
 async function completarActivacion(h: string, codigo: string, info: Info, ip: string) {
   const max = cfgNum("LICENCIA_MOVIL_MAX", 5);
   const [{ n }] = await filas(sql`SELECT COUNT(*)::int AS n FROM dispositivos_moviles WHERE estado='ACTIVO' AND huella <> ${h}`);
-  if (max > 0 && n >= max) return { ok: false, mensaje: `Se alcanzó el máximo de ${max} dispositivos activos en este servidor. Un administrador debe bloquear o eliminar alguno.` };
+  if (max > 0 && n >= max) return { ok: false, mensaje: `Se alcanzó el máximo de ${max} dispositivos activos en este servidor. Un administrador debe bloquear o inactivar alguno.` };
   const ahora = new Date();
   const datos = { codigo, nombre: info.nombre.slice(0, 120), plataforma: info.plataforma.slice(0, 80), userAgent: info.user_agent.slice(0, 255), ip: ip.slice(0, 45),
     estado: "ACTIVO", licenciaOk: true, licenciaMsg: null, activadoEn: ahora, ultimoAcceso: ahora, updatedAt: ahora };
@@ -96,7 +98,9 @@ export async function solicitarActivacion(id: string, info: Info, ip: string) {
   const r = await registroDispositivo(id);
   if (r?.estado === "ACTIVO") return { ok: false, mensaje: "Este dispositivo ya está activado." };
   if (r?.estado === "BLOQUEADO") return { ok: false, mensaje: "Este dispositivo fue bloqueado por el administrador." };
-  if (!r) await db.insert(dispositivosMoviles).values({ huella: huella(id), codigo: codigoDispositivo(id), nombre: info.nombre.slice(0, 120), plataforma: info.plataforma.slice(0, 80), userAgent: info.user_agent.slice(0, 255), ip: ip.slice(0, 45), estado: "PENDIENTE" });
+  const pendiente = { codigo: codigoDispositivo(id), nombre: info.nombre.slice(0, 120), plataforma: info.plataforma.slice(0, 80), userAgent: info.user_agent.slice(0, 255), ip: ip.slice(0, 45), estado: "PENDIENTE" };
+  if (!r) await db.insert(dispositivosMoviles).values({ huella: huella(id), ...pendiente });
+  else if (r.estado === "INACTIVO") await db.update(dispositivosMoviles).set({ ...pendiente, updatedAt: new Date() }).where(eq(dispositivosMoviles.id, r.id));
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   const detalle = `<table style="font-size:14px;margin:10px 0"><tr><td><b>Dispositivo</b></td><td>${esc(info.nombre || "sin nombre")}</td></tr><tr><td><b>Plataforma</b></td><td>${esc(info.plataforma)}</td></tr><tr><td><b>Código</b></td><td>${esc(codigoDispositivo(id))}</td></tr></table><p>Escriba este código en el dispositivo para activar la app móvil de CHAVIX.</p>`;
   return enviarCodigo("dispositivo", huella(id), "Código para activar un dispositivo móvil", detalle, ip);
@@ -112,7 +116,7 @@ export async function activarDispositivo(id: string, codigo: string, info: Info,
 }
 export async function aprobarDispositivo(id: number) {
   const [d] = await db.select().from(dispositivosMoviles).where(eq(dispositivosMoviles.id, id));
-  if (!d) return { ok: false, mensaje: "Dispositivo no encontrado." };
+  if (!d || d.estado === "INACTIVO") return { ok: false, mensaje: "Dispositivo no encontrado." };
   if (d.estado === "ACTIVO") return { ok: true, mensaje: "El dispositivo ya estaba activado." };
   return completarActivacion(d.huella, d.codigo ?? "", { nombre: d.nombre ?? "", plataforma: d.plataforma ?? "", user_agent: d.userAgent ?? "" }, d.ip ?? "");
 }
@@ -121,7 +125,7 @@ export async function estadoDispositivo(id: string) {
   const v = await dispositivoAutorizado(id);
   return {
     obligatoria: obligatoria(), codigo: codigoDispositivo(id), activado: r?.estado === "ACTIVO", autorizado: v.ok, code: v.code, mensaje: v.message,
-    estado: r?.estado ?? "SIN ACTIVAR", activado_en: r?.activadoEn ?? null, ultima_validacion: r?.ultimaValidacion ?? null, destino_codigo: destinoEnmascarado(),
+    estado: !r || r.estado === "INACTIVO" ? "SIN ACTIVAR" : r.estado, activado_en: r?.activadoEn ?? null, ultima_validacion: r?.ultimaValidacion ?? null, destino_codigo: destinoEnmascarado(),
   };
 }
 
@@ -162,7 +166,8 @@ export async function enviarCodigo(prop: string, clave: string, titulo: string, 
 
 export async function verificarCodigo(prop: string, clave: string, codigoIn: string): Promise<{ ok: boolean; mensaje: string }> {
   const [p] = await db.select().from(codigosVerificacion).where(and(eq(codigosVerificacion.proposito, prop), eq(codigosVerificacion.clave, clave)));
-  const borrar = () => db.delete(codigosVerificacion).where(and(eq(codigosVerificacion.proposito, prop), eq(codigosVerificacion.clave, clave)));
+  // Sin DELETE: el código queda inactivo (hash vacío = no hay código pendiente).
+  const borrar = () => db.update(codigosVerificacion).set({ hash: "", vence: new Date(0), intentos: 0, envios: [] }).where(and(eq(codigosVerificacion.proposito, prop), eq(codigosVerificacion.clave, clave)));
   if (!p || !p.hash) return { ok: false, mensaje: "No hay un código pendiente: pida uno nuevo." };
   if (Date.now() > p.vence.getTime()) { await borrar(); return { ok: false, mensaje: "El código venció. Pida uno nuevo." }; }
   const codigo = codigoIn.replace(/\D/g, "");

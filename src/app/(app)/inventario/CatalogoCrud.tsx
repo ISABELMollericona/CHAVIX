@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
-import { api, btn, Campo, confirmar, Estado, input, Modal, Pagina, Tabla, useApi, type Col } from "./ui";
+import { api, btn, Campo, Estado, input, Modal, Pagina, Tabla, useApi, type Col } from "./ui";
 import { exportarExcel, MenuOpciones } from "./util";
 
 type Item = { id: number; nombre: string; descripcion?: string; mostrarEnTienda?: boolean; estado?: string; abreviatura?: string; codigoSiat?: string; idCategoria?: number };
-type Cfg = { tipo: string; titulo: string; singular: string; conDescripcion: boolean; conEstado: boolean; elimina?: boolean; abreviatura?: boolean; categoria?: boolean; soloLectura?: boolean };
+type Cfg = { tipo: string; titulo: string; singular: string; conDescripcion: boolean; conEstado: boolean; abreviatura?: boolean; categoria?: boolean; soloLectura?: boolean };
 
 export default function CatalogoCrud({ cfg }: { cfg: Cfg }) {
   const { datos, error, cargar } = useApi<Item[]>(`/api/catalogos/${cfg.tipo}`, (j) => j, []);
@@ -32,8 +32,7 @@ export default function CatalogoCrud({ cfg }: { cfg: Cfg }) {
   }
   async function alternar() {
     if (!sel) return alert(`Seleccione ${cfg.singular}`);
-    if (cfg.elimina && !(await confirmar(`¿Eliminar ${cfg.singular}?`))) return;
-    try { setMsg((await api(`/api/catalogos/${cfg.tipo}/${sel}`, "DELETE")).message); await cargar(); } catch (er) { alert((er as Error).message); }
+    try { setMsg((await api(`/api/catalogos/${cfg.tipo}/${sel}`, "PATCH")).message); await cargar(); } catch (er) { alert((er as Error).message); }
   }
   const filas = filtroCat ? datos.filter((d) => d.idCategoria === filtroCat) : datos;
   const actual = filas.find((d) => d.id === sel);
@@ -57,19 +56,19 @@ export default function CatalogoCrud({ cfg }: { cfg: Cfg }) {
       {!cfg.soloLectura && <div style={{ display: "flex", gap: 10, paddingTop: 8 }}>
         <button style={btn("#28a745")} onClick={() => setForm({ estado: "ACTIVO", mostrarEnTienda: true })}>+ Agregar nuevo</button>
         <button style={btn("#6c757d")} onClick={() => (actual ? setForm(actual) : alert(`Seleccione ${cfg.singular}`))}>✎ Editar</button>
-        <button style={btn("#e67700")} onClick={alternar}>{cfg.elimina ? "Eliminar" : "Activar/Desactivar"}</button>
+        <button style={btn("#e67700")} onClick={alternar}>Activar/Inactivar</button>
       </div>}
       {form && (
         <Modal titulo={form.id ? `Editar ${cfg.singular}` : `${cfg.singular.startsWith("el ") ? "Nuevo" : "Nueva"} ${cfg.singular.replace(/^(el|la) /, "")}`} onClose={() => setForm(null)}>
           <form onSubmit={guardar}>
             {cfg.categoria && <Campo label="Categoría" req><select style={input} required value={form.idCategoria ?? ""} onChange={(e) => setForm({ ...form, idCategoria: Number(e.target.value) })}><option value="">-- Seleccionar --</option>{cats.datos.filter((c) => c.estado === "ACTIVO" || c.id === form.idCategoria).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></Campo>}
-            <Campo label="Nombre" req><input style={input} required value={form.nombre ?? ""} onChange={(e) => setForm({ ...form, nombre: e.target.value })} /></Campo>
+            <Campo label="Nombre" req><input style={input} required maxLength={100} value={form.nombre ?? ""} onChange={(e) => setForm({ ...form, nombre: e.target.value })} /></Campo>
             {cfg.abreviatura && <Campo label="Abreviatura"><input style={input} maxLength={10} value={form.abreviatura ?? ""} onChange={(e) => setForm({ ...form, abreviatura: e.target.value })} /></Campo>}
             {cfg.conDescripcion && <>
-              <Campo label="Descripción"><input style={input} value={form.descripcion ?? ""} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} /></Campo>
+              <Campo label="Descripción"><input style={input} maxLength={255} value={form.descripcion ?? ""} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} /></Campo>
               <Campo label="Mostrar en tienda" req><select style={input} value={form.mostrarEnTienda ? "1" : "0"} onChange={(e) => setForm({ ...form, mostrarEnTienda: e.target.value === "1" })}><option value="0">NO</option><option value="1">SI</option></select></Campo>
             </>}
-            {cfg.conEstado && <Campo label="Estado"><select style={input} value={["ACTIVO", "1"].includes(String(form.estado)) ? "ACTIVO" : "INACTIVO"} onChange={(e) => setForm({ ...form, estado: e.target.value })}><option>ACTIVO</option><option>INACTIVO</option></select></Campo>}
+            {cfg.conEstado && <Campo label="Estado"><select style={input} value={["ACTIVO", "1"].includes(String(form.estado ?? "ACTIVO")) ? "ACTIVO" : "INACTIVO"} onChange={(e) => setForm({ ...form, estado: e.target.value })}><option>ACTIVO</option><option>INACTIVO</option></select></Campo>}
             <div style={{ textAlign: "right", marginTop: 18 }}>
               <button type="button" onClick={() => setForm(null)} style={{ padding: "8px 20px", border: "1px solid #ccc", background: "#f5f5f5", borderRadius: 5, cursor: "pointer", marginRight: 8 }}>Cancelar</button>
               <button type="submit" style={{ ...btn("var(--primary, #0d6efd)"), padding: "8px 24px" }}>Guardar</button>

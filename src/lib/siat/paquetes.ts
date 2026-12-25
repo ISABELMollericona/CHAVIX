@@ -1,5 +1,5 @@
 /** Contingencia: paquetes (codigoEmision=2, recepcionPaqueteFactura) y masiva (codigoEmision=3). Port de PaqueteService/MasivaService. */
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { facturas, siatEventos, siatFacturas, siatPaquetes } from "@/db/schema";
 import { recepcionPaquete, validacionRecepcion } from "./operaciones-soap";
@@ -53,6 +53,7 @@ async function facturasDelPaquete(id: number) {
 export async function enviarPaquete(id: number, o: { idUsuario?: number | null; req?: Request } = {}) {
   const [paq] = await db.select().from(siatPaquetes).where(eq(siatPaquetes.id, id)).limit(1);
   if (!paq) return { success: false as const, error: "Paquete no encontrado" };
+  if (paq.estadoPaquete === "anulado") return { success: false as const, error: "El paquete está inactivo" };
   if (paq.codigoRecepcion && paq.estadoPaquete !== "rechazado") return validarPaquete(id, o);
   const items = await facturasDelPaquete(id);
   if (!items.length) return { success: false as const, error: "El paquete no tiene facturas" };
@@ -112,16 +113,18 @@ export async function validarPaquete(id: number, o: { idUsuario?: number | null;
   return { success: validado, estado: est, error: validado ? undefined : textoMensajes(r) || `Paquete ${est}` };
 }
 
-export async function eliminarPaquete(id: number, idUsuario?: number | null) {
+/** El paquete no se borra: queda en estado "anulado" (inactivo) y sus facturas vuelven a estar pendientes. */
+export async function inactivarPaquete(id: number, idUsuario?: number | null) {
   const [paq] = await db.select().from(siatPaquetes).where(eq(siatPaquetes.id, id)).limit(1);
   if (!paq) return { success: false, error: "Paquete no encontrado" };
-  if (paq.estadoPaquete === "validado") return { success: false, error: "No se puede eliminar un paquete validado" };
+  if (paq.estadoPaquete === "validado") return { success: false, error: "No se puede inactivar un paquete validado" };
+  if (paq.estadoPaquete === "anulado") return { success: true };
   await db.update(siatFacturas).set({ paqueteId: null, updatedAt: new Date() }).where(eq(siatFacturas.paqueteId, id));
-  await db.delete(siatPaquetes).where(eq(siatPaquetes.id, id));
-  await registrarAuditoria({ idUsuario, modulo: "siat", tabla: "siat_paquetes", registroId: id, accion: "ELIMINAR_PAQUETE", antes: paq });
+  await db.update(siatPaquetes).set({ estadoPaquete: "anulado", estadoEnvio: "anulado", updatedAt: new Date() }).where(eq(siatPaquetes.id, id));
+  await registrarAuditoria({ idUsuario, modulo: "siat", tabla: "siat_paquetes", registroId: id, accion: "INACTIVAR_PAQUETE", antes: paq });
   return { success: true };
 }
-export const listarPaquetes = (limit = 100) => db.select().from(siatPaquetes).orderBy(desc(siatPaquetes.id)).limit(limit);
+export const listarPaquetes = (limit = 100) => db.select().from(siatPaquetes).where(ne(siatPaquetes.estadoPaquete, "anulado")).orderBy(desc(siatPaquetes.id)).limit(limit);
 export const facturasPaquete = facturasDelPaquete;
 
 /** Emisión masiva (codigoEmision=3): regenera CUF (tipoEmision=3) y XML de facturas pendientes y las envía en un solo archivo. */

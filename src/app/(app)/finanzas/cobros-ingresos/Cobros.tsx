@@ -38,12 +38,12 @@ function Inner() {
             <a key="p" className="fz-btn sm" style={{ textDecoration: "none" }} target="_blank" href={`/finanzas/imprimir/cobro/${c.id}`}>Imprimir</a>].map((x, j, a) => (j === a.length - 1 ? <span key="ac">{x} <button className="fz-btn sm sec" onClick={() => anular(c.id)}>Anular</button></span> : x)))} /></div></div>
       {open && <Modal titulo="Registrar Cobro" icono="fa-money-bill-wave" clase="prim" ancho={720} onClose={() => setOpen(false)}
         pie={<><button className="fz-btn sec" onClick={() => setOpen(false)}>Cancelar</button><button className="fz-btn" disabled={busy} onClick={guardar}><i className="fas fa-save" /> {busy ? "Guardando..." : "Registrar Cobro"}</button></>}>
-        <div className="fz-row"><div className="f"><label>Factura *</label><input placeholder="Ej: FV-001" value={form.numero_factura} onChange={set("numero_factura")} /></div>
-          <div className="f"><label>Cliente *</label><input placeholder="Nombre del cliente" value={form.cliente} onChange={set("cliente")} /></div></div>
+        <div className="fz-row"><div className="f"><label>Factura *</label><input maxLength={50} placeholder="Ej: FV-001" value={form.numero_factura} onChange={set("numero_factura")} /></div>
+          <div className="f"><label>Cliente *</label><input maxLength={200} placeholder="Nombre del cliente" value={form.cliente} onChange={set("cliente")} /></div></div>
         <div className="fz-row"><div className="f"><label>Monto *</label><div style={{ display: "flex", alignItems: "center", gap: 6 }}><b>Bs.</b><input type="number" step="0.01" min="0.01" placeholder="0.00" value={form.monto} onChange={set("monto")} /></div></div>
           <div className="f"><label>Medio de Pago *</label><select value={form.medio_pago} onChange={set("medio_pago")}><option value="">Seleccionar...</option><option value="EFECTIVO">Efectivo</option>
             <option value="TRANSFERENCIA">Transferencia</option><option value="QR">QR / Móvil</option><option value="TARJETA">Tarjeta</option><option value="CHEQUE">Cheque</option></select></div></div>
-        <div className="f"><label>Referencia de Pago</label><input placeholder="Ej: Ref. 12345 o número de transferencia" value={form.referencia} onChange={set("referencia")} /></div>
+        <div className="f"><label>Referencia de Pago</label><input maxLength={200} placeholder="Ej: Ref. 12345 o número de transferencia" value={form.referencia} onChange={set("referencia")} /></div>
         <div className="f"><label>Observaciones</label><textarea rows={2} placeholder="Notas adicionales..." value={form.observaciones} onChange={set("observaciones")} /></div></Modal>}
     </div>);
 }

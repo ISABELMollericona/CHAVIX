@@ -210,7 +210,7 @@
                     "etiqueta": "Modificar marcas"
                 },
                 "eliminar": {
-                    "etiqueta": "Eliminar o desactivar marcas"
+                    "etiqueta": "Inactivar marcas"
                 }
             }
         },
@@ -229,7 +229,7 @@
                     "etiqueta": "Modificar categorías"
                 },
                 "eliminar": {
-                    "etiqueta": "Eliminar o desactivar categorías"
+                    "etiqueta": "Inactivar categorías"
                 }
             }
         },
@@ -267,7 +267,7 @@
                     "etiqueta": "Modificar laboratorios"
                 },
                 "eliminar": {
-                    "etiqueta": "Eliminar o desactivar laboratorios"
+                    "etiqueta": "Inactivar laboratorios"
                 }
             }
         },
@@ -286,7 +286,7 @@
                     "etiqueta": "Modificar formas farmacéuticas"
                 },
                 "eliminar": {
-                    "etiqueta": "Eliminar formas farmacéuticas"
+                    "etiqueta": "Inactivar formas farmacéuticas"
                 }
             }
         },
@@ -686,7 +686,7 @@
                     "etiqueta": "Modificar cuentas"
                 },
                 "estado": {
-                    "etiqueta": "Eliminar cuentas",
+                    "etiqueta": "Inactivar cuentas",
                     "sensible": true
                 }
             }
@@ -778,7 +778,7 @@
                     "descripcion": "Datos de la empresa, correo, impresoras, punto de venta y servicios SIAT."
                 },
                 "estado": {
-                    "etiqueta": "Eliminar parámetros de configuración",
+                    "etiqueta": "Inactivar parámetros de configuración",
                     "sensible": true
                 }
             }
@@ -800,7 +800,7 @@
                 "estado": {
                     "etiqueta": "Acciones SIAT irreversibles",
                     "sensible": true,
-                    "descripcion": "Eliminar paquetes y forzar la sincronización de credenciales."
+                    "descripcion": "Inactivar paquetes y forzar la sincronización de credenciales."
                 }
             }
         }
@@ -820,7 +820,7 @@
             "etiqueta": "Activar o inactivar"
         },
         "eliminar": {
-            "etiqueta": "Eliminar"
+            "etiqueta": "Inactivar"
         },
         "descargar": {
             "etiqueta": "Exportar"

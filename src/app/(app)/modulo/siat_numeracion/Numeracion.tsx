@@ -51,13 +51,13 @@ export default function Numeracion() {
           <>
             <div style={{ overflowX: "auto" }}>
               <table className="table table-sm" style={{ width: "100%", fontSize: 12.5 }}>
-                <thead><tr><th>Ambiente</th><th>Último número usado</th><th>Próxima factura</th><th>Mayor ya emitido</th></tr></thead>
+                <thead><tr><th>Ambiente</th><th>Último número usado *</th><th>Próxima factura</th><th>Mayor ya emitido</th></tr></thead>
                 <tbody>{d.ambientes.map((a: any) => {
                   const n = parseInt(val[a.ambiente] ?? "", 10);
                   return (
                     <tr key={a.ambiente}>
                       <td><strong>{a.nombre}</strong> {a.activo && <span className="st-badge ok">ambiente activo</span>}</td>
-                      <td><input type="number" min={0} step={1} className="st-campo" readOnly={!d.puede_editar} value={val[a.ambiente] ?? ""} onChange={(e) => setVal({ ...val, [a.ambiente]: e.target.value })} /></td>
+                      <td><input type="number" min={0} step={1} required aria-label={`Último número usado en ${a.nombre}`} className="st-campo" readOnly={!d.puede_editar} value={val[a.ambiente] ?? ""} onChange={(e) => setVal({ ...val, [a.ambiente]: e.target.value })} /></td>
                       <td><strong>{Number.isFinite(n) && n >= 0 ? fN(n + 1) : "—"}</strong></td>
                       <td>{a.mayor_usado}</td>
                     </tr>);

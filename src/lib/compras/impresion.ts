@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { datosEmpresaImpresion } from "@/lib/siat/empresa-impresion";
 import { informeCartaHtml, datosHtml, tablaHtml, totalesHtml, notaHtml, fechaBo, f2, type EmpresaCarta } from "@/lib/impresion/informe-carta";
@@ -92,7 +92,7 @@ export async function compraImpresion(id: number, usuario: string) {
   if (!c) return null;
   const [prov] = c.idProveedor ? await db.select().from(proveedores).where(eq(proveedores.id, c.idProveedor)) : [];
   const det = await db.select({ d: detalleCompras, codigo: sql<string>`(SELECT p.codigo FROM productos p WHERE p.id = ${detalleCompras.idProducto})`, nombre: sql<string>`(SELECT p."Nombre_comercial" FROM productos p WHERE p.id = ${detalleCompras.idProducto})` })
-    .from(detalleCompras).where(eq(detalleCompras.idCompra, id)).orderBy(detalleCompras.id);
+    .from(detalleCompras).where(and(eq(detalleCompras.idCompra, id), eq(detalleCompras.activo, true))).orderBy(detalleCompras.id);
   const e = await empresa();
   const sub = Number(c.importeTotal), desc = Number(c.descuento), total = Number(c.totalPagar ?? sub - desc);
   const emp = (await datosEmpresaImpresion()) as EmpresaCarta;

@@ -12,6 +12,7 @@ const PERMISO_LISTA = "inventario_movimientos|inventario_ingresos|inventario_sal
 const MOTIVOS_INGRESO = ["ajuste", "devolucion_proveedor", "donacion", "merma"];
 const MOTIVOS_SALIDA = ["venta", "descarte", "donacion", "ajuste", "merma"];
 const esFecha = (v: unknown) => typeof v === "string" && !isNaN(Date.parse(v));
+const fechaDoc = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && esFecha(v) ? v : null);
 const s = (v: unknown, max: number) => (v === undefined || v === null || v === "" ? null : String(v).slice(0, max));
 
 // ── Ingresos ─────────────────────────────────────────────────────────────────
@@ -43,7 +44,7 @@ export async function registrarIngreso(u: UsuarioSesion, body: Record<string, un
         const p = data[i];
         try {
           res[i] = await ingresoTx(tx, Number(p.id_producto), String(p.cantidad), {
-            idUsuario: u.id, sucursalId: u.sucursalId, motivo: String(p.motivo), documentoReferencia: s(p.documento_referencia, 100), observacion: s(p.observacion, 500),
+            idUsuario: u.id, sucursalId: u.sucursalId, motivo: String(p.motivo), documentoReferencia: s(p.documento_referencia, 100), observacion: s(p.observacion, 500), fechaDocumento: fechaDoc(p.fecha),
             costoUnitario: p.costo_unitario as number | null ?? null,
             lote: p.numero_lote ? { numero_lote: String(p.numero_lote), fecha_vencimiento: String(p.fecha_vencimiento), fecha_fabricacion: (p.fecha_fabricacion as string) ?? null, costo_unitario: (p.costo_unitario as number) ?? null } : undefined,
           });
@@ -91,7 +92,7 @@ export async function registrarSalida(u: UsuarioSesion, b: Record<string, unknow
     if (sl < cantidad) throw new HttpError(422, `❌ Stock SIN LOTE insuficiente. Disponible: ${sl}, solicitado: ${cantidad}`);
   }
 
-  const op = { idUsuario: u.id, sucursalId: u.sucursalId, idLote, motivo, subtipo: "SALIDA_MANUAL", documentoReferencia: s(b.documento_referencia, 255), observacion: s(b.observacion, 500), tipoDocumento: s(b.tipo_documento, 255) };
+  const op = { idUsuario: u.id, sucursalId: u.sucursalId, idLote, motivo, subtipo: "SALIDA_MANUAL", documentoReferencia: s(b.documento_referencia, 255), observacion: s(b.observacion, 500), tipoDocumento: s(b.tipo_documento, 255), fechaDocumento: fechaDoc(b.fecha) };
   let r: ResultadoMov;
   try {
     r = await enTransaccion((tx) => ["descarte", "merma"].includes(motivo)
@@ -164,8 +165,8 @@ const tipoUsuario = (f: F, tipoFijo?: string) => (tipoFijo || !f.tipo ? null : f
 const cond = (f: F, tipoFijo?: string) => sql`
   (${tipoFijo || null}::text IS NULL OR m.tipo = ${tipoFijo || null})
   AND (${tipoUsuario(f, tipoFijo)}::text IS NULL OR upper(m.subtipo) = upper(${tipoUsuario(f, tipoFijo)}) OR (m.subtipo IS NULL AND upper(m.tipo) = upper(${tipoUsuario(f, tipoFijo)})))
-  AND (${f.fecha_inicio || null}::date IS NULL OR (m.created_at - interval '4 hours')::date >= ${f.fecha_inicio || null}::date)
-  AND (${f.fecha_fin || null}::date IS NULL OR (m.created_at - interval '4 hours')::date <= ${f.fecha_fin || null}::date)
+  AND (${f.fecha_inicio || null}::date IS NULL OR COALESCE(m.fecha_documento, (m.created_at - interval '4 hours')::date) >= ${f.fecha_inicio || null}::date)
+  AND (${f.fecha_fin || null}::date IS NULL OR COALESCE(m.fecha_documento, (m.created_at - interval '4 hours')::date) <= ${f.fecha_fin || null}::date)
   AND (${f.motivo || null}::text IS NULL OR m.motivo = ${f.motivo || null})
   AND (${f.documento || null}::text IS NULL OR m.documento_referencia = ${f.documento || null})
   AND (${f.id_producto || null}::int IS NULL OR m.id_producto = ${f.id_producto || null}::int)
@@ -174,7 +175,8 @@ const cond = (f: F, tipoFijo?: string) => sql`
   AND (${f.busqueda ? "%" + f.busqueda + "%" : null}::text IS NULL OR p."Nombre_comercial" ILIKE ${f.busqueda ? "%" + f.busqueda + "%" : null}
        OR p.codigo ILIKE ${f.busqueda ? "%" + f.busqueda + "%" : null} OR p."Cod_barrras" ILIKE ${f.busqueda ? "%" + f.busqueda + "%" : null})`;
 
-const SEL = sql`m.*, m.created_at::text AS created_at, m.fecha_vencimiento_lote::text AS fecha_vencimiento_lote,
+const SEL = sql`m.*, m.created_at::text AS created_at, m.fecha_vencimiento_lote::text AS fecha_vencimiento_lote, m.fecha_documento::text AS fecha_documento,
+  (SELECT string_agg(COALESCE(d.numero_lote, 'SIN LOTE'), ', ' ORDER BY d.id) FROM detalle_movimiento d WHERE d.id_movimiento = m.id) AS lotes_usados,
   json_build_object('id', p.id, 'codigo', p.codigo, 'Nombre_comercial', p."Nombre_comercial", 'Nombre_generico', p."Nombre_generico", 'nombre_comercial', p."Nombre_comercial") AS producto,
   json_build_object('id', us.id, 'nombre', us.nombre, 'apellidos', us.apellidos) AS usuario,
   CASE WHEN l.id IS NULL THEN NULL ELSE json_build_object('id', l.id, 'numero_lote', l.numero_lote, 'fecha_vencimiento', l.fecha_vencimiento::text) END AS lote`;
@@ -218,7 +220,7 @@ export async function listarSalidas(f: F, sucursalId = 1) {
   const doc = sql`CASE WHEN m.documento_referencia IS NULL OR m.documento_referencia = '' THEN m.id::text ELSE m.documento_referencia END`;
   const total = Number(rows(await db.execute(sql`SELECT count(*)::int AS n FROM (SELECT 1 ${FROM} WHERE ${where} GROUP BY ${doc}, (m.created_at - interval '4 hours')::date, m.motivo) x`))[0].n);
   const data = rows(await db.execute(sql`SELECT min(m.id) AS id, m.motivo, max(m.observacion) AS observacion, max(m.documento_referencia) AS documento_referencia, max(m.created_at)::text AS created_at,
-      (m.created_at - interval '4 hours')::date::text AS dia, count(*)::int AS items ${FROM} WHERE ${where} GROUP BY ${doc}, (m.created_at - interval '4 hours')::date, m.motivo ORDER BY max(m.created_at) DESC, min(m.id) DESC LIMIT 50 OFFSET ${off}`));
+      (m.created_at - interval '4 hours')::date::text AS dia, max(m.fecha_documento)::text AS fecha_documento, max(m.tipo_documento) AS tipo_documento, count(*)::int AS items ${FROM} WHERE ${where} GROUP BY ${doc}, (m.created_at - interval '4 hours')::date, m.motivo ORDER BY max(m.created_at) DESC, min(m.id) DESC LIMIT 50 OFFSET ${off}`));
   return { data, total, per_page: 50, current_page: page, last_page: Math.max(1, Math.ceil(total / 50)) };
 }
 
@@ -231,11 +233,12 @@ export async function movimientoPorId(id: number) {
 
 export async function ingresoCompleto(id: number, sucursalId = 1) {
   await requerir(PERMISO_LISTA, "ver");
-  const [m] = rows(await db.execute(sql`SELECT m.*, us.nombre AS usuario_nombre FROM movimientos_inventario m LEFT JOIN usuarios us ON us.id = m.id_usuario WHERE m.id = ${id}`));
+  const [m] = rows(await db.execute(sql`SELECT m.*, m.fecha_documento::text AS fd, us.nombre AS usuario_nombre FROM movimientos_inventario m LEFT JOIN usuarios us ON us.id = m.id_usuario WHERE m.id = ${id}`));
   if (!m) throw new HttpError(404, "Movimiento no encontrado");
   let det = rows(await db.execute(sql`SELECT d.id, d.id_producto, p."Nombre_generico", p."Nombre_comercial", d.cantidad, d.numero_lote, d.fecha_vencimiento::text AS fecha_vencimiento,
       l.fecha_vencimiento::text AS lote_fecha_vencimiento, d.costo_unitario, l.numero_lote AS lote_numero
-    FROM detalle_movimiento d JOIN productos p ON p.id = d.id_producto LEFT JOIN lotes_medicamentos l ON l.id = d.id_lote WHERE d.id_movimiento = ${id}`));
+    FROM detalle_movimiento d JOIN productos p ON p.id = d.id_producto LEFT JOIN lotes_medicamentos l ON l.id = d.id_lote
+    WHERE d.id_movimiento IN (SELECT o.id FROM movimientos_inventario o JOIN movimientos_inventario b ON b.id = ${id} AND o.created_at = b.created_at AND o.id_usuario = b.id_usuario AND o.tipo = b.tipo AND o.sucursal_id = b.sucursal_id) ORDER BY d.id_movimiento, d.id`));
   if (!det.length && m.id_producto && m.cantidad) {
     const [p] = rows(await db.execute(sql`SELECT "Nombre_generico", "Nombre_comercial" FROM productos WHERE id = ${m.id_producto}`));
     det = [{ id: null, id_producto: m.id_producto, Nombre_generico: p?.Nombre_generico, Nombre_comercial: p?.Nombre_comercial, cantidad: m.cantidad, numero_lote: m.numero_lote, fecha_vencimiento: m.fecha_vencimiento_lote, lote_fecha_vencimiento: m.fecha_vencimiento_lote, costo_unitario: m.costo_unitario ?? 0, lote_numero: m.numero_lote }];
@@ -246,7 +249,7 @@ export async function ingresoCompleto(id: number, sucursalId = 1) {
     detalles.push({ id: d.id, id_producto: d.id_producto, nombre_generico: d.Nombre_generico, nombre_comercial: d.Nombre_comercial, cantidad: d.cantidad, precio_unitario: d.costo_unitario,
       numero_lote: d.numero_lote ?? d.lote_numero, fecha_vencimiento: d.fecha_vencimiento ?? d.lote_fecha_vencimiento ?? m.fecha_vencimiento_lote, existencia: st ? (st.cantidad_disponible ?? st.stock_total ?? 0) : 0 });
   }
-  return { id: m.id, tipo: m.tipo, motivo: m.motivo, id_producto: m.id_producto, cantidad: m.cantidad, id_lote: m.id_lote, usuario: m.usuario_nombre ?? null, created_at: m.created_at, observacion: m.observacion, detalles };
+  return { id: m.id, tipo: m.tipo, motivo: m.motivo, id_producto: m.id_producto, cantidad: m.cantidad, id_lote: m.id_lote, usuario: m.usuario_nombre ?? null, created_at: m.created_at, fecha_documento: m.fd, documento_referencia: m.documento_referencia, observacion: m.observacion, detalles };
 }
 
 export async function estadisticasMovimientos(sucursalId = 1) {

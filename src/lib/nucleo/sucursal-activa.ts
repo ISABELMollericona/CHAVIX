@@ -8,20 +8,25 @@ import { PRINCIPAL, multisucursalHabilitado } from "./sucursales-modo";
 import { modoAcceso } from "./sucursales";
 
 /**
- * Sucursal en la que opera la petición: la elegida en el selector (cookie), si el usuario tiene acceso.
- * Con el modo apagado, o con "todas" seleccionada, las operaciones van a la sucursal predeterminada.
+ * Sucursales a las que el usuario tiene acceso y la que está usando (selector: cookie).
+ * Con el modo apagado devuelve lista vacía y la principal.
  */
-export const sucursalActiva = cache(async (): Promise<number> => {
-  if (!(await multisucursalHabilitado())) return PRINCIPAL;
+export const sucursalesDelUsuario = cache(async () => {
+  const nada = { lista: [] as { id: number; nombre: string; tipo: string; codigo_sin: number | null }[], actual: PRINCIPAL };
+  if (!(await multisucursalHabilitado())) return nada;
   const u = await getUsuarioActual();
-  if (!u) return PRINCIPAL;
-  const activas = await db.select({ id: sucursales.id }).from(sucursales).where(eq(sucursales.estado, 1)).orderBy(asc(sucursales.id));
+  if (!u) return nada;
+  const activas = await db.select().from(sucursales).where(eq(sucursales.estado, 1)).orderBy(asc(sucursales.id));
   const mias = await db.select().from(sucursalUsuario).where(and(eq(sucursalUsuario.usuarioId, u.id), eq(sucursalUsuario.activo, true)));
   const todas = u.esAdmin || (await modoAcceso()) === "libre";
-  const permitidas = activas.map((s) => s.id).filter((id) => todas || mias.some((m) => m.sucursalId === id));
+  const lista = activas.filter((s) => todas || mias.some((m) => m.sucursalId === s.id))
+    .map((s) => ({ id: s.id, nombre: s.nombre, tipo: s.tipo ?? "SUCURSAL", codigo_sin: s.codigoSin }));
+  const permitida = (id: unknown) => lista.some((s) => s.id === id);
   const elegida = Number((await cookies()).get("chavix_sucursal")?.value);
-  if (permitidas.includes(elegida)) return elegida;
   const predeterminada = mias.find((m) => m.predeterminada)?.sucursalId;
-  if (predeterminada && permitidas.includes(predeterminada)) return predeterminada;
-  return permitidas[0] ?? PRINCIPAL;
+  const actual = permitida(elegida) ? elegida : permitida(predeterminada) ? predeterminada! : (lista[0]?.id ?? PRINCIPAL);
+  return { lista, actual };
 });
+
+/** Sucursal en la que opera la petición. */
+export const sucursalActiva = async (): Promise<number> => (await sucursalesDelUsuario()).actual;

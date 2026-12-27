@@ -2,8 +2,8 @@ import { sql } from "drizzle-orm";
 import type { Tx } from "@/db/tx";
 import { NextResponse } from "next/server";
 
-/** El JWT no lleva sucursal: modo una sola sucursal (igual que el original sin multisucursal). */
-export const sucursalActual = () => 1;
+/** Sucursal del selector (1 con multisucursal apagado). */
+export { sucursalActiva as sucursalActual } from "@/lib/nucleo/sucursal-activa";
 
 export class VentaError extends Error {
   constructor(message: string, public status = 422, public code?: string, public extra: object = {}) { super(message); }

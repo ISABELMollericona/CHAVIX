@@ -37,7 +37,7 @@ export async function guardar(d: Record<string, any>, idUsuario: number) { // es
       nroCotizacion: nro, nitCi: d.nit_ci ?? null, nombreCliente: d.nombre_cliente ?? null, nroDocumento: d.nro_documento ?? null, glosa: d.glosa ?? null,
       importe: String(importe), descuento: String(descuento), total: String(total), tipoCambio: String(tipoCambio),
       formaPago: d.forma_pago ?? null, ofertaValida: d.oferta_valida ?? null, disposicionEntrega: d.disposicion_entrega ?? null, lugarEntrega: d.lugar_entrega ?? null,
-      estado: "VIGENTE", idUsuario, sucursalId: sucursalActual(),
+      estado: "VIGENTE", idUsuario, sucursalId: await sucursalActual(),
     }).returning();
     await tx.insert(detalleCotizaciones).values(items.map((a) => ({
       idCotizacion: c.id, idProducto: a.idProducto, cantidad: a.cantidad, precioUnitario: String(a.precio), subTotal: String(a.subTotal),
@@ -69,7 +69,7 @@ export async function detalle(id: number) {
   const [c] = await db.select().from(cotizaciones).where(eq(cotizaciones.id, id));
   if (!c) return null;
   // Existencia actual con la misma regla del POS: el menor entre stock y lotes de la sucursal
-  const suc = sucursalActual();
+  const suc = await sucursalActual();
   const existencia = sql<number>`GREATEST(0, LEAST(
     COALESCE((SELECT SUM(st.cantidad_disponible) FROM stock st WHERE st.id_producto = detalle_cotizaciones.id_producto AND st.sucursal_id = ${suc}), 0),
     COALESCE((SELECT SUM(lm.cantidad_actual) FROM lotes_medicamentos lm WHERE lm.id_producto = detalle_cotizaciones.id_producto AND lm.sucursal_id = ${suc} AND lm.cantidad_actual > 0), 0)))::int`;

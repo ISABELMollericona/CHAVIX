@@ -139,11 +139,13 @@ function errorStock(e: StockException, nombre: string, lote: string, requerida: 
   return new StockException(msg, e.status, { ...e.contexto, producto: nombre, lote, cantidad_compra: requerida });
 }
 
-export async function actualizarCompra(id: number, d: DatosCompra, u: { id: number; nombre: string }, sucursalId = 1) {
+export async function actualizarCompra(id: number, d: DatosCompra, u: { id: number; nombre: string }) {
+  let sucursalId = 1;
   const err = validar(d); if (err) throw new CompraError(err);
   const r = await enTransaccion(async (tx) => {
-    const [c] = (await tx.execute(sql`SELECT id, estado, estado_envio AS "estadoEnvio", created_at AS "createdAt" FROM compras WHERE id = ${id} FOR UPDATE`)).rows as never[];
+    const [c] = (await tx.execute(sql`SELECT id, estado, estado_envio AS "estadoEnvio", created_at AS "createdAt", sucursal_id AS "sucursalId" FROM compras WHERE id = ${id} FOR UPDATE`)).rows as never[];
     if (!c) throw new CompraError("Compra no encontrada.", 404);
+    sucursalId = (c as { sucursalId: number | null }).sucursalId ?? 1;
     const cc = c as { estado: string; estadoEnvio: string; createdAt: Date | string };
     reglasEdicion({ ...cc, createdAt: cc.createdAt ? new Date(cc.createdAt) : null }, "editar");
     const prov = await resolverProveedor(tx, d, true);
@@ -189,10 +191,11 @@ export async function actualizarCompra(id: number, d: DatosCompra, u: { id: numb
   return r;
 }
 
-export async function anularCompra(id: number, u: { id: number }, sucursalId = 1) {
+export async function anularCompra(id: number, u: { id: number }) {
   return enTransaccion(async (tx) => {
-    const [c] = (await tx.execute(sql`SELECT id, estado, estado_envio AS "estadoEnvio", created_at AS "createdAt" FROM compras WHERE id = ${id} FOR UPDATE`)).rows as never[];
+    const [c] = (await tx.execute(sql`SELECT id, estado, estado_envio AS "estadoEnvio", created_at AS "createdAt", sucursal_id AS "sucursalId" FROM compras WHERE id = ${id} FOR UPDATE`)).rows as never[];
     if (!c) throw new CompraError("Compra no encontrada.", 404);
+    const sucursalId = (c as { sucursalId: number | null }).sucursalId ?? 1;
     const cc = c as { estado: string; estadoEnvio: string; createdAt: Date | string };
     reglasEdicion({ ...cc, createdAt: cc.createdAt ? new Date(cc.createdAt) : null }, "anular");
     const det = await tx.select({ d: detalleCompras, nombre: sql<string>`(SELECT COALESCE(p."Nombre_comercial", p."Nombre_generico") FROM productos p WHERE p.id = ${detalleCompras.idProducto})` })

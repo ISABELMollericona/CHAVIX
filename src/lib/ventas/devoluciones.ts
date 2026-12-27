@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { dbTx, type Tx } from "@/db/tx";
 import { devolucionesVentas, facturas, detalleFactura, productos, usuarios, clientes, notasCreditoDebito, detalleNotasCreditoDebito } from "@/db/schema";
 import { devolucionTx } from "@/lib/inventario/stock";
-import { VentaError, n, r2, siguienteContador, configValor, sucursalActual } from "./comun";
+import { VentaError, n, r2, siguienteContador, configValor } from "./comun";
 
 type Rows<T> = { rows: T[] };
 
@@ -64,7 +64,7 @@ export async function registrar(d: { id_factura: number; productos: { id_product
   }
   return db.insert(devolucionesVentas).values(d.productos.map((p) => ({
     idFactura: f.id, idProducto: p.id_producto, cantidad: p.cantidad, motivo: p.motivo, estado: "PENDIENTE_AUTORIZACION",
-    observacion: d.observacion ?? "", idUsuarioRegistra: idUsuario, sucursalId: sucursalActual(),
+    observacion: d.observacion ?? "", idUsuarioRegistra: idUsuario, sucursalId: f.sucursalId ?? 1,
   }))).returning();
 }
 
@@ -77,7 +77,7 @@ export async function registrarSimple(d: { id_factura: number; id_detalle: numbe
   const max = await cantidadDisponibleDevolver(db, f.id, det.idProducto!);
   if (d.cantidad > n(det.cantidad) || d.cantidad > max) throw new VentaError(`Cantidad supera lo disponible para devolver (${Math.min(Math.trunc(n(det.cantidad)), max)})`, 422, "RETURN_QTY_EXCEEDED");
   const [r] = await db.insert(devolucionesVentas).values({ idFactura: f.id, idProducto: det.idProducto!, cantidad: d.cantidad, motivo: d.motivo, estado: "PENDIENTE_AUTORIZACION",
-    observacion: d.observaciones ?? "", idUsuarioRegistra: idUsuario, sucursalId: sucursalActual() }).returning();
+    observacion: d.observaciones ?? "", idUsuarioRegistra: idUsuario, sucursalId: f.sucursalId ?? 1 }).returning();
   return r;
 }
 

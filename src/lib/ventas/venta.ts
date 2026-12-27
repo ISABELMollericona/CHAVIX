@@ -92,7 +92,7 @@ export async function registrarVenta(e: EntradaVenta, u: { id: number; puedeDesc
     .onConflictDoUpdate({ target: ventasTransacciones.transactionId, set: { estado: "en_proceso", idUsuario: u.id }, setWhere: eq(ventasTransacciones.estado, "anulada") }).returning({ id: ventasTransacciones.transactionId });
   if (!reserva.length) throw new VentaError("Esta transacción ya fue procesada", 409, "DUPLICATE_TRANSACTION");
 
-  const suc = sucursalActual();
+  const suc = await sucursalActual();
   try {
     const out = await dbTx().transaction(async (tx) => {
       // Cliente (el 1 es CONSUMIDOR FINAL)
@@ -121,8 +121,10 @@ export async function registrarVenta(e: EntradaVenta, u: { id: number; puedeDesc
       }
 
       // Caja abierta (bloqueada: un cierre simultáneo espera a esta venta)
-      const caja = ((await tx.execute(sql`SELECT id FROM caja_sesiones WHERE id_usuario = ${u.id} AND estado = 'ABIERTA' ORDER BY id LIMIT 1 FOR UPDATE`)) as unknown as { rows: { id: number }[] }).rows[0];
+      const caja = ((await tx.execute(sql`SELECT id, sucursal_id FROM caja_sesiones WHERE id_usuario = ${u.id} AND estado = 'ABIERTA' ORDER BY id LIMIT 1 FOR UPDATE`)) as unknown as { rows: { id: number; sucursal_id: number | null }[] }).rows[0];
       if (!caja) throw new VentaError("Debe abrir una sesión de caja antes de emitir facturas", 400, "NO_OPEN_CASH");
+      // El dinero de una venta entra a la caja de la misma sucursal de la que sale el stock
+      if ((caja.sucursal_id ?? 1) !== suc) throw new VentaError("Su caja abierta es de otra sucursal. Cambie de sucursal o cierre esa caja.", 422, "CASH_OTHER_BRANCH");
 
       const tipoCfg = await configValor(tx, "factura_tipo_documento", "nota_venta");
       const esNota = e.es_nota_venta !== undefined ? !!e.es_nota_venta : tipoCfg !== "factura";

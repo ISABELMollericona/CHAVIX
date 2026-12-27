@@ -6,7 +6,7 @@ type Rows<T> = { rows: T[] };
 
 /** Port de VentasController::apiProductos (catálogo del POS con existencia y lotes disponibles). */
 export async function productosPos(p: { search?: string | null; solo_tienda?: boolean; solo_activos?: boolean }) {
-  const suc = sucursalActual();
+  const suc = await sucursalActual();
   const s = p.search?.trim() ? `%${p.search.trim()}%` : null;
   const r = (await db.execute(sql`
     SELECT p.id, p.codigo, p."Nombre_comercial" AS nombre_comercial, p."Nombre_generico" AS nombre_generico, ff.nombre AS forma_farmaceutica, p."Concentracion" AS concentracion,

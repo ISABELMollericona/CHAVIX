@@ -29,6 +29,10 @@ export async function GET(req: Request) {
         nro_factura: c.nroFactura, fecha_factura: c.fechaFactura, codigo_autorizacion: c.codigoAutorizacion, nro_dui_dim: c.nroDuiDim ?? "0",
         nro_doc_proveedor: c.nroDocProveedor ?? "", tipo_cambio: Number(c.tipoCambio), con_factura: c.conFactura, glosa: c.glosa ?? "", codigo_control: c.codigoControl ?? "0",
         importe_total: Number(c.importeTotal), descuento: Number(c.descuento), gift_card: Number(c.giftCard), total: Number(c.importeTotal),
+        // Columnas del libro de compras (Informes de compras). Sub total = importe menos lo que no da crédito fiscal.
+        importe_ice: Number(c.importeIce), importe_iehd: Number(c.importeIehd), importe_ipj: Number(c.importeIpj), tasas: Number(c.tasas),
+        otro_no_sujeto_credito_fiscal: Number(c.otroNoSujetoCreditoFiscal), importes_exentos: Number(c.importesExentos), importe_tasa_cero: Number(c.importeTasaCero),
+        sub_total: Math.round((Number(c.importeTotal) - [c.importeIce, c.importeIehd, c.importeIpj, c.tasas, c.otroNoSujetoCreditoFiscal, c.importesExentos, c.importeTasaCero].reduce((s, v) => s + Number(v), 0)) * 100) / 100,
         estado: c.estado, estado_envio: c.estadoEnvio, created_at: c.createdAt?.toISOString() ?? null, fecha_vencimiento: c.fechaVencimiento,
         detalles: det.filter((x) => x.d.idCompra === c.id).map((x) => ({
           id: x.d.id, id_compra: x.d.idCompra, id_producto: x.d.idProducto, id_lote: x.d.idLote, producto_id: x.d.idProducto,

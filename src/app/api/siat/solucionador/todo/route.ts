@@ -2,7 +2,7 @@ import { con } from "@/lib/ventas/api";
 import { q, sql } from "@/lib/siat/db";
 import { ejecutar, validarRecibidos } from "@/lib/siat/solucionador";
 import { filaConfig, renovarCufd } from "@/lib/siat/credenciales";
-import { enviarPaquete, generarPaquete } from "@/lib/siat/paquetes";
+import { enviarPaquete, generarPaquete, vigente } from "@/lib/siat/paquetes";
 
 export const maxDuration = 300;
 
@@ -24,7 +24,7 @@ export const POST = con("impuestos|ventas_facturacion", "editar", async (a, req)
     // generarPaquete toma TODAS las pendientes del sector/punto de venta: solo se arma si un mismo evento las cubre a todas.
     const grupos = await q<{ sector: number; pv: number; id_evento: number | null }>(sql`WITH p AS (
         SELECT COALESCE(codigo_documento_sector,1) AS sector, COALESCE(codigo_punto_venta,0) AS pv, created_at FROM siat_facturas
-        WHERE codigo_emision = 2 AND estado_general = 'pendiente' AND paquete_id IS NULL)
+        WHERE codigo_emision = 2 AND estado_general = 'pendiente' AND paquete_id IS NULL AND ${vigente})
       SELECT g.sector, g.pv, (SELECT e.id FROM siat_eventos e WHERE e.codigo_recepcion IS NOT NULL AND e.fecha_inicio_evento <= g.desde AND COALESCE(e.fecha_fin_evento, now()) >= g.hasta ORDER BY e.id DESC LIMIT 1) AS id_evento
       FROM (SELECT sector, pv, min(created_at) AS desde, max(created_at) AS hasta FROM p GROUP BY sector, pv) g`);
     let n = 0; const errores: string[] = [];

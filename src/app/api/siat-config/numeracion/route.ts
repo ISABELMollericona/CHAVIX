@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   const sinCodigo = await exigirCodigo(u.id, req); if (sinCodigo) return sinCodigo;
   await cargarCredenciales();
   const b = (await req.json().catch(() => ({}))) as { ambiente?: number; ultimo?: number | null };
-  const amb = Number(b.ambiente), ult = b.ultimo === null || b.ultimo === undefined ? NaN : Number(b.ultimo);
+  const amb = Number(b.ambiente), ult = typeof b.ultimo === "number" ? b.ultimo : NaN; // "" o true no deben convertirse en 0 o 1
   const errores = await establecerContador(amb, ult, u.nombre);
   if (errores.length) return NextResponse.json({ success: false, message: "No se guardó nada.", errores }, { status: 422 });
   await registrarAuditoria({ idUsuario: u.id, modulo: "siat", tabla: "configuraciones", registroId: amb, accion: "GUARDAR_NUMERACION", despues: { ambiente: amb, ultimo: ult }, req });

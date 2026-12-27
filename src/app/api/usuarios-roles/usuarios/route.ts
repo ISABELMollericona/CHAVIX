@@ -14,7 +14,9 @@ export async function GET(req: Request) {
   const b = sp.get("buscar");
   if (b) {
     const l = `%${b}%`;
-    w.push(or(ilike(usuarios.nombre, l), ilike(usuarios.apellidos, l), ilike(usuarios.ci, l), ilike(usuarios.email, l), ilike(usuarios.username, l)));
+    w.push(or(ilike(usuarios.nombre, l), ilike(usuarios.apellidos, l), ilike(usuarios.ci, l), ilike(usuarios.email, l), ilike(usuarios.username, l),
+      // Nombre completo, tal como se ve en la tabla.
+      sql`concat_ws(' ', ${usuarios.nombre}, ${usuarios.apellidos}) ilike ${l}`));
   }
   if (sp.get("id_rol")) w.push(eq(usuarios.idRol, Number(sp.get("id_rol"))));
   if (sp.get("estado") !== null && sp.get("estado") !== "") w.push(eq(usuarios.estado, Number(sp.get("estado"))));
@@ -31,8 +33,9 @@ export async function GET(req: Request) {
   // Paginado solo si se pide página; sin ella se devuelve el array completo (lo consumen selects de otros módulos).
   if (sp.get("page") || sp.get("per_page")) {
     const per = Math.min(Math.max(Number(sp.get("per_page") ?? 10) || 10, 1), 100);
-    const page = Math.max(Number(sp.get("page") ?? 1) || 1, 1);
     const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(usuarios).where(where);
+    // Si la página pedida ya no existe (p. ej. se inactivó su último usuario), se devuelve la última.
+    const page = Math.min(Math.max(Number(sp.get("page") ?? 1) || 1, 1), Math.max(Math.ceil(n / per), 1));
     const filas = await base.limit(per).offset((page - 1) * per);
     return NextResponse.json({
       data: filas.map(mapear), current_page: page, last_page: Math.max(Math.ceil(n / per), 1), per_page: per, total: n,

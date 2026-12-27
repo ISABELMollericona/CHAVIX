@@ -9,12 +9,13 @@ export const GET = (req: Request) => conAcceso("finanzas_conciliacion_bancaria",
   const total = await n(sql`SELECT COUNT(*) AS s FROM movimientos_bancarios m ${w}`);
   const rows = await db.execute(sql`SELECT m.*, to_char(m.fecha_movimiento,'YYYY-MM-DD') AS fecha_movimiento,
     COALESCE((SELECT json_agg(c) FROM conciliacion_bancaria c WHERE c.id_movimiento_banco = m.id), '[]'::json) AS conciliaciones
-    FROM movimientos_bancarios m ${w} ORDER BY m.fecha_movimiento DESC LIMIT ${limit} OFFSET ${offset}`);
+    FROM movimientos_bancarios m ${w} ORDER BY m.fecha_movimiento DESC, m.id DESC LIMIT ${limit} OFFSET ${offset}`);
   const estadisticas = {
     total_movimientos: total,
-    conciliados: await n(sql`SELECT COUNT(*) AS s FROM conciliacion_bancaria WHERE id_factura IS NOT NULL OR id_compra IS NOT NULL`),
-    pendientes: await n(sql`SELECT COUNT(*) AS s FROM movimientos_bancarios m WHERE NOT EXISTS (SELECT 1 FROM conciliacion_bancaria c WHERE c.id_movimiento_banco = m.id)`),
-    variaciones: await n(sql`SELECT COUNT(*) AS s FROM conciliacion_bancaria WHERE estado = 'VARIACION_PENDIENTE'`),
+    // Las tarjetas respetan los mismos filtros que la tabla.
+    conciliados: await n(sql`SELECT COUNT(*) AS s FROM movimientos_bancarios m ${w} AND EXISTS (SELECT 1 FROM conciliacion_bancaria c WHERE c.id_movimiento_banco = m.id AND c.estado = 'CONCILIADA')`),
+    pendientes: await n(sql`SELECT COUNT(*) AS s FROM movimientos_bancarios m ${w} AND NOT EXISTS (SELECT 1 FROM conciliacion_bancaria c WHERE c.id_movimiento_banco = m.id AND c.estado <> 'PENDIENTE')`),
+    variaciones: await n(sql`SELECT COUNT(*) AS s FROM movimientos_bancarios m ${w} AND EXISTS (SELECT 1 FROM conciliacion_bancaria c WHERE c.id_movimiento_banco = m.id AND c.estado = 'VARIACION_PENDIENTE')`),
     monto_total: await n(sql`SELECT COALESCE(SUM(m.monto),0) AS s FROM movimientos_bancarios m ${w}`),
     depositos: await n(sql`SELECT COALESCE(SUM(m.monto),0) AS s FROM movimientos_bancarios m ${w} AND m.tipo='DEPOSITO'`),
     retiros: await n(sql`SELECT COALESCE(SUM(m.monto),0) AS s FROM movimientos_bancarios m ${w} AND m.tipo='RETIRO'`),

@@ -12,6 +12,7 @@ export const GET = con("ventas_notacredito_debito", "ver", async (_a, req) => {
     SELECT f.id, (f.fecha_emision - interval '4 hours')::date::text AS fecha_bo, f.total, COALESCE(c.nit_ci, f.cliente_nit_ci, '1') AS nit, COALESCE(c.nombre, f.cliente_nombre, 'CONSUMIDOR FINAL') AS nombre
     FROM facturas f LEFT JOIN clientes c ON c.id = f.id_cliente
     WHERE (${ini}::text IS NULL OR ${fin}::text IS NULL OR (f.fecha_emision >= ${ini}::date AND f.fecha_emision < ${fin}::date + 1))
+      AND UPPER(COALESCE(f.estado, '')) <> 'ANULADA'
       AND (${porNro}::text IS NULL OR f.id::text ILIKE ${porNro})
       AND (${porNit}::text IS NULL OR COALESCE(c.nit_ci, f.cliente_nit_ci) ILIKE ${porNit})
       AND (${porNombre}::text IS NULL OR COALESCE(c.nombre, f.cliente_nombre) ILIKE ${porNombre})

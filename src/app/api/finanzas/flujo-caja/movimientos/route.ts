@@ -15,8 +15,8 @@ export const GET = (req: Request) => conAcceso("finanzas", "ver", async () => {
       AND fx.estado <> 'ANULADA' AND ${contado(sql`fx.forma_pago`)})`;
   const fechaCobro = sql`(ci.created_at - interval '4 hours')::date`; // America/La_Paz
 
-  if (!tipo || tipo === "VENTA") {
-    const r = await db.execute(sql`SELECT f.id, to_char(COALESCE(f.fecha_emision, f.fecha),'YYYY-MM-DD') AS fecha, 'Venta' AS tipo_documento, f.id AS nro_documento,
+  if (!concepto && (!tipo || tipo === "VENTA")) {
+    const r = await db.execute(sql`SELECT f.id, to_char(COALESCE(f.fecha_emision, f.fecha) - interval '4 hours','YYYY-MM-DD') AS fecha, 'Venta' AS tipo_documento, f.id AS nro_documento,
         f.numero_factura AS nro_factura, COALESCE(c.nombre,'') AS deudor_acreedor, 'VENTA DE PRODUCTOS - ' || COALESCE(f.forma_pago,'') AS glosa,
         f.forma_pago AS metodo_pago, f.total AS ingreso, 0.00 AS salida, u.nombre AS responsable, 'ACTIVO' AS estado
       FROM facturas f LEFT JOIN clientes c ON c.id = f.id_cliente LEFT JOIN usuarios u ON u.id = f.id_usuario
@@ -24,9 +24,9 @@ export const GET = (req: Request) => conAcceso("finanzas", "ver", async () => {
       ${metodo ? sql`AND f.forma_pago ILIKE ${"%" + metodo + "%"}` : sql``} ${resp ? sql`AND u.nombre ILIKE ${"%" + resp + "%"}` : sql``}`);
     mov = mov.concat(r.rows as Record<string, unknown>[]);
   }
-  if (!tipo || tipo === "COMPRA") {
+  if (!concepto && (!tipo || tipo === "COMPRA")) {
     const r = await db.execute(sql`SELECT c.id, to_char(c.fecha_factura,'YYYY-MM-DD') AS fecha, 'Compra' AS tipo_documento, c.id AS nro_documento, c.nro_factura AS nro_factura,
-        c.razon_social AS deudor_acreedor, 'COMPRA - ' || COALESCE(c.glosa, c.razon_social, '') AS glosa, c.forma_pago AS metodo_pago, 0.00 AS ingreso,
+        c.razon_social AS deudor_acreedor, concat_ws(' - ', 'COMPRA', COALESCE(NULLIF(c.glosa,''), NULLIF(c.razon_social,''))) AS glosa, c.forma_pago AS metodo_pago, 0.00 AS ingreso,
         c.total_pagar AS salida, COALESCE(u.nombre,'-') AS responsable, 'ACTIVO' AS estado
       FROM compras c LEFT JOIN usuarios u ON u.id = c.id_usuario
       WHERE c.estado = 'ACTIVO' AND ${contado(sql`c.forma_pago`)} AND c.fecha_factura::date BETWEEN ${desde} AND ${hasta}
@@ -42,7 +42,7 @@ export const GET = (req: Request) => conAcceso("finanzas", "ver", async () => {
       ${resp ? sql`AND responsable ILIKE ${"%" + resp + "%"}` : sql``} ${concepto ? sql`AND concepto ILIKE ${"%" + concepto + "%"}` : sql``}`);
     mov = mov.concat(r.rows as Record<string, unknown>[]);
   }
-  if (!tipo || tipo === "INGRESO") {
+  if (!concepto && (!tipo || tipo === "INGRESO")) {
     const r = await db.execute(sql`SELECT ci.id, to_char(${fechaCobro},'YYYY-MM-DD') AS fecha, 'Cobro' AS tipo_documento, ci.id AS nro_documento,
         ci.numero_factura AS nro_factura, ci.cliente AS deudor_acreedor, 'COBRO' AS glosa, ci.medio_pago AS metodo_pago, ci.monto AS ingreso,
         0.00 AS salida, COALESCE(u.nombre,'-') AS responsable, 'ACTIVO' AS estado
@@ -53,12 +53,13 @@ export const GET = (req: Request) => conAcceso("finanzas", "ver", async () => {
   }
   if (!tipo || tipo === "SALIDA") {
     const r = await db.execute(sql`SELECT id, to_char(fecha,'YYYY-MM-DD') AS fecha, 'Pago' AS tipo_documento, nro_documento, NULL AS nro_factura,
-        pagar_a AS deudor_acreedor, 'PAGO - ' || COALESCE(concepto_texto, glosa, '') AS glosa,
+        pagar_a AS deudor_acreedor, concat_ws(' - ', 'PAGO', COALESCE(NULLIF(concepto_texto,''), NULLIF(glosa,''))) AS glosa,
         CASE WHEN tarjeta_bs > 0 AND efectivo_bs > 0 THEN 'MIXTO' WHEN tarjeta_bs > 0 THEN 'TARJETA' ELSE 'EFECTIVO' END AS metodo_pago,
         0.00 AS ingreso, total_bs AS salida, COALESCE(responsable,'-') AS responsable, 'ACTIVO' AS estado
       FROM pagos_compras WHERE estado <> 'ANULADO' AND fecha BETWEEN ${desde} AND ${hasta}
       ${metodo ? sql`AND (CASE WHEN ${metodo} = 'TARJETA' THEN tarjeta_bs > 0 WHEN ${metodo} = 'EFECTIVO' THEN efectivo_bs > 0 ELSE false END)` : sql``}
-      ${resp ? sql`AND responsable ILIKE ${"%" + resp + "%"}` : sql``}`);
+      ${resp ? sql`AND responsable ILIKE ${"%" + resp + "%"}` : sql``}
+      ${concepto ? sql`AND concepto_texto ILIKE ${"%" + concepto + "%"}` : sql``}`);
     mov = mov.concat(r.rows as Record<string, unknown>[]);
   }
   mov.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));

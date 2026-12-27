@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { proveedores } from "@/db/schema";
 import { autorizar } from "@/lib/auth/guard";
 import { auditar } from "@/lib/nucleo/auditar";
-import { TIPOS, validarDocumento } from "@/lib/compras/proveedor";
+import { validarProveedor, valoresProv } from "@/lib/compras/proveedor";
 
 function csv(t: string): string[][] {
   const sep = t.split("\n", 1)[0].includes(";") ? ";" : ",";
@@ -32,13 +32,16 @@ export async function POST(req: Request) {
   const cab = filas[0].map((x) => x.trim().toLowerCase().replace(/\s+/g, "_"));
   const col = (r: string[], ...n: string[]) => { for (const k of n) { const i = cab.indexOf(k); if (i >= 0) return (r[i] ?? "").trim(); } return ""; };
   const vals = []; const errores: string[] = [];
-  const existentes = new Set((await db.select({ n: proveedores.numeroDocumento }).from(proveedores)).map((x) => x.n));
+  const existentes = new Set((await db.select({ n: proveedores.numeroDocumento }).from(proveedores)).map((x) => x.n.trim().toUpperCase()));
   for (const [i, r] of filas.slice(1).entries()) {
-    const tipo = (col(r, "tipo_documento", "tipo") || "NIT").toUpperCase(), num = col(r, "numero_documento", "numero", "nit").toUpperCase(), nom = col(r, "nombre_fiscal", "nombre", "razon_social");
-    if (!nom || !num || !TIPOS.includes(tipo) || validarDocumento(tipo, num).length) { errores.push(`Fila ${i + 2}: datos inválidos`); continue; }
-    if (existentes.has(num)) { errores.push(`Fila ${i + 2}: ya existe el documento ${num}`); continue; }
+    const d = { tipo_documento: (col(r, "tipo_documento", "tipo") || "NIT").toUpperCase(), numero_documento: col(r, "numero_documento", "numero", "nit").toUpperCase(), nombre_fiscal: col(r, "nombre_fiscal", "nombre", "razon_social"), telefono: col(r, "telefono"), email: col(r, "email"), direccion: col(r, "direccion"), contacto: col(r, "contacto"), estado: (col(r, "estado") || "ACTIVO").toUpperCase() };
+    // Mismas reglas que el formulario (obligatorios, documento, email, largos y estado).
+    const bad = validarProveedor(d);
+    if (bad) { errores.push(`Fila ${i + 2}: ${(bad.body as { message: string }).message}`); continue; }
+    const num = d.numero_documento;
+    if (num !== "0" && existentes.has(num)) { errores.push(`Fila ${i + 2}: ya existe el documento ${num}`); continue; }
     existentes.add(num);
-    vals.push({ tipoDocumento: tipo, numeroDocumento: num, nombreFiscal: nom, telefono: col(r, "telefono") || null, email: col(r, "email") || null, direccion: col(r, "direccion") || null, contacto: col(r, "contacto") || null, estado: (col(r, "estado") || "ACTIVO").toUpperCase() });
+    vals.push(valoresProv(d));
   }
   if (vals.length) await db.insert(proveedores).values(vals);
   await auditar({ req, idUsuario: a.ok.usuario.id, modulo: "compras", tabla: "proveedores", registroId: 0, operacion: "IMPORTAR_PROVEEDORES_CSV", accion: "CREATE", despues: { importados: vals.length, omitidos: errores.length } });

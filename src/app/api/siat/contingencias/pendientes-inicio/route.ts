@@ -1,8 +1,10 @@
 import { con } from "@/lib/ventas/api";
 import { pendientes } from "@/lib/siat/paquetes";
+import { fechaSiat } from "@/lib/siat/tiempo";
 
 /** Aviso del Inicio: facturas en contingencia sin paquete (equivalente a ContingenciasController::pendientesInicio). */
-const fmt = (d: Date) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+// Fecha en hora de Bolivia: el servidor publicado está en UTC y una factura de la noche saldría con el día siguiente.
+const fmt = (d: Date) => fechaSiat(d).slice(0, 10).split("-").reverse().join("/");
 
 export const GET = con("inicio|impuestos|ventas_facturacion", "ver", async () => {
   const filas = await pendientes();

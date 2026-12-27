@@ -30,7 +30,7 @@ export const Etiqueta = ({ t, children }: { t: string; children: React.ReactNode
 export function Codigo({ texto }: { texto: string }) {
   return (
     <div>
-      <pre style={{ background: "#081120", color: "#a9d1ff", padding: 10, borderRadius: 6, maxHeight: 360, overflow: "auto", fontSize: 11, whiteSpace: "pre-wrap", wordBreak: "break-all" }}>{texto || "—"}</pre>
+      <pre style={{ background: "#081120", color: "#a9d1ff", padding: 10, borderRadius: 6, maxHeight: 360, overflow: "auto", fontSize: 11, whiteSpace: "pre-wrap", wordBreak: "break-all", textTransform: "none" }}>{texto || "—"}</pre>
       <button type="button" onClick={() => void navigator.clipboard.writeText(texto)} style={{ background: "rgba(255,255,255,.08)", color: "#c8d8e8", border: "1px solid rgba(255,255,255,.12)", borderRadius: 5, padding: "3px 10px", cursor: "pointer", fontSize: 12 }}>Copiar</button>
     </div>
   );

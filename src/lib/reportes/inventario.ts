@@ -1,7 +1,9 @@
 import { sql, type SQL } from "drizzle-orm";
 import { filas, N, r2, hoy, STOCK_POR_PRODUCTO } from "./q";
 
-const num = (v: string | null) => (v ? Number(v) : 0);
+// Un filtro no numérico o una fecha mal escrita en la URL no deben romper la consulta.
+const num = (v: string | null) => Number(v) || 0;
+const fecha = (v: string | null, def: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : def);
 
 export async function resumenInventario() {
   const [r] = await filas(sql`SELECT
@@ -78,13 +80,17 @@ export async function movimientosInv(p: URLSearchParams) {
   };
 }
 
+// Una venta solo se toma de la factura si la factura existe; los movimientos de venta sin factura
+// (salida manual con motivo "venta", datos antiguos) también movieron stock y deben verse.
+const VENTA_FACTURADA = sql.raw(`((upper(COALESCE(m.subtipo,'')) = 'FACTURA' OR (m.subtipo IS NULL AND lower(COALESCE(m.motivo,'')) = 'venta'))
+  AND EXISTS (SELECT 1 FROM facturas fx JOIN detalle_factura dx ON dx.id_factura = fx.id WHERE fx.numero_factura = m.documento_referencia AND dx.id_producto = m.id_producto))`);
 // Movimientos sin documento de compra/venta propio (ajustes, devoluciones, traspasos, descartes).
-const SIN_DOCUMENTO = sql`upper(COALESCE(subtipo, motivo, '')) NOT IN ('COMPRA', 'COMPRA A PROVEEDOR', 'FACTURA', 'VENTA', 'ANULACION_COMPRA', 'ANULACION_VENTA')`;
+const SIN_DOCUMENTO = sql`upper(COALESCE(m.subtipo, m.motivo, '')) NOT IN ('COMPRA', 'COMPRA A PROVEEDOR', 'ANULACION_COMPRA', 'ANULACION_VENTA') AND NOT ${VENTA_FACTURADA}`;
 // Un lote descartado o agotado ya no vence.
 const LOTE_VIGENTE = sql.raw("estado <> 'DESCARTADO' AND cantidad_actual > 0");
 
 export async function entradasSalidas(p: URLSearchParams) {
-  const inicio = p.get("inicio") || hoy(), fin = p.get("fin") || hoy();
+  const inicio = fecha(p.get("inicio"), hoy()), fin = fecha(p.get("fin"), hoy());
   const w = [VISIBLE, ...filtrosProd(p), ...filtroStock(p)];
   const prods = await filas(sql`SELECT p.id, p.codigo, p."Nombre_comercial" AS nombre, COALESCE(ff.nombre,'') AS forma_farmaceutica,
       COALESCE(p."Concentracion",'') AS concentracion, COALESCE(l.nombre,'') AS laboratorio, p."Precio_compra" AS costo, COALESCE(s.stock_total,0) AS cantidad_actual
@@ -96,9 +102,9 @@ export async function entradasSalidas(p: URLSearchParams) {
   const mapa = async (q: SQL) => new Map((await filas(q)).map((x) => [Number(x.id_producto), N(x.total)]));
   const [compras, ingresos, ventas, salidas, venc, neto] = await Promise.all([
     mapa(sql`SELECT dc.id_producto, SUM(dc.cantidad) AS total FROM detalle_compras dc JOIN compras c ON c.id=dc.id_compra WHERE dc.activo AND c.estado='ACTIVO' AND ${rg("c.created_at - interval '4 hours'")} GROUP BY 1`),
-    mapa(sql`SELECT id_producto, SUM(cantidad) AS total FROM movimientos_inventario WHERE tipo='INGRESO' AND ${SIN_DOCUMENTO} AND ${rg("created_at - interval '4 hours'")} GROUP BY 1`),
+    mapa(sql`SELECT id_producto, SUM(cantidad) AS total FROM movimientos_inventario m WHERE tipo='INGRESO' AND ${SIN_DOCUMENTO} AND ${rg("created_at - interval '4 hours'")} GROUP BY 1`),
     mapa(sql`SELECT d.id_producto, SUM(d.cantidad) AS total FROM detalle_factura d JOIN facturas f ON f.id=d.id_factura WHERE COALESCE(f.estado,'')<>'ANULADA' AND ${rg("COALESCE(f.fecha_emision, f.fecha) - interval '4 hours'")} GROUP BY 1`),
-    mapa(sql`SELECT id_producto, SUM(cantidad) AS total FROM movimientos_inventario WHERE tipo='SALIDA' AND ${SIN_DOCUMENTO} AND ${rg("created_at - interval '4 hours'")} GROUP BY 1`),
+    mapa(sql`SELECT id_producto, SUM(cantidad) AS total FROM movimientos_inventario m WHERE tipo='SALIDA' AND ${SIN_DOCUMENTO} AND ${rg("created_at - interval '4 hours'")} GROUP BY 1`),
     filas(sql`SELECT id_producto, MIN(fecha_vencimiento)::text AS v FROM lotes_medicamentos WHERE ${LOTE_VIGENTE} AND fecha_vencimiento >= (now() AT TIME ZONE 'America/La_Paz')::date GROUP BY 1`),
     // Cambio neto de stock desde el inicio del periodo: stock anterior = actual - neto.
     mapa(sql`SELECT id_producto, SUM(CASE WHEN tipo='INGRESO' THEN cantidad ELSE -cantidad END) AS total FROM movimientos_inventario
@@ -130,7 +136,7 @@ export async function caducidades(p: URLSearchParams) {
 }
 
 export async function kardex(p: URLSearchParams) {
-  const inicio = p.get("inicio") || `${new Date().getFullYear()}-01-01`, fin = p.get("fin") || hoy();
+  const inicio = fecha(p.get("inicio"), `${hoy().slice(0, 4)}-01-01`), fin = fecha(p.get("fin"), hoy());
   const codigo = p.get("codigo") || "", campo = p.get("campo") || "todo", like = `%${codigo}%`;
   const out: { ts: number; fecha: string; producto: string; tipo: string; descripcion: string; entrada: number; salida: number; precio_compra: number; precio_venta: number; vencimiento: string; usuario: string }[] = [];
   const warnings: string[] = [];
@@ -169,7 +175,7 @@ export async function kardex(p: URLSearchParams) {
         COALESCE(m.fecha_vencimiento_lote::text, lm.fecha_vencimiento::text, '') AS venc, TRIM(COALESCE(u.nombre,'') || ' ' || COALESCE(u.apellidos,'')) AS usr
       FROM movimientos_inventario m LEFT JOIN productos p ON p.id=m.id_producto LEFT JOIN usuarios u ON u.id=m.id_usuario LEFT JOIN lotes_medicamentos lm ON lm.id=m.id_lote
       WHERE m.created_at - interval '4 hours' BETWEEN ${inicio + " 00:00:00"}::timestamp AND ${fin + " 23:59:59"}::timestamp
-      AND (m.motivo IS NULL OR m.motivo NOT LIKE 'Compra%') AND upper(COALESCE(m.subtipo,'')) NOT IN ('FACTURA', 'ANULACION_VENTA', 'ANULACION_COMPRA') AND NOT (m.subtipo IS NULL AND lower(COALESCE(m.motivo,'')) = 'venta') ${campoMov} ORDER BY m.created_at, m.id LIMIT 500`);
+      AND (m.motivo IS NULL OR m.motivo NOT LIKE 'Compra%') AND upper(COALESCE(m.subtipo,'')) NOT IN ('ANULACION_VENTA', 'ANULACION_COMPRA') AND NOT ${VENTA_FACTURADA} ${campoMov} ORDER BY m.created_at, m.id LIMIT 2000`);
     for (const m of ms) out.push({ ts: +new Date(m.created_at), fecha: fmt(m.created_at), producto: m.nombre ?? "", tipo: m.motivo ?? m.tipo,
       descripcion: m.observacion || (m.motivo ? m.motivo.charAt(0) + m.motivo.slice(1).toLowerCase() : "") || (m.tipo === "INGRESO" ? "Ingreso manual" : "Salida manual"),
       entrada: m.tipo === "INGRESO" ? N(m.cantidad) : 0, salida: m.tipo === "SALIDA" ? N(m.cantidad) : 0, precio_compra: N(m.costo_unitario), precio_venta: N(m.pv), vencimiento: m.venc, usuario: m.usr });

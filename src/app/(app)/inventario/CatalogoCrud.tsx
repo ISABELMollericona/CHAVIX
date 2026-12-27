@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, btn, Campo, Estado, input, Modal, Pagina, Tabla, useApi, type Col } from "./ui";
 import { exportarExcel, MenuOpciones } from "./util";
 
@@ -16,23 +16,32 @@ export default function CatalogoCrud({ cfg }: { cfg: Cfg }) {
   const [msg, setMsg] = useState("");
   const [fCat, setFCat] = useState(""); const [filtroCat, setFiltroCat] = useState(0);
 
-  const cols: Col<Item>[] = cfg.soloLectura ? [{ titulo: "Código SIAT", align: "center", ver: (r) => r.codigoSiat ?? "" }, { titulo: "Descripción", ver: (r) => r.nombre }] : [{ titulo: "Nombre", ver: (r) => r.nombre }];
+  const cols: Col<Item>[] = cfg.soloLectura ? [{ titulo: "Código SIAT", align: "center", ver: (r) => r.codigoSiat ?? "" }, { titulo: "Descripción", ver: (r) => r.nombre }] : [{ titulo: "Nombre", w: 260, ver: (r) => r.nombre }];
   if (cfg.categoria) cols.push({ titulo: "Categoría", ver: (r) => cats.datos.find((c) => c.id === r.idCategoria)?.nombre ?? "" });
   if (cfg.abreviatura) cols.push({ titulo: "Abreviatura", ver: (r) => r.abreviatura ?? "" });
-  if (cfg.conDescripcion) cols.push({ titulo: "Descripción", ver: (r) => r.descripcion ?? "" }, { titulo: "Mostrar en tienda", align: "center", ver: (r) => (r.mostrarEnTienda ? "SI" : "NO") });
+  if (cfg.conDescripcion) cols.push({ titulo: "Descripción", w: 280, ver: (r) => r.descripcion ?? "" },{ titulo: "Mostrar en tienda", align: "center", ver: (r) => (r.mostrarEnTienda ? "SI" : "NO") });
   if (cfg.conEstado) cols.push({ titulo: "Estado", align: "center", ver: (r) => <Estado e={r.estado} /> });
+
+  // Evita enviar dos veces: el doble clic daba "Ya existe" tras crear, o activaba y volvía a inactivar.
+  const ocupado = useRef(false);
+  const [enviando, setEnviando] = useState(false);
+  async function unaVez(accion: () => Promise<void>) {
+    if (ocupado.current) return;
+    ocupado.current = true; setEnviando(true);
+    try { await accion(); } catch (er) { alert((er as Error).message); } finally { ocupado.current = false; setEnviando(false); }
+  }
 
   async function guardar(e: React.FormEvent) {
     e.preventDefault(); if (!form) return;
     const body = { nombre: form.nombre, descripcion: form.descripcion, mostrar_en_tienda: form.mostrarEnTienda ? 1 : 0, estado: form.estado ?? "ACTIVO", abreviatura: form.abreviatura, id_categoria: form.idCategoria };
-    try {
+    await unaVez(async () => {
       const j = form.id ? await api(`/api/catalogos/${cfg.tipo}/${form.id}`, "PUT", body) : await api(`/api/catalogos/${cfg.tipo}`, "POST", body);
       setMsg(j.message); setForm(null); await cargar();
-    } catch (er) { alert((er as Error).message); }
+    });
   }
   async function alternar() {
     if (!sel) return alert(`Seleccione ${cfg.singular}`);
-    try { setMsg((await api(`/api/catalogos/${cfg.tipo}/${sel}`, "PATCH")).message); await cargar(); } catch (er) { alert((er as Error).message); }
+    await unaVez(async () => { setMsg((await api(`/api/catalogos/${cfg.tipo}/${sel}`, "PATCH")).message); await cargar(); });
   }
   const filas = filtroCat ? datos.filter((d) => d.idCategoria === filtroCat) : datos;
   const actual = filas.find((d) => d.id === sel);
@@ -56,7 +65,7 @@ export default function CatalogoCrud({ cfg }: { cfg: Cfg }) {
       {!cfg.soloLectura && <div style={{ display: "flex", gap: 10, paddingTop: 8 }}>
         <button style={btn("#28a745")} onClick={() => setForm({ estado: "ACTIVO", mostrarEnTienda: true })}>+ Agregar nuevo</button>
         <button style={btn("#6c757d")} onClick={() => (actual ? setForm(actual) : alert(`Seleccione ${cfg.singular}`))}>✎ Editar</button>
-        <button style={btn("#e67700")} onClick={alternar}>Activar/Inactivar</button>
+        <button style={btn("#e67700")} disabled={enviando} onClick={alternar}>Activar/Inactivar</button>
       </div>}
       {form && (
         <Modal titulo={form.id ? `Editar ${cfg.singular}` : `${cfg.singular.startsWith("el ") ? "Nuevo" : "Nueva"} ${cfg.singular.replace(/^(el|la) /, "")}`} onClose={() => setForm(null)}>
@@ -71,7 +80,7 @@ export default function CatalogoCrud({ cfg }: { cfg: Cfg }) {
             {cfg.conEstado && <Campo label="Estado"><select style={input} value={["ACTIVO", "1"].includes(String(form.estado ?? "ACTIVO")) ? "ACTIVO" : "INACTIVO"} onChange={(e) => setForm({ ...form, estado: e.target.value })}><option>ACTIVO</option><option>INACTIVO</option></select></Campo>}
             <div style={{ textAlign: "right", marginTop: 18 }}>
               <button type="button" onClick={() => setForm(null)} style={{ padding: "8px 20px", border: "1px solid #ccc", background: "#f5f5f5", borderRadius: 5, cursor: "pointer", marginRight: 8 }}>Cancelar</button>
-              <button type="submit" style={{ ...btn("var(--primary, #0d6efd)"), padding: "8px 24px" }}>Guardar</button>
+              <button type="submit" disabled={enviando} style={{ ...btn("var(--primary, #0d6efd)"), padding: "8px 24px" }}>{enviando ? "Guardando…" : "Guardar"}</button>
             </div>
           </form>
         </Modal>

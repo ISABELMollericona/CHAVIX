@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { pagosCompras } from "@/db/schema";
 import { registrarAuditoria } from "@/lib/audit";
-import { conAcceso, cuerpo, json, err, q, pagina, envolver, n, r2, str } from "@/lib/finanzas/http";
+import { conAcceso, cuerpo, json, err, q, pagina, envolver, r2, str } from "@/lib/finanzas/http";
 
 export const GET = (req: Request) => conAcceso("finanzas", "ver", async () => {
   const p = q(req); const { page, limit, offset } = pagina(p); const b = p.get("buscar");
@@ -19,11 +19,12 @@ export async function POST(req: Request) {
   const b = await cuerpo(req);
   return conAcceso("finanzas", "crear", async ({ usuario }) => {
     if (!b.fecha || !String(b.pagar_a ?? "").trim() || String(b.pagar_a).length > 200) return err("La fecha y \"Pagar a\" son obligatorios", 422, "error");
-    const eb = n(b.efectivo_bs), tb = n(b.tarjeta_bs), es = n(b.efectivo_sus), ts = n(b.tarjeta_sus);
+    // Se redondea cada importe antes de validar y sumar, para que el total cuadre con lo guardado.
+    const eb = r2(b.efectivo_bs), tb = r2(b.tarjeta_bs), es = r2(b.efectivo_sus), ts = r2(b.tarjeta_sus);
     if ([eb, tb, es, ts].some((v) => v < 0)) return err("Datos inválidos", 422, "error");
     if (eb + tb <= 0) return err("El importe total debe ser mayor a cero", 422, "error");
     const [pago] = await db.insert(pagosCompras).values({
-      fecha: String(b.fecha), nroDocumento: str(b.nro_documento), pagarA: String(b.pagar_a), idConcepto: b.id_concepto ? Number(b.id_concepto) : null,
+      fecha: String(b.fecha), nroDocumento: str(b.nro_documento), pagarA: String(b.pagar_a).trim(),idConcepto: b.id_concepto ? Number(b.id_concepto) : null,
       glosa: str(b.glosa), responsable: str(b.responsable), efectivoReferencia: str(b.efectivo_referencia), tarjetaReferencia: str(b.tarjeta_referencia),
       efectivoBs: String(eb), efectivoSus: String(es), tarjetaBs: String(tb), tarjetaSus: String(ts),
       totalBs: String(r2(eb + tb)), totalSus: String(r2(es + ts)), estado: "REGISTRADO", idUsuario: usuario.id,

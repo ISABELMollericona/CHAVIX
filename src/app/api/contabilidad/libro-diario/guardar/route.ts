@@ -13,21 +13,23 @@ export async function POST(req: Request) {
   const b = await cuerpo(req);
   return conAcceso("contabilidad_librodiario", b.id ? "editar" : "crear", async ({ usuario }) => {
     const detalles = Array.isArray(b.detalles) ? (b.detalles as Record<string, unknown>[]) : [];
-    if (!b.fecha || !b.glosa || String(b.glosa).length > 500 || detalles.length < 2 || detalles.some((d) => !d.id_cuenta))
+    const glosa = String(b.glosa ?? "").trim();
+    if (!b.fecha || !glosa || glosa.length > 500 || detalles.length < 2 || detalles.some((d) => !d.id_cuenta))
       return err("Datos inválidos: fecha, glosa y al menos 2 detalles con cuenta son obligatorios", 422);
     if (detalles.some((d) => n(d.debe) < 0 || n(d.haber) < 0)) return err("Los montos del asiento no pueden ser negativos", 422);
+    if (detalles.some((d) => (r2(n(d.debe)) > 0) === (r2(n(d.haber)) > 0))) return err("Cada línea debe tener un monto en el Debe o en el Haber (solo uno)", 422);
     const ids = detalles.map((d) => Number(d.id_cuenta));
-    const ex = await db.execute(sql`SELECT id FROM plan_cuentas WHERE id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`);
-    if (new Set(ex.rows.map((r) => Number((r as { id: number }).id))).size !== new Set(ids).size) return err("Alguna cuenta no existe", 422);
+    const ex = await db.execute(sql`SELECT id FROM plan_cuentas WHERE es_detalle AND estado = 'ACTIVO' AND id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`);
+    if (new Set(ex.rows.map((r) => Number((r as { id: number }).id))).size !== new Set(ids).size) return err("Alguna cuenta no existe, está inactiva o no es de detalle", 422);
 
-    const totalDebe = detalles.reduce((s, d) => s + n(d.debe), 0), totalHaber = detalles.reduce((s, d) => s + n(d.haber), 0);
+    const totalDebe = r2(detalles.reduce((s, d) => s + r2(n(d.debe)), 0)), totalHaber = r2(detalles.reduce((s, d) => s + r2(n(d.haber)), 0));
     if (Math.abs(totalDebe - totalHaber) > 0.01)
       return err(`El asiento no cuadra. Debe (Bs ${totalDebe.toFixed(2)}) ≠ Haber (Bs ${totalHaber.toFixed(2)})`, 422);
 
     try {
       const out = await dbTx().transaction(async (tx) => {
         const campos = {
-          fecha: String(b.fecha), glosa: String(b.glosa), tipoAsiento: String(b.tipo_asiento ?? "DIARIO"),
+          fecha: String(b.fecha), glosa, tipoAsiento: String(b.tipo_asiento ?? "DIARIO"),
           documentoReferencia: str(b.documento_referencia), totalDebe: String(totalDebe), totalHaber: String(totalHaber),
           estado: "BORRADOR", updatedAt: new Date(),
         };
@@ -53,7 +55,7 @@ export async function POST(req: Request) {
         return { id, mensaje, antes };
       });
       await registrarAuditoria({ idUsuario: usuario.id, modulo: "contabilidad", tabla: "libro_diario", registroId: out.id,
-        accion: b.id ? "UPDATE" : "CREATE", antes: out.antes, despues: { totalDebe, totalHaber, glosa: b.glosa, detalles: detalles.length }, req });
+        accion: b.id ? "UPDATE" : "CREATE", antes: out.antes, despues: { totalDebe, totalHaber, glosa,detalles: detalles.length }, req });
       const r = await db.execute(sql`SELECT * FROM libro_diario WHERE id = ${out.id}`);
       const [asiento] = await detallesDe(r.rows as Record<string, unknown>[]);
       return json({ success: true, message: out.mensaje, asiento });

@@ -55,6 +55,8 @@ export async function actualizarCantidadLote(id: number, b: Record<string, unkno
   if (tipo !== "VENTA") await requerir("inventario_lotes", u.can("inventario_lotes", "ajustar") ? "ajustar" : "editar");
   const [lote] = rows(await db.execute(sql`SELECT *, fecha_vencimiento::text AS fv FROM lotes_medicamentos WHERE id = ${id}`));
   if (!lote) throw new HttpError(404, "Lote no encontrado");
+  // Sin esto, una devolución o un ajuste reactivaba en silencio un lote inactivado.
+  if (["INACTIVO", "DESCARTADO"].includes(lote.estado)) throw new HttpError(422, `El lote está ${String(lote.estado).toLowerCase()}; no admite cambios de cantidad.`);
   const op = { idUsuario: u.id, sucursalId: lote.sucursal_id, idLote: id, motivo, observacion: motivo };
   const r = await enTransaccion((tx) => tipo === "VENTA" ? salidaTx(tx, lote.id_producto, n(b.cantidad), op)
     : tipo === "DEVOLUCION" ? devolucionTx(tx, lote.id_producto, n(b.cantidad), op)
@@ -109,8 +111,12 @@ export async function buscarLotes(q: string, idProducto: string | null, suc = 1)
     AND (${idProducto}::int IS NULL OR l.id_producto = ${idProducto}::int) AND (${q.length >= 2 ? "%" + q + "%" : null}::text IS NULL OR l.numero_lote ILIKE ${q.length >= 2 ? "%" + q + "%" : null}) ORDER BY l.numero_lote LIMIT 15`));
 }
 export async function lotesCsv(suc = 1) {
-  const r = (await listarLotes({}, suc)).data;
-  return "Producto;Lote;Vencimiento;Cantidad;Estado\n" + r.map((l) => `${l.producto?.Nombre_comercial ?? ""};${l.numero_lote};${l.fecha_vencimiento};${l.cantidad_actual};${l.estado}`).join("\n");
+  const primera = await listarLotes({}, suc);
+  const r = [...primera.data];
+  for (let page = 2; page <= primera.pagination.last_page; page++) r.push(...(await listarLotes({ page }, suc)).data);
+  const c = (v: unknown) => { const s = String(v ?? ""); return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  // BOM: sin él Excel muestra mal los acentos.
+  return "\uFEFFProducto;Lote;Vencimiento;Cantidad;Estado\n" + r.map((l) => [l.producto?.Nombre_comercial, l.numero_lote, l.fecha_vencimiento, l.cantidad_actual, l.estado].map(c).join(";")).join("\n");
 }
 
 // ── Alertas de stock bajo ────────────────────────────────────────────────────
@@ -121,16 +127,17 @@ export async function listarAlertas(estado: string | null, suc = 1) {
 }
 export async function generarAlertas(req: Request, suc = 1) {
   const u = await requerir("inventario_lotes", "editar");
-  const prods = rows(await db.execute(sql`SELECT p.id, p."Cant_min_inventario" AS minimo, COALESCE((SELECT sum(cantidad_disponible) FROM stock s WHERE s.id_producto=p.id AND s.sucursal_id=${suc}),0)::int AS disp
-    FROM productos p WHERE p."Cant_min_inventario" > 0`));
+  const prods = rows(await db.execute(sql`SELECT p.id, p.estado, COALESCE(p."Cant_min_inventario",0) AS minimo, COALESCE((SELECT sum(cantidad_disponible) FROM stock s WHERE s.id_producto=p.id AND s.sucursal_id=${suc}),0)::int AS disp
+    FROM productos p WHERE p."Cant_min_inventario" > 0 OR EXISTS (SELECT 1 FROM alertas_stock_bajo a WHERE a.id_producto=p.id AND a.estado='ACTIVA' AND a.sucursal_id=${suc})`));
   let generadas = 0;
   for (const p of prods) {
-    if (p.disp > p.minimo) continue;
     const ex = rows(await db.execute(sql`SELECT id FROM alertas_stock_bajo WHERE id_producto=${p.id} AND estado='ACTIVA' AND sucursal_id=${suc} LIMIT 1`));
     if (!ex.length) {
+      if (p.estado !== "ACTIVO" || p.minimo <= 0 || p.disp > p.minimo) continue;
       await db.execute(sql`INSERT INTO alertas_stock_bajo (id_producto, stock_actual, stock_minimo, diferencia, estado, fecha_alerta, sucursal_id, created_at, updated_at) VALUES (${p.id}, ${p.disp}, ${p.minimo}, ${p.disp - p.minimo}, 'ACTIVA', now(), ${suc}, now(), now())`);
       generadas++;
-    } else await db.execute(sql`UPDATE alertas_stock_bajo SET stock_actual=${p.disp}, updated_at=now() WHERE id=${ex[0].id}`);
+    // La alerta abierta se refresca aunque el stock ya se haya repuesto o cambie el mínimo.
+    } else await db.execute(sql`UPDATE alertas_stock_bajo SET stock_actual=${p.disp}, stock_minimo=${p.minimo}, diferencia=${p.disp - p.minimo}, updated_at=now() WHERE id=${ex[0].id}`);
   }
   await registrarAuditoria({ idUsuario: u.id, modulo: "inventario_lotes", tabla: "alertas_stock_bajo", accion: "GENERAR_ALERTAS", despues: { generadas }, req });
   return { message: `Se generaron ${generadas} nuevas alertas`, alertas_generadas: generadas };
@@ -163,13 +170,13 @@ export async function reporteAlertas(estado: string | null) {
   const por: Record<string, number> = {}; al.forEach((a) => (por[a.estado] = (por[a.estado] ?? 0) + 1));
   return { total: al.length, por_estado: por, alertas: al };
 }
-export async function lotesProximosPeriodo(periodo: string) {
+export async function lotesProximosPeriodo(periodo: string, suc = 1) {
   await requerir("inventario_lotes", "ver");
   const dias = ({ "7": 7, "30": 30, "60": 60, "90": 90, "150": 150 } as Record<string, number>)[periodo] ?? 30;
   const prox = rows(await db.execute(sql`SELECT l.*, l.fecha_vencimiento::text AS fecha_vencimiento, json_build_object('id', p.id, 'Nombre_comercial', p."Nombre_comercial") AS producto, (SELECT nombre_fiscal FROM proveedores WHERE id = l.id_proveedor) AS proveedor FROM lotes_medicamentos l LEFT JOIN productos p ON p.id=l.id_producto
-    WHERE l.estado='ACTIVO' AND l.fecha_vencimiento > (now() AT TIME ZONE 'America/La_Paz')::date AND l.fecha_vencimiento <= (now() AT TIME ZONE 'America/La_Paz')::date + ${dias}::int ORDER BY l.fecha_vencimiento`));
+    WHERE l.estado='ACTIVO' AND l.cantidad_actual > 0 AND l.sucursal_id = ${suc} AND l.fecha_vencimiento > (now() AT TIME ZONE 'America/La_Paz')::date AND l.fecha_vencimiento <= (now() AT TIME ZONE 'America/La_Paz')::date + ${dias}::int ORDER BY l.fecha_vencimiento`));
   const ven = rows(await db.execute(sql`SELECT l.*, l.fecha_vencimiento::text AS fecha_vencimiento, json_build_object('id', p.id, 'Nombre_comercial', p."Nombre_comercial") AS producto, (SELECT nombre_fiscal FROM proveedores WHERE id = l.id_proveedor) AS proveedor FROM lotes_medicamentos l LEFT JOIN productos p ON p.id=l.id_producto
-    WHERE l.estado='ACTIVO' AND l.fecha_vencimiento <= (now() AT TIME ZONE 'America/La_Paz')::date ORDER BY l.fecha_vencimiento DESC`));
+    WHERE l.estado='ACTIVO' AND l.cantidad_actual > 0 AND l.sucursal_id = ${suc} AND l.fecha_vencimiento <= (now() AT TIME ZONE 'America/La_Paz')::date ORDER BY l.fecha_vencimiento DESC`));
   return { success: true, data: prox, vencidos: ven, periodo, dias, total_proximos: prox.length, total_vencidos: ven.length };
 }
 
@@ -187,7 +194,8 @@ export async function generarAbc(dias: number, req?: Request) {
     const [p] = rows(await db.execute(sql`SELECT p."Precio_compra" AS pc, COALESCE((SELECT sum(stock_total) FROM stock WHERE id_producto=p.id),0)::int AS st FROM productos p WHERE id=${v.id_producto}`));
     if (!p) continue;
     const pct = (Number(v.monto) / total) * 100; acum += pct;
-    const cl = acum <= 80 ? "A" : acum <= 95 ? "B" : "C";
+    // El que más vende es siempre A, aunque él solo pase del 80 %.
+    const cl = gen === 0 || acum <= 80 ? "A" : acum <= 95 ? "B" : "C";
     const inv = p.st * Number(p.pc ?? 0);
     await db.execute(sql`INSERT INTO clasificacion_abc (id_producto, clasificacion, monto_total_vendido, cantidad_vendida, porcentaje_ventas, valor_inventario, fecha_calculo, created_at, updated_at)
       VALUES (${v.id_producto}, ${cl}, ${v.monto}, ${v.cantidad}, ${pct}, ${inv}, (now() AT TIME ZONE 'America/La_Paz')::date, now(), now())
@@ -198,15 +206,15 @@ export async function generarAbc(dias: number, req?: Request) {
   await registrarAuditoria({ idUsuario: u.id, modulo: "reportes_inventario", tabla: "clasificacion_abc", accion: "GENERAR_ABC", despues: { dias, clasificados: gen }, req });
   return gen;
 }
-export async function listarAbc(f: { clasificacion?: string; monto_minimo?: string; monto_maximo?: string; page?: number }) {
+export async function listarAbc(f: { clasificacion?: string; monto_minimo?: string; monto_maximo?: string; page?: number; todos?: string }) {
   await requerir("reportes_inventario", "ver");
   const [c] = rows(await db.execute(sql`SELECT count(*)::int AS n FROM clasificacion_abc`));
   if (c.n === 0) await generarAbc(90);
   const cl = f.clasificacion ? f.clasificacion.toUpperCase() : null; const page = Math.max(1, f.page ?? 1);
   const w = sql`c.activo AND (${cl}::text IS NULL OR c.clasificacion=${cl}) AND (${f.monto_minimo ?? null}::numeric IS NULL OR c.monto_total_vendido >= ${f.monto_minimo ?? null}::numeric) AND (${f.monto_maximo ?? null}::numeric IS NULL OR c.monto_total_vendido <= ${f.monto_maximo ?? null}::numeric)`;
   const total = rows(await db.execute(sql`SELECT count(*)::int AS n FROM clasificacion_abc c WHERE ${w}`))[0].n;
-  const data = rows(await db.execute(sql`SELECT c.*, json_build_object('id', p.id, 'Nombre_comercial', p."Nombre_comercial", 'nombre_comercial', p."Nombre_comercial") AS producto FROM clasificacion_abc c LEFT JOIN productos p ON p.id=c.id_producto WHERE ${w} ORDER BY c.monto_total_vendido DESC LIMIT 100 OFFSET ${(page - 1) * 100}`));
-  return { data, total, per_page: 100, current_page: page };
+  const data = rows(await db.execute(sql`SELECT c.*, json_build_object('id', p.id, 'Nombre_comercial', p."Nombre_comercial", 'nombre_comercial', p."Nombre_comercial") AS producto FROM clasificacion_abc c LEFT JOIN productos p ON p.id=c.id_producto WHERE ${w} ORDER BY c.monto_total_vendido DESC LIMIT ${f.todos ? null : 100}::int OFFSET ${f.todos ? 0 : (page - 1) * 100}`));
+  return { data, total, per_page: f.todos ? total : 100, current_page: f.todos ? 1 : page };
 }
 export async function estadisticasAbc() {
   await requerir("reportes_inventario", "ver");
@@ -224,12 +232,14 @@ export async function abcPorId(id: number) {
 export async function abcAtencion() {
   await requerir("reportes_inventario", "ver");
   const p = rows(await db.execute(sql`SELECT p.*, c.monto_total_vendido FROM clasificacion_abc c JOIN productos p ON p.id=c.id_producto
-    WHERE c.activo AND c.clasificacion='A' AND COALESCE((SELECT sum(stock_total) FROM stock WHERE id_producto=p.id),0) <= p."Cant_min_inventario"`));
+    WHERE c.activo AND c.clasificacion='A' AND COALESCE(p.estado,'ACTIVO') <> 'INACTIVO' AND COALESCE((SELECT sum(stock_total) FROM stock WHERE id_producto=p.id),0) <= p."Cant_min_inventario"`));
   return { productos_criticos: p.length, productos: p };
 }
 export async function abcCsv(clasificacion?: string) {
-  const r = (await listarAbc({ clasificacion, page: 1 })).data;
-  return "Producto;Clasificación;Monto Vendido;Cantidad;Porcentaje;Valor Inventario\n" + r.map((i) => `${i.producto?.nombre_comercial ?? "N/A"};${i.clasificacion};${Number(i.monto_total_vendido).toFixed(2)};${i.cantidad_vendida};${Number(i.porcentaje_ventas).toFixed(2)}%;${Number(i.valor_inventario).toFixed(2)}`).join("\n");
+  const r = (await listarAbc({ clasificacion, todos: "1" })).data;
+  const txt = (v: string) => (/[;"\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  // BOM: sin él Excel muestra mal las tildes.
+  return "\uFEFFProducto;Clasificación;Monto Vendido;Cantidad;Porcentaje;Valor Inventario\n" + r.map((i) => `${txt(i.producto?.nombre_comercial ?? "N/A")};${i.clasificacion};${Number(i.monto_total_vendido).toFixed(2)};${i.cantidad_vendida};${Number(i.porcentaje_ventas).toFixed(2)}%;${Number(i.valor_inventario).toFixed(2)}`).join("\n");
 }
 
 // ── Sugerencias de reorden ───────────────────────────────────────────────────

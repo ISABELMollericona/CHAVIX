@@ -15,7 +15,7 @@ type Fila = Record<string, any>; // eslint-disable-line @typescript-eslint/no-ex
 const hoy = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const F0 = (): Form => ({ nit: "", razon: "", nroFactura: "", fecha: hoy(), codAut: "", dui: "0", docProv: "", glosa: "", control: "0", descuento: 0, gift: 0, tc: 6.96, conFactura: false });
 const lab: React.CSSProperties = { fontSize: "0.88rem", color: "#555", whiteSpace: "nowrap" };
-const fila: React.CSSProperties = { display: "flex", alignItems: "center", gap: 15, marginBottom: 8 };
+const fila: React.CSSProperties = { display: "flex", alignItems: "center", gap: 15, marginBottom: 8, flexWrap: "wrap" };
 
 export default function Registro() {
   const [f, setF] = React.useState<Form>(F0());
@@ -169,6 +169,9 @@ export default function Registro() {
     setSugLotes(Array.isArray(r.data) && r.data.length ? { k, items: r.data } : null);
   };
   const cerrarLotes = () => { setLoteIdx(null); setSugLotes(null); };
+  // Cancelar / ✕ devuelven la línea a como estaba al abrir el modal.
+  const antesLotes = React.useRef<Art | null>(null);
+  const cancelarLotes = () => { if (loteIdx !== null && antesLotes.current) upd(loteIdx, antesLotes.current); cerrarLotes(); };
 
   const q = busq.trim().toLowerCase(), q2 = busq2.trim().toLowerCase();
   const tiene = (x: Fila, claves: string[], t: string) => !t || claves.some((c) => String(x[c] ?? "").toLowerCase().includes(t));
@@ -226,7 +229,7 @@ export default function Registro() {
                   <td><input type="number" step="0.01" min={0} style={{ ...box, width: 80, textAlign: "right" }} value={a.precioUnit} onChange={(e) => upd(i, { precioUnit: Math.max(0, parseFloat(e.target.value) || 0) })} /></td>
                   <td><b style={{ color: "#28a745" }}>{money(a.cantidad * a.precioUnit)}</b></td>
                   <td><input type="number" step="0.01" min={0} style={{ ...box, width: 80, textAlign: "right" }} value={a.precioVenta} onChange={(e) => upd(i, { precioVenta: Math.max(0, parseFloat(e.target.value) || 0) })} /></td>
-                  <td><button onClick={() => { if (!a.lotes.length) upd(i, { lotes: [{ numero_lote: "", vencimiento: "", cantidad: a.cantidad }] }); setLoteIdx(i); }} style={{ background: "#e8f4fd", color: "#0066bb", border: "1px solid #99ccff", borderRadius: 3, padding: "3px 8px", cursor: "pointer", fontWeight: 600 }}>{a.lotes[0]?.vencimiento?.slice(0, 10) || "SIN LOTE"}</button></td>
+                  <td><button onClick={() => { antesLotes.current = a; if (!a.lotes.length) upd(i, { lotes: [{ numero_lote: "", vencimiento: "", cantidad: a.cantidad }] }); setLoteIdx(i); }} style={{ background: "#e8f4fd", color: "#0066bb", border: "1px solid #99ccff", borderRadius: 3, padding: "3px 8px", cursor: "pointer", fontWeight: 600 }}>{a.lotes[0]?.vencimiento?.slice(0, 10) || "SIN LOTE"}</button></td>
                   <td><button onClick={() => setArts(arts.filter((_, j) => j !== i))} style={{ background: "#dc3545", color: "#fff", border: "none", borderRadius: 3, padding: "4px 10px", cursor: "pointer" }}>✕</button></td>
                 </tr>))}</tbody>
             </table>}
@@ -254,7 +257,7 @@ export default function Registro() {
         </div>
       </div>
       {panel && (
-        <div className="cz-panel" style={{ width: 520, minWidth: 450, borderLeft: "2px solid #ddd", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        <div className="cz-panel" style={{ width: "min(520px, 45%)", minWidth: 340, borderLeft: "2px solid #ddd", display: "flex", flexDirection: "column", overflow: "hidden" }}>
           <div className="cz-tabs" style={{ display: "flex", background: "#f5f5f5", borderBottom: "2px solid #ddd" }}>
             {tabs.map((t) => <button key={t} onClick={() => { setTab(t); setBusq(""); setBusq2(""); setColBus("todos"); }} style={{ flex: 1, padding: "10px 6px", border: "none", cursor: "pointer", fontWeight: 600, fontSize: "0.82rem", textTransform: "capitalize", background: tab === t ? "#fff" : "var(--primary, #1a7f8e)", color: tab === t ? "var(--primary, #1a7f8e)" : "#fff" }}>{t}</button>)}
             <button title="Opciones" onClick={() => alert("Menú del panel en desarrollo.")} style={{ padding: "10px 12px", border: "none", cursor: "pointer", background: "var(--primary, #1a7f8e)", color: "#fff", fontWeight: "bold" }}>≡</button>
@@ -283,7 +286,7 @@ export default function Registro() {
           <div className="cz-modal" style={{ background: "#fff", borderRadius: 10, width: 700, maxWidth: "95vw", overflow: "hidden" }}>
             <div style={{ background: "var(--primary, #1a7f8e)", color: "#fff", padding: "14px 20px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <div><div style={{ fontWeight: 700, fontSize: "1.1rem" }}>Gestionar Lotes y Vencimientos</div><div style={{ fontSize: "0.92rem", opacity: 0.9 }}>{art.nombre}</div></div>
-              <span role="button" aria-label="Cerrar" onClick={cerrarLotes} style={{ cursor: "pointer", fontSize: "1.8rem", lineHeight: 1 }}>✕</span>
+              <span role="button" aria-label="Cerrar" onClick={cancelarLotes} style={{ cursor: "pointer", fontSize: "1.8rem", lineHeight: 1 }}>✕</span>
             </div>
             <div style={{ padding: "12px 16px", minHeight: 260, maxHeight: "60vh", overflowY: "auto" }}>
               <div style={{ background: "#e7f3ff", borderLeft: "4px solid #0066cc", padding: "10px 14px", marginBottom: 12, borderRadius: 4, fontSize: "0.87rem" }}><b>Instrucciones:</b> Cada lote es un grupo de unidades del mismo número y vencimiento. Especifica la cantidad de unidades que recibiste de cada lote. La cantidad total se calcula automáticamente.</div>
@@ -309,7 +312,7 @@ export default function Registro() {
               </div>
             </div>
             <div className="cz-modal-foot" style={{ padding: 12, display: "flex", justifyContent: "flex-end", gap: 10, borderTop: "1px solid #ddd", background: "#f9f9f9" }}>
-              <button style={btn("#6c757d")} onClick={cerrarLotes}>Cancelar</button>
+              <button style={btn("#6c757d")} onClick={cancelarLotes}>Cancelar</button>
               <button style={btn("var(--primary, #1a7f8e)")} onClick={() => { setLotes(loteIdx, art.lotes); cerrarLotes(); }}>✓ Confirmar</button>
             </div>
           </div>

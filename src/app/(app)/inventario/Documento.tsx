@@ -11,6 +11,9 @@ type Linea = { id: number; nombre: string; cantidad: string; compra: number; ven
 type Prod = { id: number; nombre: string; marca: string; barras: string; codigo: string; compra: number; venta: number; existencia: number };
 
 const MOTIVOS_INGRESO: [string, string][] = [["ajuste", "Ajuste"], ["devolucion_proveedor", "Devolución"], ["donacion", "Donación"], ["merma", "Merma"]];
+// El historial de ingresos también trae compras, traspasos, anulaciones…: sus motivos no están en la lista de registro.
+const OTROS_MOTIVOS: Record<string, string> = { anulacion_venta: "Anulación de venta", "devolucion cliente": "Devolución de cliente" };
+const nombreMotivo = (m: string) => MOTIVOS_INGRESO.find(([v]) => v === m)?.[1] ?? OTROS_MOTIVOS[m] ?? m.replace(/_/g, " ");
 // Tipo de documento de salida → motivo que entiende el servidor.
 const TIPOS_SALIDA: Record<string, string> = { Venta: "venta", "Devolución": "ajuste", Ajuste: "ajuste", Baja: "descarte", Merma: "merma", "Producción": "venta", "Transformación": "ajuste", Vencimiento: "descarte" };
 const iso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -36,6 +39,7 @@ export default function Documento({ tipo }: { tipo: "INGRESO" | "SALIDA" }) {
   const [menu, setMenu] = useState<{ x: number; y: number; id: number } | null>(null);
   const [editar, setEditar] = useState<number | null>(null);
   const barras = useRef<HTMLInputElement>(null);
+  const autoDoc = useRef(""); // número automático de una salida registrada a medias
 
   const prods = useApi<Prod[]>("/api/productos", (j) => j.productosData.filter((r: any[]) => ["ACTIVO", "1"].includes(String(r[24]).toUpperCase())).map((r: any[]) => ({
     id: r[0], codigo: String(r[1] ?? ""), nombre: String(r[2] ?? ""), marca: String(r[10] ?? ""), barras: String(r[14] ?? ""), compra: Number(r[18] || 0), venta: Number(r[20] || 0), existencia: Number(r[27] || 0) })), []);
@@ -59,7 +63,7 @@ export default function Documento({ tipo }: { tipo: "INGRESO" | "SALIDA" }) {
   const cambiar = (id: number, v: Partial<Linea>) => setLineas((l) => l.map((x) => (x.id === id ? { ...x, ...v } : x)));
   async function cargarLotes(id: number) {
     try {
-      const j = await api(ingreso ? `/api/lotes/buscar/autocomplete?id_producto=${id}` : `/api/lotes-disponibles/${id}`);
+      const j = await api(ingreso ? `/api/lotes/buscar/autocomplete?id_producto=${id}` : `/api/lotes-disponibles/${id}?vencidos=1`);
       setLotes((l) => ({ ...l, [id]: Array.isArray(j) ? j : j.data ?? j.lotes ?? [] }));
     } catch { setLotes((l) => ({ ...l, [id]: [] })); }
   }
@@ -79,7 +83,7 @@ export default function Documento({ tipo }: { tipo: "INGRESO" | "SALIDA" }) {
     if (!p) return notificar("No se encontró un producto con ese código.", true);
     agregar(p); e.currentTarget.value = "";
   }
-  function nuevo() { setLineas([]); setLectura(false); setMotivo(ingreso ? "ajuste" : "Venta"); setFecha(iso()); setNro(""); setGlosa(""); }
+  function nuevo() { autoDoc.current = ""; setLineas([]); setLectura(false); setMotivo(ingreso ? "ajuste" : "Venta"); setFecha(iso()); setNro(""); setGlosa(""); }
 
   // El servidor no descarta «automático»: hay que indicar de qué lote sale.
   const exigeLote = !ingreso && ["descarte", "merma"].includes(TIPOS_SALIDA[motivo]);
@@ -98,11 +102,11 @@ export default function Documento({ tipo }: { tipo: "INGRESO" | "SALIDA" }) {
         // Todo el documento va en una sola petición: se registra completo o no se registra.
         await api("/api/movimientos-inventario/ingreso", "POST", lineas.map((l) => ({ id_producto: l.id, cantidad: Number(l.cantidad), motivo, numero_lote: l.vence ? l.lote || nro.trim() : null,
           fecha_vencimiento: l.vence || null, fecha: fecha || null, observacion: glosa || null, documento_referencia: nro.trim() || null })));
-        notificar(`Se guardaron los ${lineas.length} productos correctamente`);
+        notificar(lineas.length === 1 ? "Se guardó 1 producto correctamente" : `Se guardaron los ${lineas.length} productos correctamente`);
         nuevo();
       } else {
-        const doc = nro.trim() || `SA-${iso().replace(/-/g, "")}-${String(Math.floor(Math.random() * 100000)).padStart(5, "0")}`;
-        setNro(doc);
+        // El número automático NO se escribe en «Nro. Documento»: al reintentar contaría como autorización de un controlado.
+        const doc = nro.trim() || autoDoc.current || `SA-${iso().replace(/-/g, "")}-${String(Math.floor(Math.random() * 100000)).padStart(5, "0")}`;
         let hechas = 0;
         for (const l of lineas) {
           try {
@@ -111,6 +115,7 @@ export default function Documento({ tipo }: { tipo: "INGRESO" | "SALIDA" }) {
           } catch (e) {
             // Las ya registradas salen de la tabla para que reintentar no las descuente dos veces.
             setLineas(lineas.slice(hechas));
+            if (hechas) autoDoc.current = doc; // el reintento sigue en el mismo documento
             throw new Error(`${l.nombre}: ${(e as Error).message}${hechas ? `\nSe registraron ${hechas} productos antes del error (documento ${doc}).` : ""}`);
           }
           hechas++;
@@ -129,13 +134,15 @@ export default function Documento({ tipo }: { tipo: "INGRESO" | "SALIDA" }) {
         const d = j.data ?? j;
         setMotivo(d.motivo); setFecha(d.fecha_documento ?? local(d.created_at).slice(0, 10)); setNro(m.documento_referencia ?? ""); setGlosa(d.observacion ?? "");
         setLineas(d.detalles.map((x: any) => ({ id: x.id_producto, nombre: x.nombre_comercial, cantidad: String(x.cantidad), compra: Number(x.precio_unitario || 0),
-          venta: prods.datos.find((p) => p.id === x.id_producto)?.venta ?? 0, existencia: x.existencia, idLote: "", lote: x.numero_lote ?? "", vence: String(x.fecha_vencimiento ?? "").slice(0, 10) })));
+          venta: Number(x.precio_venta || 0), existencia: x.existencia, idLote: "", lote: x.numero_lote ?? "", vence: String(x.fecha_vencimiento ?? "").slice(0, 10) })));
       } else {
         const uno = await api(`/api/movimientos-inventario/${m.id}`);
         let movs = [uno];
         if (m.documento_referencia) {
           const j = await api(`/api/movimientos-inventario/salidas?documento=${encodeURIComponent(m.documento_referencia)}&motivo=${encodeURIComponent(m.motivo ?? "")}`);
-          if (j.data.length) movs = j.data;
+          // Mismo día que el documento abierto (un número reutilizado otro día es otra salida), en el orden de registro.
+          const delDia = j.data.filter((x: any) => local(x.created_at).slice(0, 10) === local(m.created_at).slice(0, 10)).sort((a: any, b: any) => a.id - b.id);
+          if (delDia.length) movs = delDia;
         }
         setMotivo(TIPOS_SALIDA[uno.tipo_documento] ? uno.tipo_documento : Object.keys(TIPOS_SALIDA).find((t) => TIPOS_SALIDA[t] === m.motivo) ?? "Venta"); setFecha(m.fecha_documento ?? local(m.created_at).slice(0, 10)); setNro(m.documento_referencia ?? ""); setGlosa(m.observacion ?? "");
         setLineas(movs.map((x: any) => { const p = prods.datos.find((y) => y.id === x.id_producto); return { id: x.id_producto, nombre: x.producto?.Nombre_comercial ?? "", cantidad: String(x.cantidad), compra: p?.compra ?? 0, venta: p?.venta ?? 0, existencia: p?.existencia ?? 0, idLote: "", lote: x.lotes_usados ?? x.numero_lote ?? x.lote?.numero_lote ?? "SIN LOTE", vence: "" }; }));
@@ -148,7 +155,7 @@ export default function Documento({ tipo }: { tipo: "INGRESO" | "SALIDA" }) {
   const totCompra = lineas.reduce((a, l) => a + Number(l.cantidad || 0) * l.compra, 0);
   const totVenta = lineas.reduce((a, l) => a + Number(l.cantidad || 0) * l.venta, 0);
   const imprimir = () => (lineas.length ? setFormato(true) : notificar(`No hay productos en ${ingreso ? "el ingreso" : "la salida"} para imprimir.`, true));
-  const etiqueta = ingreso ? MOTIVOS_INGRESO.find(([v]) => v === motivo)?.[1] ?? motivo : motivo;
+  const etiqueta = ingreso ? nombreMotivo(motivo) : motivo;
   const lista = prods.datos.filter((p) => !q || p[columna].toLowerCase().includes(q.toLowerCase())).slice(0, 100);
   const filasHist = hist.datos.filter((m) => !busca || JSON.stringify([m.motivo, m.observacion, m.documento_referencia, m.tipo_documento, m.productos_info]).toLowerCase().includes(busca.toLowerCase()));
   const pestana = (k: "productos" | "historial", t: string) => <button type="button" onClick={() => setPest(k)} style={{ padding: "8px 14px", background: "none", border: "none", borderBottom: pest === k ? "3px solid var(--primary, #0d6efd)" : "3px solid transparent", fontWeight: 600, cursor: "pointer" }}>{t}</button>;
@@ -159,7 +166,8 @@ export default function Documento({ tipo }: { tipo: "INGRESO" | "SALIDA" }) {
         <section style={{ flex: "3 1 520px", minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
             <label>{ingreso ? "Motivo Ingreso" : "Tipo Documento"}<select disabled={lectura} style={{ ...campo, display: "block", width: 180 }} value={motivo} onChange={(e) => setMotivo(e.target.value)}>
-              {ingreso ? MOTIVOS_INGRESO.map(([v, t]) => <option key={v} value={v}>{t}</option>) : Object.keys(TIPOS_SALIDA).map((t) => <option key={t}>{t}</option>)}</select></label>
+              {ingreso ? MOTIVOS_INGRESO.map(([v, t]) => <option key={v} value={v}>{t}</option>) : Object.keys(TIPOS_SALIDA).map((t) => <option key={t}>{t}</option>)}
+              {ingreso && !MOTIVOS_INGRESO.some(([v]) => v === motivo) && <option value={motivo}>{nombreMotivo(motivo)}</option>}</select></label>
             <label>Fecha<input type="date" disabled={lectura} style={{ ...campo, display: "block", width: 160 }} value={fecha} onChange={(e) => setFecha(e.target.value)} /></label>
             <label>T.C.<input readOnly style={{ ...campo, display: "block", width: 70 }} value="6.96" /></label>
             <label title={ingreso ? "Sirve de número de lote cuando la línea no lo indica" : "Obligatorio para medicamentos controlados"}>Nro. Documento<input disabled={lectura} placeholder={ingreso ? "" : "Auto"} style={{ ...campo, display: "block", width: 180 }} value={nro} onChange={(e) => setNro(e.target.value)} /></label>
@@ -187,7 +195,7 @@ export default function Documento({ tipo }: { tipo: "INGRESO" | "SALIDA" }) {
                     <td style={celda}><input type="date" disabled={lectura} style={{ ...campo, width: 150 }} value={l.vence} onChange={(e) => cambiar(l.id, { vence: e.target.value })} /></td>
                   </> : <>
                     <td style={celda}>{lectura ? l.lote : <select style={{ ...campo, width: 220 }} value={l.idLote} onChange={(e) => cambiar(l.id, { idLote: e.target.value })}><option value="">{exigeLote ? "Elija el lote…" : "Automático"}</option><option value="SIN">SIN LOTE</option>
-                      {lotes[l.id]?.map((x) => <option key={x.id_lote} value={x.id_lote}>{x.numero_lote} · {x.fecha_vencimiento} · {x.cantidad_disponible}</option>)}</select>}</td>
+                      {lotes[l.id]?.filter((x) => exigeLote || x.dias_para_vencer > 0).map((x) => <option key={x.id_lote} value={x.id_lote}>{x.numero_lote} · {x.fecha_vencimiento} · {x.cantidad_disponible}</option>)}</select>}</td>
                     <td style={celda}>{bs(l.compra)}</td><td style={celda}>{bs(Number(l.cantidad || 0) * l.compra)}</td><td style={celda}>{bs(l.venta)}</td><td style={celda}>{bs(Number(l.cantidad || 0) * l.venta)}</td>
                   </>}
                   <td style={celda}>{l.existencia}</td>
@@ -227,7 +235,7 @@ export default function Documento({ tipo }: { tipo: "INGRESO" | "SALIDA" }) {
             <div style={{ overflow: "auto", maxHeight: "55vh" }}><table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
               <thead><tr>{["Tipo Documento", "Fecha", "Glosa", ...(ingreso ? ["Cantidad"] : [])].map((t) => <th key={t} style={celda}>{t}</th>)}</tr></thead>
               <tbody>{filasHist.map((m) => <tr key={m.id} tabIndex={0} style={{ cursor: "pointer" }} onDoubleClick={() => void abrir(m)} onKeyDown={(e) => e.key === "Enter" && void abrir(m)}>
-                <td style={celda}>{m.tipo_documento || ({ otro: "Baja", vencimiento: "Vencimiento", merma: "Merma" } as Record<string, string>)[String(m.motivo)] || m.motivo}</td><td style={celda}>{m.fecha_documento ? `${m.fecha_documento} ${local(m.created_at).slice(11)}` : local(m.created_at)}</td><td style={{ ...celda, whiteSpace: "normal" }}>{m.observacion}</td>{ingreso && <td style={celda}>{m.cantidad}</td>}</tr>)}</tbody>
+                <td style={celda}>{m.tipo_documento || (ingreso ? nombreMotivo(String(m.motivo)) : ({ otro: "Baja", vencimiento: "Vencimiento", merma: "Merma" } as Record<string, string>)[String(m.motivo)] || m.motivo)}</td><td style={celda}>{m.fecha_documento ? `${m.fecha_documento} ${local(m.created_at).slice(11)}` : local(m.created_at)}</td><td style={{ ...celda, whiteSpace: "normal" }}>{m.observacion}</td>{ingreso && <td style={celda}>{m.cantidad}</td>}</tr>)}</tbody>
             </table></div>
           </>}
         </aside>}

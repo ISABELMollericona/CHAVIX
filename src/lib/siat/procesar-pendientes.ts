@@ -1,9 +1,10 @@
 /** Envío automático de las facturas fuera de línea al recuperar la conexión. Con la simulación activa no envía nada: lo autoriza el usuario. */
-import { and, isNotNull, sql } from "drizzle-orm";
+import { desc, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { siatEventos } from "@/db/schema";
 import { verificarComunicacionSiat } from "@/lib/cron/tareas";
-import { entradaSimulada, estaFueraDeLinea, establecer, simulandoDesconexion } from "./modo-emision";
+import { MOTIVO_CORTE_INTERNET, entradaSimulada, estaFueraDeLinea, establecer, simulandoDesconexion } from "./modo-emision";
+import { iniciarEvento, registrarVentanaCerrada } from "./eventos";
 import { enviarPaquete, generarPaquete, pendientes, MAX_POR_PAQUETE } from "./paquetes";
 
 const CANDADO = "siat_envio_auto_hasta";
@@ -30,7 +31,7 @@ export async function procesarPendientes(o: { idUsuario?: number | null; req?: R
     const todas = await pendientes();
     if (!todas.length) return { success: true, enviados: 0, mensaje: "No hay facturas pendientes." };
 
-    const eventos = await db.select().from(siatEventos).where(and(isNotNull(siatEventos.codigoRecepcion), isNotNull(siatEventos.fechaFinEvento)));
+    const eventos = await db.select().from(siatEventos).where(isNotNull(siatEventos.fechaFinEvento)).orderBy(desc(siatEventos.id));
     const grupos = new Map<string, typeof todas>();
     for (const f of todas) {
       const clave = `${f.codigoDocumentoSector ?? 1}-${f.codigoPuntoVenta ?? 0}`;
@@ -42,12 +43,20 @@ export async function procesarPendientes(o: { idUsuario?: number | null; req?: R
       const [sector, pv] = clave.split("-").map(Number);
       // Un paquete pertenece a un solo evento: todas sus facturas deben caer dentro de su ventana
       const primeras = filas.slice(0, MAX_POR_PAQUETE);
-      const ev = eventos.find((e) => primeras.every((f) => {
-        const t = (f.fechaGeneracionCuf ?? f.fechaEnvioSiat)?.getTime();
-        return !!t && t >= e.fechaInicioEvento.getTime() - 60_000 && t <= e.fechaFinEvento!.getTime() + 60_000;
-      }));
-      if (!ev) { errores.push(`${filas.length} factura(s) del punto de venta ${pv} sin un evento registrado que las cubra: envíelas desde la pantalla de SIAT`); continue; }
-      const gen = await generarPaquete({ idEvento: ev.id, sector, pv, idUsuario: o.idUsuario, req: o.req });
+      const tiempos = primeras.map((f) => (f.fechaGeneracionCuf ?? f.fechaEnvioSiat ?? f.createdAt)?.getTime() ?? Date.now());
+      const desde = Math.min(...tiempos), hasta = Math.max(...tiempos);
+      const cubren = eventos.filter((e) => desde >= e.fechaInicioEvento.getTime() - 60_000 && hasta <= e.fechaFinEvento!.getTime() + 60_000);
+      let idEvento = cubren.find((e) => e.codigoRecepcion)?.id;
+      if (!idEvento) {
+        // Sin evento ante el SIN se registra aquí mismo; si ya había uno sin registrar se reintenta ese, para no acumular filas
+        const r = cubren[0]
+          ? await registrarVentanaCerrada(cubren[0], pv)
+          : await iniciarEvento({ codigoEvento: MOTIVO_CORTE_INTERNET, pv, inicio: new Date(desde - 30_000), fin: new Date(Math.min(hasta + 30_000, Date.now())),
+              cufdEvento: primeras[0].cufdUsado ?? undefined, idUsuario: o.idUsuario, req: o.req });
+        if (!r.success) { errores.push(`${filas.length} factura(s) del punto de venta ${pv}: el SIN no registró el evento (${r.error})`); continue; }
+        idEvento = r.id_evento;
+      }
+      const gen = await generarPaquete({ idEvento, sector, pv, idUsuario: o.idUsuario, req: o.req });
       if (!gen.success) { errores.push(gen.error); continue; }
       const env = await enviarPaquete(gen.id_paquete, o);
       if (env.success) enviados += gen.cantidad; else errores.push(env.error ?? "No se pudo enviar el paquete");

@@ -31,7 +31,8 @@ const detalleItem = (d: DetNota, trans = 1) =>
 export async function emitirNota(idNota: number, o: { idUsuario?: number | null; usuarioNombre?: string; req?: Request; _reintento?: boolean } = {}) {
   const [nota] = await db.select().from(notasCreditoDebito).where(eq(notasCreditoDebito.id, idNota)).limit(1);
   if (!nota) return { success: false as const, error: "Nota no encontrada" };
-  if (nota.cuf && ["VALIDADA", "ANULADA"].includes((nota.estadoSiat ?? "").toUpperCase()))
+  // REVERTIDA = anulación deshecha: la nota sigue vigente en el SIN
+  if (nota.cuf && ["VALIDADA", "ANULADA", "REVERTIDA"].includes((nota.estadoSiat ?? "").toUpperCase()))
     return { success: false as const, error: `La nota ya está ${(nota.estadoSiat ?? "").toUpperCase() === "ANULADA" ? "anulada" : "validada"} en el SIAT; no se vuelve a enviar.` };
   if (enviando.has(idNota)) return { success: false as const, error: "La nota ya se está enviando al SIAT." };
   enviando.add(idNota);
@@ -88,14 +89,14 @@ async function emitirNotaInterno(idNota: number, o: { idUsuario?: number | null;
 
   const actividad = fila.actividadEconomica ?? "";
   const ids = [...devol.map((d) => d.idProducto ?? 0), ...orig.map((d) => d.idProducto ?? 0)];
-  const prods = ids.length ? await q<any>(sql`SELECT p.id, p."Nombre_comercial" AS nombre, p.codigo, p.codigo_producto_sin, p.codigo_actividad, p.id_unidad_medida FROM productos p WHERE p.id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`) : [];
+  const prods = ids.length ? await q<any>(sql`SELECT p.id, p."Nombre_comercial" AS nombre, p.codigo, p.codigo_producto_sin, p.codigo_actividad, u.codigo_siat AS um_siat FROM productos p LEFT JOIN unidad_medida u ON u.id = p.id_unidad_medida WHERE p.id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`) : [];
   const pm = new Map(prods.map((p) => [Number(p.id), p]));
   const items: DetNota[] = devol.map((d) => {
     const p = pm.get(Number(d.idProducto));
     const cantidad = num(d.cantidad, 1), precio = num(d.precioUnitario);
     return { descripcion: d.nombreComercial ?? "Producto", cantidad, precio, subTotal: d.subTotal != null ? num(d.subTotal) : cantidad * precio,
       codigoSin: String(p?.codigo_producto_sin ?? siatParams.codigoProductoSin()), codigoProducto: String(p?.codigo ?? p?.id ?? d.idProducto ?? ""),
-      um: String(p?.id_unidad_medida ?? siatParams.unidadMedida()), actividad: p?.codigo_actividad ?? actividad };
+      um: String(p?.um_siat || siatParams.unidadMedida()), actividad: p?.codigo_actividad ?? actividad };
   });
   const itemsOrig: DetNota[] = orig.map((d) => {
     const p = pm.get(Number(d.idProducto));
@@ -103,7 +104,7 @@ async function emitirNotaInterno(idNota: number, o: { idUsuario?: number | null;
     const nombre = String(p?.nombre ?? devol.find((v) => v.idProducto === d.idProducto)?.nombreComercial ?? "Producto");
     return { descripcion: nombre, cantidad, precio, subTotal: d.subtotal != null ? num(d.subtotal) : cantidad * precio,
       codigoSin: String(p?.codigo_producto_sin ?? siatParams.codigoProductoSin()), codigoProducto: String(p?.codigo ?? p?.id ?? d.idProducto ?? ""),
-      um: String(p?.id_unidad_medida ?? siatParams.unidadMedida()), actividad: p?.codigo_actividad ?? actividad };
+      um: String(p?.um_siat || siatParams.unidadMedida()), actividad: p?.codigo_actividad ?? actividad };
   });
   (itemsOrig.length ? itemsOrig : items).forEach((it) => (x += detalleItem(it, 1)));
   items.forEach((it) => (x += detalleItem(it, 2)));

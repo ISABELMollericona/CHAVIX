@@ -80,7 +80,7 @@ export async function listar() {
   return Object.entries(m).flatMap(([cp, id]) => {
     const f = porId.get(id);
     return f ? [{ id, cp, enunciado: DEFS[cp]?.enunciado ?? cp, modulo: DEFS[cp]?.modulo ?? "General", total: Number(f.total ?? 0).toFixed(2),
-      estado: String(f.estadoSiat || f.estado || "PENDIENTE").toUpperCase() }] : [];
+      estado: String((f.estado === "ANULADA" && f.estado) || f.estadoSiat || f.estado || "PENDIENTE").toUpperCase() }] : [];
   });
 }
 
@@ -88,6 +88,10 @@ const esCaso = async (id: number) => Object.values(await mapa()).includes(id);
 
 export async function emitir(id: number, idUsuario: number, req: Request) {
   if (!(await esCaso(id))) return { success: false, error: "No es un caso de prueba" };
+  // Lo anulado y lo que el SIN ya tiene no se vuelve a enviar
+  const [f] = await db.select({ estado: facturas.estado, siat: facturas.estadoSiat }).from(facturas).where(eq(facturas.id, id)).limit(1);
+  if (f?.estado === "ANULADA") return { success: false, error: "El caso está anulado: no se puede emitir" };
+  if (["VALIDADA", "ACEPTADA", "ENVIADA", "REVERTIDA"].includes(f?.siat ?? "")) return { success: false, error: "El caso ya fue enviado al SIAT" };
   const bonif = await db.select({ id: detalleFactura.id }).from(detalleFactura).where(and(eq(detalleFactura.idFactura, id), sql`${detalleFactura.esBonificacion} is true`)).limit(1);
   // Se usa el punto de venta seleccionado para facturar: es el único con configuración activa
   const pv = Number((await filaConfig())?.codigoPuntoVenta ?? 0);

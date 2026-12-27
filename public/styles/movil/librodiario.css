@@ -35,10 +35,10 @@
   .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td:nth-child(1),
   .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td:nth-child(2),
   .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td:nth-child(5) { grid-column: 1 / -1; }
-  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td:nth-child(1)::before { content: "Cuenta"; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td:nth-child(1)::before { content: "Cuenta *"; }
   .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td:nth-child(2)::before { content: "Detalle"; }
-  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td:nth-child(3)::before { content: "Debe"; }
-  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td:nth-child(4)::before { content: "Haber"; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td:nth-child(3)::before { content: "Debe *"; }
+  .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td:nth-child(4)::before { content: "Haber *"; }
   .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td::before { display: block; font-size: .72rem; font-weight: 700; color: #555; text-transform: uppercase; margin-bottom: 2px; }
   .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:not(:has(td[colspan])) td:nth-child(5)::before { content: none; }
   .fz-page:has(input[placeholder^="Buscar por glosa"]) .fz-modal .fz-table tr:has(td[colspan]) { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 6px 0; }

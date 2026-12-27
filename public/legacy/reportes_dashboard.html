@@ -203,11 +203,21 @@
 
 <script>
     let reporteActual = null;
+    let pedidoReporte = 0;
+
+    // Los nombres vienen de lo que escriben los usuarios: se escapan antes de armar el HTML.
+    const escapar = v => typeof v === 'string' ? v.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+        : Array.isArray(v) ? v.map(escapar)
+        : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, escapar(x)])) : v;
 
     function cargarReporte(tipo) {
+        const fi = document.getElementById('fechaInicial').value, ff = document.getElementById('fechaFinal').value;
+        if (!fi || !ff) { alert('Selecciona la fecha inicial y la fecha final.'); return; }
+        if (fi > ff) { alert('La fecha inicial no puede ser posterior a la fecha final.'); return; }
         reporteActual = tipo;
+        const pedido = ++pedidoReporte;
         const contenedor = document.getElementById('contenedorReporte');
-        
+
         // Mostrar cargando
         contenedor.innerHTML = `
             <div class="card shadow">
@@ -246,9 +256,14 @@
                 'Accept': 'application/json'
             }
         })
-        .then(response => response.json())
-        .then(data => mostrarReporte(tipo, data))
+        .then(async response => {
+            const json = await response.json();
+            if (!response.ok) throw new Error(json.message || response.status);
+            return json;
+        })
+        .then(data => { if (pedido === pedidoReporte) mostrarReporte(tipo, escapar(data)); })
         .catch(error => {
+            if (pedido !== pedidoReporte) return;
             console.error('Error:', error);
             contenedor.innerHTML = `
                 <div class="alert alert-danger">
@@ -617,6 +632,7 @@
                     <div class="row">
                         <div class="col-md-6">
                             <table class="table table-sm">
+                                <thead><tr><th>Concepto</th><th class="text-end">Importe</th></tr></thead>
                                 <tbody>
                                     <tr>
                                         <td><strong>Ingresos Totales</strong></td>
@@ -639,6 +655,7 @@
                         </div>
                         <div class="col-md-6">
                             <table class="table table-sm">
+                                <thead><tr><th>Concepto</th><th class="text-end">Importe</th></tr></thead>
                                 <tbody>
                                     <tr>
                                         <td><strong>(-) Gastos Operacionales</strong></td>
@@ -686,7 +703,7 @@
                                 <div class="card-body">
                                     <h6 class="text-success"><i class="fa-solid fa-sack-dollar" aria-hidden="true"></i> ENTRADAS DE CAJA</h6>
                                     <h4 class="text-success fw-bold">Bs. ${parseFloat(data.entradas || 0).toFixed(2)}</h4>
-                                    <small class="text-muted">Total de depósitos registrados</small>
+                                    <small class="text-muted">Ventas + ingresos manuales del período</small>
                                 </div>
                             </div>
                         </div>
@@ -700,6 +717,15 @@
                             </div>
                         </div>
                     </div>
+                    <table class="d-none">
+                        <thead><tr><th>Concepto</th><th>Importe</th></tr></thead>
+                        <tbody>
+                            <tr><td>Entradas de caja</td><td>Bs. ${parseFloat(data.entradas || 0).toFixed(2)}</td></tr>
+                            <tr><td>Salidas de caja</td><td>Bs. ${parseFloat(data.salidas || 0).toFixed(2)}</td></tr>
+                            <tr><td>Flujo neto</td><td>Bs. ${parseFloat(data.flujo_neto || 0).toFixed(2)}</td></tr>
+                            <tr><td>Variación</td><td>${parseFloat(data.variacion_pct || 0).toFixed(2)}%</td></tr>
+                        </tbody>
+                    </table>
                     <hr>
                     <div class="row mt-3">
                         <div class="col-12">
@@ -793,7 +819,8 @@
         if (!tablas.length || tablas.every(t => !t.filas.length)) { alert('El reporte no tiene datos para exportar en el período seleccionado.'); return; }
 
         if (formato === 'pdf') {
-            const t = tablas[0];
+            // El Estado de Resultados tiene dos tablas con la misma cabecera: van juntas.
+            const t = { cab: tablas[0].cab, filas: tablas.flatMap(x => x.filas) };
             chavixVista.lista({
                 formato: 'letter',
                 titulo: titulo,
@@ -805,7 +832,7 @@
         }
 
         const filas = [];
-        tablas.forEach((t, i) => { if (i) filas.push([]); filas.push(t.cab); t.filas.forEach(f => filas.push(f)); });
+        tablas.forEach((t, i) => { if (!i || t.cab.join() !== tablas[i - 1].cab.join()) { if (i) filas.push([]); filas.push(t.cab); } t.filas.forEach(f => filas.push(f)); });
         const nombre = 'reporte-' + reporteActual + '-' + hoy;
         if (formato === 'excel' && typeof exportarXLSX === 'function') { exportarXLSX(filas, nombre, 'Reporte'); return; }
 
@@ -829,7 +856,6 @@
 
     function exportarReportes() {
         if (!reporteActual) { alert('Selecciona un tipo de reporte primero.'); return; }
-        var modal = new bootstrap.Modal(document.getElementById('modalExportar'));
-        modal.show();
+        exportarReporte(reporteActual);
     }
 </script>

@@ -7,7 +7,7 @@ import { contextoPlantilla } from "@/lib/nucleo/ctx";
 import { multisucursalHabilitado } from "@/lib/nucleo/sucursales-modo";
 import PosModales from "./PosModales";
 
-const CLAVES = ["buscar_cliente_por_nombre", "siat_tipo_cambio", "detalle_col_lab_marca", "factura_descuento_por_producto", "factura_bonificaciones", "factura_mostrar_precio_compra", "ventas_catalogo_tabla_resize", "ventas_buscar_cliente_nombre", "empresa_nombre", "empresa_direccion", "empresa_telefono", "empresa_ciudad", "empresa_email", "empresa_nit"];
+const CLAVES = ["factura_buscar_cliente_nombre", "buscar_cliente_por_nombre","siat_tipo_cambio", "detalle_col_lab_marca", "factura_descuento_por_producto", "factura_bonificaciones", "factura_mostrar_precio_compra", "ventas_catalogo_tabla_resize", "ventas_buscar_cliente_nombre", "empresa_nombre", "empresa_direccion", "empresa_telefono", "empresa_ciudad", "empresa_email", "empresa_nit"];
 
 /** Server component común de las pantallas de Ventas: permiso del módulo + contexto equivalente al de ModuloController. */
 export default async function PaginaVentas({ id, vista, permiso }: { id: string; vista: VistaGenerada; permiso: string }) {
@@ -21,7 +21,7 @@ export default async function PaginaVentas({ id, vista, permiso }: { id: string;
   const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const b = (v: string) => (v === "1" ? "true" : "false");
   const [caja] = await db.select({ id: cajaSesiones.id }).from(cajaSesiones).where(and(eq(cajaSesiones.idUsuario, usuario.id), eq(cajaSesiones.estado, "ABIERTA"))).limit(1);
-  const buscarNombre = ["1", "true"].includes(cfg("buscar_cliente_por_nombre", cfg("ventas_buscar_cliente_nombre", "0")));
+  const buscarNombre = ["1", "true"].includes(cfg("factura_buscar_cliente_nombre", cfg("buscar_cliente_por_nombre", cfg("ventas_buscar_cliente_nombre", "0"))));
   const ctx = await contextoPlantilla({
     flags: { cajaAbierta: !!caja },
     reemplazos: {

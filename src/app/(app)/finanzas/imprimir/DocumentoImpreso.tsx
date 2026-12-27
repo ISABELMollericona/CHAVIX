@@ -44,7 +44,7 @@ export default async function DocumentoImpreso(d: Doc) {
           {d.items.length > 0 && <table className="items"><thead><tr><th style={{ width: 28 }}>#</th><th>Descripción</th></tr></thead>
             <tbody>{d.items.map((it, i) => <tr key={i}><td className="c">{i + 1}</td><td>{it.description}</td></tr>)}</tbody></table>}
           <div className="totals-wrap"><div className="totals-box"><div className="tot-row"><span>TOTAL:</span><span>Bs {f2(d.totals.total)}</span></div></div></div>
-          {d.observations && <div className="obs-box"><b>Observaciones:</b> {d.observations}</div>}
+          {d.observations && <div className="obs-box"><b>Observaciones:</b> <span style={{ whiteSpace: "pre-line" }}>{d.observations}</span></div>}
           {d.showSignatures && <div className="sigs">{[["Autorizado Por", "Firma y Sello"], ["Recibido Por", "Firma"], ["Despachado Por", "Firma"]].map(([a, b]) =>
             <div className="sig" key={a}><div className="sig-line" /><div className="sig-lbl">{a}</div><div>{b}</div></div>)}</div>}
         </div>

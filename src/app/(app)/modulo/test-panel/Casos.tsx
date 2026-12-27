@@ -11,9 +11,11 @@ async function api(accion: string, body?: unknown) {
   const r = await fetch(`/api/siat-test/${accion}`, body === undefined ? undefined : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   return { status: r.status, data: await r.json().catch(() => ({})) as any };
 }
-const OK = ["EMITIDA", "ACEPTADA", "VALIDADA"];
-const MAL = ["RECHAZADA", "SOAP_ERROR", "ERROR_CONEXION", "ERROR", "VALIDACION_FALLIDA", "OBSERVADA"];
+// ENVIADA y REVERTIDA ya están en el SIN: no se reenvían
+const OK = ["EMITIDA", "ACEPTADA", "VALIDADA", "ENVIADA", "REVERTIDA"];
+const MAL = ["RECHAZADA", "SOAP_ERROR", "ERROR_CONEXION", "ERROR", "VALIDACION_FALLIDA", "OBSERVADA", "ANULADA"];
 const grupo = (e: string) => (OK.includes(e) ? "ok" : MAL.includes(e) ? "mal" : "pen");
+const emitible = (e: string) => grupo(e) !== "ok" && e !== "ANULADA";
 
 export default function Casos() {
   const [casos, setCasos] = useState<Caso[] | null>(null);
@@ -58,7 +60,7 @@ export default function Casos() {
     await cargar(); setBusy(false);
   };
   const emitirTodos = async () => {
-    const lista = (casos ?? []).filter((c) => grupo(c.estado) !== "ok");
+    const lista = (casos ?? []).filter((c) => emitible(c.estado));
     if (!lista.length) { setMsg("No hay casos pendientes por emitir."); return; }
     if (!await confirm(`¿Emitir ${lista.length} casos al SIAT (Pruebas), uno por uno? Puede tardar varios minutos.`)) return;
     parar.current = false; setBusy(true);
@@ -105,7 +107,7 @@ export default function Casos() {
               <div key={c.id} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", padding: "6px 0", borderTop: "1px solid var(--border-color)", marginTop: 6 }}>
                 <span className="st-badge info">{c.cp}</span><span style={{ flex: "1 1 200px" }}>{c.enunciado}</span>
                 <Estado v={c.estado} /><small>Bs {c.total}</small>
-                <button type="button" className="st-btn chico" disabled={busy || grupo(c.estado) === "ok"} onClick={() => emitir(c)}>Emitir</button>
+                <button type="button" className="st-btn chico" disabled={busy || !emitible(c.estado)} onClick={() => emitir(c)}>Emitir</button>
                 <button type="button" className="st-btn chico claro" onClick={() => setTicket(c.id)}>Ticket</button>
                 <button type="button" className={`st-btn chico ${grupo(c.estado) === "mal" ? "rojo" : "claro"}`} onClick={() => abrir(c)}>Detalle / XML</button>
               </div>

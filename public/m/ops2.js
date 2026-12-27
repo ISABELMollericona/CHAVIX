@@ -145,7 +145,9 @@ function viewNotaNueva() {
         <div><div class="sec" style="margin-top:0"><h2>Cantidad a devolver *</h2></div><div class="list">${lineas.map((d, k) => `<div class="row" style="flex-wrap:wrap"><div class="main" style="flex:1 1 60%"><div class="t">${esc(d.nombre_comercial)}</div><div class="s">Vendido ${num(d.cantidad)} × ${bs(d.precio_unitario)}</div></div>
           <input class="input mini" data-k="${k}" type="number" inputmode="numeric" min="0" max="${d.cantidad}" step="1" value="0" aria-label="Cantidad a devolver"></div>`).join('')}</div>
         <div class="card" style="margin-top:12px"><div class="sec" style="margin:0"><h2>Total a devolver</h2><div class="big" id="nn-tot">${bs(0)}</div></div><button class="btn block" id="nn-go">Guardar nota</button></div></div></div>`;
-      const tot = () => r2(lineas.reduce((a, d) => a + d.devolver * +d.precio_unitario, 0));
+      // importe cobrado por la cantidad devuelta (con el descuento de la línea)
+      const imp = (d, c) => +d.cantidad ? r2(c * +d.sub_total / +d.cantidad) : 0;
+      const tot = () => r2(lineas.reduce((a, d) => a + imp(d, d.devolver), 0));
       $('#nn').querySelectorAll('[data-k]').forEach(inp => (inp.oninput = () => { const d = lineas[+inp.dataset.k]; d.devolver = Math.max(0, Math.min(+d.cantidad, Math.floor(+inp.value || 0))); $('#nn-tot').textContent = bs(tot()); }));
       $('#nn-go').onclick = async () => {
         const e = $('#nn-e'); e.textContent = ''; const sel = lineas.filter(d => d.devolver > 0);
@@ -154,12 +156,12 @@ function viewNotaNueva() {
         $('#nn-go').disabled = true;
         try {
           const r = await apiPost('/notas', {
-            tipo: 'CREDITO', nit_ci_cex: fa.factura.nit || '', nombre_razon_social: fa.factura.cliente, fecha_factura: String(fa.factura.fecha || '').slice(0, 10) || null, factura_no: String(det.factura.nro_factura ?? f.id),
+            tipo: 'CREDITO', nit_ci_cex: fa.factura.nit || det.factura.nit || '0', nombre_razon_social: fa.factura.cliente, fecha_factura: String(fa.factura.fecha || '').slice(0, 10) || null, factura_no: String(det.factura.nro_factura ?? f.id),
             fecha_nota: hoyISO(), nota_no: '', glosa_observacion: $('#nn-glo').value, id_factura: f.id,
             importe_factura: totalFact, total_factura: totalFact, cantidad_factura: r2(lineas.reduce((a, d) => a + +d.cantidad, 0)),
             importe_devolucion: tot(), descuento_devolucion: 0, total_devolucion: tot(), cantidad_devolucion: sel.reduce((a, d) => a + d.devolver, 0),
             articulos_factura: lineas.map(({ devolver, ...d }) => d),
-            articulos_devolucion: sel.map(({ devolver, ...d }) => ({ ...d, cantidad: devolver, sub_total: r2(devolver * +d.precio_unitario) })),
+            articulos_devolucion: sel.map(({ devolver, ...d }) => ({ ...d, cantidad: devolver, sub_total: imp(d, devolver) })),
           });
           toast(r.message || 'Nota guardada'); location.hash = r.id ? '#/nota/' + r.id : '#/notas';
         } catch (er) { e.textContent = msgError(er); $('#nn-go').disabled = false; }

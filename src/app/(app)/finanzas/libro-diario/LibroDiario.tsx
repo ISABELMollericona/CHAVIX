@@ -1,12 +1,14 @@
 "use client";
 import JTabla from "@/components/comunes/JTabla";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alertas, Badge, Modal, api, confirmar, fmt, hoy, msgErr, useAlerta } from "../ui";
 
 const linea = () => ({ id_cuenta: "", txt: undefined as string | undefined, glosa_detalle: "", debe: "", haber: "" });
 const NUEVO = () => ({ id: "", numero: "Nuevo", fecha: hoy(), tipo_asiento: "DIARIO", documento_referencia: "", glosa: "", estado: "BORRADOR", detalles: [linea(), linea()] });
 const rotulo = (c: any) => `${c.codigo} - ${c.nombre}`;
+// Lo que se guarda del formulario, para saber si hay cambios sin guardar.
+const firma = (e: any) => JSON.stringify([e.fecha, e.tipo_asiento, e.documento_referencia, e.glosa, e.detalles.map((d: any) => [d.id_cuenta, d.glosa_detalle, Number(d.debe) || 0, Number(d.haber) || 0])]);
 
 function Inner() {
   const alerta = useAlerta();
@@ -24,11 +26,24 @@ function Inner() {
   const cambiarLinea = (i: number, cambios: Record<string, unknown>) => setEd({ ...ed, detalles: ed.detalles.map((d: any, j: number) => (j === i ? { ...d, ...cambios } : d)) });
   // Debe y Haber se excluyen: al llenar uno se borra el otro.
   const setMonto = (i: number, k: "debe" | "haber", v: string) => cambiarLinea(i, { [k]: v, ...(parseFloat(v) > 0 ? { [k === "debe" ? "haber" : "debe"]: "" } : {}) });
-  const nombreCuenta = (d: any) => { if (d.txt !== undefined) return d.txt; const c = cuentas.find((x) => String(x.id) === d.id_cuenta); return c ? rotulo(c) : ""; };
+  // d.cta: rótulo de una cuenta ya guardada que hoy está inactiva y no viene en la lista.
+  const nombreCuenta = (d: any) => { if (d.txt !== undefined) return d.txt; const c = cuentas.find((x) => String(x.id) === d.id_cuenta); return c ? rotulo(c) : d.cta || ""; };
   const elegirCuenta = (i: number, txt: string) => { const c = cuentas.find((x) => rotulo(x) === txt); cambiarLinea(i, { txt, id_cuenta: c ? String(c.id) : "" }); };
 
-  const abrir = (a: any) => setEd({ id: a.id, numero: a.numero_asiento, fecha: String(a.fecha).slice(0, 10), tipo_asiento: a.tipo_asiento, documento_referencia: a.documento_referencia || "", glosa: a.glosa, estado: a.estado,
-    detalles: a.detalles.map((d: any) => ({ id_cuenta: String(d.id_cuenta), txt: undefined, glosa_detalle: d.glosa_detalle || "", debe: Number(d.debe) ? String(d.debe) : "", haber: Number(d.haber) ? String(d.haber) : "" })) });
+  const abrir = (a: any) => {
+    const e = { id: a.id, numero: a.numero_asiento, fecha: String(a.fecha).slice(0, 10), tipo_asiento: a.tipo_asiento, documento_referencia: a.documento_referencia || "", glosa: a.glosa, estado: a.estado,
+      detalles: a.detalles.map((d: any) => ({ id_cuenta: String(d.id_cuenta), txt: undefined, cta: d.cuenta ? rotulo(d.cuenta) : "", glosa_detalle: d.glosa_detalle || "", debe: Number(d.debe) ? String(d.debe) : "", haber: Number(d.haber) ? String(d.haber) : "" })) };
+    setEd({ ...e, original: firma(e) });
+  };
+
+  // Evita que un doble clic registre el mismo asiento dos veces.
+  const enviando = useRef(false);
+  const [ocupado, setOcupado] = useState(false);
+  async function unaVez(fn: () => Promise<unknown>) {
+    if (enviando.current) return;
+    enviando.current = true; setOcupado(true);
+    try { await fn(); } finally { enviando.current = false; setOcupado(false); }
+  }
 
   async function guardar() {
     if (!ed.fecha || !ed.glosa.trim()) return alerta("Fecha y Glosa son obligatorios", "warning");
@@ -40,6 +55,7 @@ function Inner() {
     if (r.success) { abrir(r.asiento); cargar(); alerta(r.message, "success"); } else alerta(msgErr(r), "danger");
   }
   async function accion(a: "aprobar" | "anular", id: number) {
+    if (a === "aprobar" && firma(ed) !== ed.original) return alerta("Hay cambios sin guardar: guarde el asiento antes de aprobarlo", "warning");
     if (!(await confirmar(a === "aprobar" ? "¿Aprobar este asiento? No podrá modificarse después." : "¿Anular este asiento?"))) return;
     const r = await api(`/api/contabilidad/libro-diario/${a}/${id}`, { method: "POST" });
     if (!r.success) return alerta(msgErr(r), "danger");
@@ -62,8 +78,8 @@ function Inner() {
         <JTabla clave="finanzas_libro_diario" vacio="SIN ASIENTOS" cols={[{ titulo: "Nro. Asiento", w: 120 }, { titulo: "Fecha", w: 100 }, { titulo: "Tipo", w: 100 }, { titulo: "Glosa" }, { titulo: "Referencia" }, { titulo: "Debe", w: 100, align: "right" }, { titulo: "Haber", w: 100, align: "right" }, { titulo: "Estado", w: 110 }, { titulo: "", w: 70 }]}
           rows={asientos.map((a) => [<b key="n">{a.numero_asiento}</b>, String(a.fecha).slice(0, 10), a.tipo_asiento, a.glosa, a.documento_referencia || "—", fmt(a.total_debe), fmt(a.total_haber), <Badge key="e" v={a.estado} />, <button key="v" className="fz-btn sm" onClick={() => abrir(a)}>Ver</button>])} /></div>
       {ed && <Modal titulo={ed.id ? "Asiento" : "Nuevo Asiento"} clase="prim" ancho={900} onClose={() => setEd(null)}
-        pie={<>{ed.id && ed.estado === "BORRADOR" && <button className="fz-btn ok" onClick={() => accion("aprobar", ed.id)}><i className="fas fa-check" /> Aprobar</button>}{ed.id && ed.estado !== "ANULADO" && <button className="fz-btn bad" onClick={() => accion("anular", ed.id)}><i className="fas fa-ban" /> Anular</button>}
-          {!bloqueado && <button className="fz-btn" onClick={guardar}><i className="fas fa-save" /> Guardar</button>}</>}>
+        pie={<>{ed.id && ed.estado === "BORRADOR" && <button className="fz-btn ok" disabled={ocupado} onClick={() => unaVez(() => accion("aprobar", ed.id))}><i className="fas fa-check" /> Aprobar</button>}{ed.id && ed.estado !== "ANULADO" && <button className="fz-btn bad" disabled={ocupado} onClick={() => unaVez(() => accion("anular", ed.id))}><i className="fas fa-ban" /> Anular</button>}
+          {!bloqueado && <button className="fz-btn" disabled={ocupado} onClick={() => unaVez(guardar)}><i className="fas fa-save" /> Guardar</button>}</>}>
         <div className="fz-row"><div className="f"><label>Nro. Asiento</label><input readOnly value={ed.numero} /></div>
           <div className="f"><label>Fecha *</label><input type="date" disabled={bloqueado} value={ed.fecha} onChange={(e) => setEd({ ...ed, fecha: e.target.value })} /></div>
           <div className="f"><label>Tipo</label><select disabled={bloqueado} value={ed.tipo_asiento} onChange={(e) => setEd({ ...ed, tipo_asiento: e.target.value })}><option value="DIARIO">Diario</option><option value="APERTURA">Apertura</option><option value="AJUSTE">Ajuste</option><option value="CIERRE">Cierre</option></select></div>

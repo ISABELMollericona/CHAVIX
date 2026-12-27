@@ -90,15 +90,19 @@ export default function Pedidos() {
   };
   const guardar = async () => {
     if (!arts.length) return alert("Agrega al menos un artículo.");
+    if (desc < 0 || desc > totalBs + 0.005) return alert("El descuento no puede ser negativo ni mayor que el total.");
+    // Si ya se guardó al imprimir y no cambió nada, no se crea otro pedido igual.
+    if (impreso.current?.firma === JSON.stringify([prov, desc, arts])) { alert("Pedido guardado. ID: " + impreso.current.id); return nuevo(); }
     const r = await enviar(prov);
     if (r.data.success) { alert("Pedido guardado. ID: " + r.data.pedido_id); nuevo(); } else alert(r.data.message || "Error al guardar");
   };
   // Como el original: imprimir guarda el pedido y luego pregunta el formato. Reimprimir sin cambios no lo duplica.
   const imprimir = async () => {
     if (!arts.length) return alert("No hay artículos para imprimir");
+    if (desc < 0 || desc > totalBs + 0.005) return alert("El descuento no puede ser negativo ni mayor que el total.");
     const firma = JSON.stringify([prov, desc, arts]);
     if (impreso.current?.firma === firma) return setFormato(impreso.current.id);
-    const r = await enviar(prov || "Sin especificar");
+    const r = await enviar(prov);
     if (!r.data.success || !r.data.pedido_id) return alert("Error al guardar el pedido: " + (r.data.message || "Desconocido"));
     impreso.current = { firma, id: r.data.pedido_id };
     setFormato(r.data.pedido_id);

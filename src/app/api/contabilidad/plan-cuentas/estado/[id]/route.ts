@@ -11,7 +11,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const [c] = await db.select().from(planCuentas).where(eq(planCuentas.id, id));
     if (!c) return err("Cuenta no encontrada", 404);
     const estado = c.estado === "ACTIVO" ? "INACTIVO" : "ACTIVO";
-    // Solo desactivar tiene condiciones; los asientos anulados no cuentan.
+    // Activar exige que la cuenta padre esté activa.
+    if (estado === "ACTIVO" && c.idPadre) {
+      const [p] = await db.select({ estado: planCuentas.estado }).from(planCuentas).where(eq(planCuentas.id, c.idPadre));
+      if (p && p.estado !== "ACTIVO") return err("La cuenta padre está inactiva: actívela primero", 422);
+    }
+    // Inactivar: los asientos anulados no cuentan como movimientos.
     if (estado === "INACTIVO") {
       const [h] = await db.select({ id: planCuentas.id }).from(planCuentas).where(and(eq(planCuentas.idPadre, id), eq(planCuentas.estado, "ACTIVO"))).limit(1);
       if (h) return err("No se puede inactivar, tiene subcuentas activas", 422);

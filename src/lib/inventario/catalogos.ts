@@ -1,4 +1,4 @@
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { categoria, subcategoria, marca, laboratorios, formaFarmaceutica, unidadMedida } from "@/db/schema";
 import { registrarAuditoria } from "@/lib/audit";
@@ -40,6 +40,9 @@ function opcional(v: unknown, campo: string, max: number) {
   if (s.length > max) throw new HttpError(422, `El campo ${campo} no debe ser mayor a ${max} caracteres.`);
   return s || null;
 }
+/** Nombre repetido sin contar mayúsculas ni espacios de los extremos (como el `unique` del sistema original en MySQL). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const mismoNombre = (columna: any, nombre: string) => sql`lower(trim(${columna})) = lower(${nombre})`;
 const err422 = (message: string, error?: string) => new HttpError(422, message, error ? { error } : undefined);
 
 export async function listar(tipo: Tipo, query: URLSearchParams) {
@@ -51,7 +54,12 @@ export async function listar(tipo: Tipo, query: URLSearchParams) {
     const rows = await db.select().from(subcategoria).where(idCat ? eq(subcategoria.idCategoria, idCat) : undefined).orderBy(asc(subcategoria.nombre));
     return rows.filter((r) => !(query.get("solo_activas") && r.estado !== "ACTIVO" && r.id !== Number(query.get("incluir") ?? 0)));
   }
-  if (tipo === "unidadmedida") return db.select().from(unidadMedida).orderBy(asc(unidadMedida.codigoSiat), asc(unidadMedida.nombre));
+  // El código SIAT es texto: se ordena como número (4, 5, 6… 100) y las unidades sin código al final.
+  if (tipo === "unidadmedida") {
+    const um = await db.select().from(unidadMedida).orderBy(asc(unidadMedida.nombre));
+    const cod = (v: string | null) => Number(v) || Number.MAX_SAFE_INTEGER;
+    return um.sort((a, b) => cod(a.codigoSiat) - cod(b.codigoSiat));
+  }
   return db.select().from(c.tabla).orderBy(asc(c.tabla.nombre));
 }
 
@@ -70,8 +78,8 @@ export async function crear(tipo: Tipo, body: Record<string, unknown>, req: Requ
     if (!cat.length) throw new HttpError(422, "La categoría seleccionada no existe o está inactiva.");
   }
   const dup = tipo === "subcategoria"
-    ? await db.select({ id: subcategoria.id }).from(subcategoria).where(and(eq(subcategoria.nombre, nombre), eq(subcategoria.idCategoria, idCategoria))).limit(1)
-    : await db.select({ id: c.tabla.id }).from(c.tabla).where(eq(c.tabla.nombre, nombre)).limit(1);
+    ? await db.select({ id: subcategoria.id }).from(subcategoria).where(and(mismoNombre(subcategoria.nombre, nombre), eq(subcategoria.idCategoria, idCategoria))).limit(1)
+    : await db.select({ id: c.tabla.id }).from(c.tabla).where(mismoNombre(c.tabla.nombre, nombre)).limit(1);
   if (dup.length) {
     const msg = tipo === "subcategoria"
       ? { m: "Ya existe una subcategoría con ese nombre en esta categoría", e: `Ya existe una subcategoría con el nombre "${nombre}" en esta categoría` }
@@ -124,8 +132,8 @@ export async function actualizar(tipo: Tipo, id: number, body: Record<string, un
     valores.idCategoria = idCat;
   }
   // El nombre repetido solo se comprueba si cambia el nombre o la categoría (hay repetidos antiguos).
-  if (nombre !== antes.nombre || (tipo === "subcategoria" && valores.idCategoria !== antes.idCategoria)) {
-    const igual = tipo === "subcategoria" ? and(eq(subcategoria.nombre, nombre), eq(subcategoria.idCategoria, valores.idCategoria as number)) : eq(c.tabla.nombre, nombre);
+  if (nombre.toLowerCase() !== String(antes.nombre).trim().toLowerCase() || (tipo === "subcategoria" && valores.idCategoria !== antes.idCategoria)) {
+    const igual = tipo === "subcategoria" ? and(mismoNombre(subcategoria.nombre, nombre), eq(subcategoria.idCategoria, valores.idCategoria as number)) : mismoNombre(c.tabla.nombre, nombre);
     const dup = await db.select({ id: c.tabla.id }).from(c.tabla).where(and(igual, ne(c.tabla.id, id))).limit(1);
     if (dup.length) throw err422(`Ya existe ${c.articulo} ${c.etiqueta} con ese nombre`);
   }

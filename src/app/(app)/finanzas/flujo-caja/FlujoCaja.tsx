@@ -16,7 +16,7 @@ function Inner() {
   const [modal, setModal] = useState<null | "ingreso" | "salida">(null); const [form, setForm] = useState<any>(VACIO); const [guardando, setGuardando] = useState(false);
 
   const cargar = useCallback(async (x = f) => {
-    setCargando(true);
+    setCargando(true); setSel(null);
     const p = new URLSearchParams({ fecha_desde: x.desde, fecha_hasta: x.hasta, tipo: x.tipo, metodo_pago: x.metodo, responsable: x.responsable, concepto: x.concepto });
     try { const d = await api("/api/finanzas/flujo-caja/movimientos?" + p); setDatos(d.movimientos || []); setRes(d.resumen || {}); } catch { setDatos([]); }
     setCargando(false);
@@ -29,7 +29,8 @@ function Inner() {
   }, []);
 
   function periodo(p: string) {
-    const h = new Date(); let d: Date | null = null;
+    // Mediodía del día de Bolivia: así toISOString no salta al día siguiente después de las 20:00.
+    const h = new Date(hoy() + "T12:00:00"); let d: Date | null = null;
     if (p === "hoy") d = h; else if (p === "semana") { d = new Date(h); d.setDate(d.getDate() - d.getDay()); }
     else if (p === "mes") d = new Date(h.getFullYear(), h.getMonth(), 1, 12); else if (p === "trimestre") d = new Date(h.getFullYear(), Math.floor(h.getMonth() / 3) * 3, 1, 12);
     else if (p === "anio") d = new Date(h.getFullYear(), 0, 1, 12);
@@ -50,7 +51,7 @@ function Inner() {
   async function anular() {
     if (!sel) return alerta("Seleccione una fila primero", "warning");
     if (["Venta", "Compra"].includes(sel.tipo_documento)) return alerta("Las ventas y compras se anulan desde sus módulos", "info");
-    if (!(await confirmar("¿Anular este registro? Para corregirlo, vuelva a registrarlo."))) return;
+    if (!(await confirmar(`¿Anular ${sel.tipo_documento} de Bs ${fmt(Number(sel.ingreso) || sel.salida)} (${sel.deudor_acreedor || "sin nombre"}, ${sel.fecha})? Para corregirlo, vuelva a registrarlo.`))) return;
     const tipo = sel.tipo_documento === "Cobro" ? "cobro" : sel.tipo_documento === "Pago" ? "pago" : "movimiento";
     const r = await api("/api/finanzas/anular", { method: "POST", body: { tipo, id: sel.id } });
     if (r.success) { setSel(null); alerta("Registro anulado", "success"); cargar(); } else alerta(msgErr(r), "danger");
@@ -97,10 +98,10 @@ function Inner() {
         </div>
       </div>
       <div className="fz-filters" style={{ alignItems: "center", padding: "4px 14px 6px" }}>
-        <select className="fz-in" value={col} onChange={(e) => setCol(e.target.value)}>
+        <select className="fz-in" value={col} onChange={(e) => { setCol(e.target.value); setSel(null); }}>
           <option value="">Selecciona la columna que deseas buscar</option><option value="fecha">Fecha</option><option value="tipo_documento">Tipo Documento</option>
           <option value="nro_documento">Nro. Documento</option><option value="nro_factura">Nro. Factura</option><option value="deudor_acreedor">Deudor/Acreedor</option><option value="responsable">Responsable</option></select>
-        <input className="fz-in" style={{ flex: 1 }} placeholder="Buscar..." value={txt} onChange={(e) => setTxt(e.target.value)} />
+        <input className="fz-in" style={{ flex: 1 }} placeholder="Buscar..." value={txt} onChange={(e) => { setTxt(e.target.value); setSel(null); }} />
       </div>
       <div className="fz-tablewrap">
         <JTabla clave="finanzas_flujo_caja" alto={420} vacio={cargando ? "CARGANDO..." : "SIN REGISTROS PARA EL PERÍODO SELECCIONADO"} onRow={(i) => setSel(filas[i])}

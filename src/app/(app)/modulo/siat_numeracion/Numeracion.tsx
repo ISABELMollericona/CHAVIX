@@ -29,11 +29,26 @@ export default function Numeracion() {
   const guardar = async () => {
     const cambios = d.ambientes.filter((a: any) => val[a.ambiente] !== String(a.ultimo));
     if (!cambios.length) { setMsg({ t: "No había cambios que guardar.", ok: true }); return; }
+    // Se valida todo antes de enviar: así no se pide el código por un dato que igual se rechazaría.
+    for (const a of cambios) {
+      const t = val[a.ambiente] ?? "", n = Number(t);
+      const error = t === "" ? "Es obligatorio."
+        : !Number.isInteger(n) || n < 0 || n > 2_000_000_000 ? "Debe ser un número entero entre 0 y 2.000.000.000."
+        : n < a.mayor_usado ? `Ya existen facturas hasta el número ${a.mayor_usado}: no puede ser menor.` : null;
+      if (error) { setMsg({ t: `No se guardó nada. ${a.nombre}: ${error}`, ok: false }); return; }
+    }
     setBusy(true);
     try {
+      const guardados: string[] = [];
       for (const a of cambios) {
         const j = await enviar(a.ambiente);
-        if (!j.success) { setMsg({ t: `No se guardó el número de ${a.nombre}. ${(j.errores ?? [j.message ?? "Error al guardar"]).join(" ")}`, ok: false }); return; }
+        if (!j.success) {
+          const previo = guardados.length ? `Sí se guardó: ${guardados.join(", ")}. ` : "";
+          setMsg({ t: `${previo}No se guardó el número de ${a.nombre}. ${(j.errores ?? [j.message ?? "Error al guardar"]).join(" ")}`, ok: false }); return;
+        }
+        guardados.push(a.nombre);
+        // El guardado pasa a ser el valor de partida: al reintentar no se reenvía.
+        setD((x: any) => ({ ...x, ambientes: x.ambientes.map((o: any) => (o.ambiente === a.ambiente ? { ...o, ultimo: Number(val[a.ambiente]) } : o)) }));
       }
       await cargar();
       setMsg({ t: "Numeración guardada. La próxima factura usará el número indicado + 1.", ok: true });

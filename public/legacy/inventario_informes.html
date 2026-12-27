@@ -666,7 +666,7 @@
             p.codigo||'', p.nombre||'', p.marca||'', p.codigo_barras||'', p.stock||'0',
             p.precio_compra||'0', p.total_compra||'0', p.precio_venta||'0'
         ]);
-        _exportarCSV('inventario_general_' + new Date().toISOString().slice(0,10), cab, filas);
+        _exportarCSV('inventario_general_' + isoLocal(new Date()), cab, filas);
     }
 
     // ===================== INGRESOS Y SALIDAS =====================
@@ -710,13 +710,16 @@
         });
     }
 
+    // Fecha local AAAA-MM-DD: toISOString() daba el día siguiente desde las 20:00 en Bolivia.
+    function isoLocal(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
     function aplicarPeriodoES() {
         const p = document.getElementById('esPeriodo').value;
-        const hoy = new Date().toISOString().slice(0,10);
+        const hoy = isoLocal(new Date());
         let inicio = hoy, fin = hoy;
         if (p === 'semana') {
             const d = new Date(); d.setDate(d.getDate() - d.getDay());
-            inicio = d.toISOString().slice(0,10);
+            inicio = isoLocal(d);
         } else if (p === 'mes') {
             inicio = hoy.slice(0,7) + '-01';
         }
@@ -823,7 +826,7 @@
             m.cantidad_anterior||0, m.compras||0, m.ingresos||0, m.ventas||0, m.salidas||0,
             m.cantidad_actual||0, m.costo||0, m.total_costo||0, m.vencimiento||''
         ]);
-        _exportarCSV('ingresos_salidas_' + new Date().toISOString().slice(0,10), cab, filas);
+        _exportarCSV('ingresos_salidas_' + isoLocal(new Date()), cab, filas);
     }
 
     // ===================== POR SUCURSAL =====================
@@ -918,7 +921,7 @@
         if (!datosCaducidades.length) { alert('No hay datos para exportar.'); return; }
         const cabeceras = ['Producto','Lote','Fecha Vencimiento','Stock'];
         const filas = datosCaducidades.map(p => [p.nombre||'', p.lote||'', p.fecha_vencimiento||'', p.stock||'0']);
-        _exportarCSV('caducidades_' + new Date().toISOString().slice(0,10), cabeceras, filas);
+        _exportarCSV('caducidades_' + isoLocal(new Date()), cabeceras, filas);
     }
 
     // ===================== KARDEX =====================
@@ -927,10 +930,10 @@
 
     function aplicarPeriodoKardex() {
         const p = document.getElementById('karPeriodo').value;
-        const hoy = new Date().toISOString().slice(0,10);
+        const hoy = isoLocal(new Date());
         let inicio = hoy.slice(0,7) + '-01', fin = hoy;
         if (p === 'hoy')    { inicio = hoy; }
-        else if (p === 'semana') { const d = new Date(); d.setDate(d.getDate() - d.getDay()); inicio = d.toISOString().slice(0,10); }
+        else if (p === 'semana') { const d = new Date(); d.setDate(d.getDate() - d.getDay()); inicio = isoLocal(d); }
         document.getElementById('karFechaInicio').value = inicio;
         document.getElementById('karFechaFin').value = fin;
     }
@@ -1109,7 +1112,7 @@
             m.precio_compra||'0', m.precio_venta||'0',
             m.vencimiento||'', m.usuario||''
         ]);
-        _exportarCSV('kardex_' + new Date().toISOString().slice(0,10), cabeceras, filas);
+        _exportarCSV('kardex_' + isoLocal(new Date()), cabeceras, filas);
     }
 
     function _exportarCSV(nombre, cabeceras, filas) {
@@ -1263,7 +1266,7 @@
             var rango = document.getElementById('cadRango').value;
             var rangosLabel = { vencido:'Vencidos', mes:'Próximo mes', trimestre:'Próximo trimestre', semestre:'Próximo semestre' };
             var hoyMs = new Date(new Date().toDateString()).getTime();
-            var diasDe = function (f) { var t = Date.parse(f); return isNaN(t) ? null : Math.round((t - hoyMs) / 86400000); };
+            var diasDe = function (f) { var t = Date.parse(f + 'T00:00:00'); return isNaN(t) ? null : Math.round((t - hoyMs) / 86400000); };
             var nVenc = datosCaducidades.filter(function (p) { var d = diasDe(p.fecha_vencimiento); return d !== null && d < 0; }).length;
             generarVentanaImpresion(formato, 'REPORTE DE CADUCIDADES',
                 ['Producto','Lote','Fecha Vencimiento','Días','Estado','Stock'],

@@ -7,7 +7,8 @@ import { filas, N } from "@/lib/reportes/q";
 export async function GET() {
   const a = await autenticado();
   if ("res" in a) return a.res;
-  const c = async (q: ReturnType<typeof sql>) => { try { return N((await filas(q))[0].n); } catch { return 0; } };
+  // Si una consulta falla se omite esa cifra (queda "—" en pantalla) en vez de mostrar un 0 falso.
+  const c = async (q: ReturnType<typeof sql>) => { try { return N((await filas(q))[0].n); } catch (e) { console.error("dashboard-stats", e); return undefined; } };
   const [ventas, clientes, productos, compras] = await Promise.all([
     c(sql`SELECT COUNT(*) AS n FROM facturas WHERE DATE(COALESCE(fecha_emision, fecha) - interval '4 hours') = (now() AT TIME ZONE 'America/La_Paz')::date AND COALESCE(estado, '') <> 'ANULADA'`),
     // No se borra nada: los inactivos y anulados siguen en la base, pero no se cuentan.

@@ -46,12 +46,8 @@
             <div style="padding:8px 12px; background:#fff; border-bottom:1px solid #ddd;">
                 <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:6px;">
                     <div style="display:flex; flex-direction:column; gap:2px;">
-                        <span style="font-size:0.8rem; color:#666;">:</span>
-                        <input type="hidden" id="reg" value="">
-                    </div>
-                    <div style="display:flex; flex-direction:column; gap:2px;">
                         <span style="font-size:0.8rem; color:#666;">Periodo:</span>
-                        <select id="regPeriodo" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="buscarRegistro()">
+                        <select id="regPeriodo" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="aplicarPeriodo('reg'); buscarRegistro()">
                             <option value="personalizado">Personalizado</option>
                             <option value="hoy">Hoy</option>
                             <option value="semana">Esta semana</option>
@@ -60,11 +56,11 @@
                     </div>
                     <div style="display:flex; flex-direction:column; gap:2px;">
                         <span style="font-size:0.8rem; color:#666;">Fecha inicial:</span>
-                        <input type="date" id="regFechaInicio" value="__HOY__" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="buscarRegistro()">
+                        <input type="date" id="regFechaInicio" value="__HOY__" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="document.getElementById('regPeriodo').value='personalizado'; buscarRegistro()">
                     </div>
                     <div style="display:flex; flex-direction:column; gap:2px;">
                         <span style="font-size:0.8rem; color:#666;">Fecha final:</span>
-                        <input type="date" id="regFechaFin" value="__HOY__" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="buscarRegistro()">
+                        <input type="date" id="regFechaFin" value="__HOY__" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="document.getElementById('regPeriodo').value='personalizado'; buscarRegistro()">
                     </div>
                     <div style="display:flex; flex-direction:column; gap:2px;">
                         <span style="font-size:0.8rem; color:#666;">Estado de envío</span>
@@ -84,9 +80,7 @@
                         <option value="razon">Razón Social</option>
                         <option value="factura">Nro Factura</option>
                     </select>
-                    <input type="text" id="regBusquedaInput" placeholder="Buscar" oninput="filtrarTablaRegistro()" style="flex:1; padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.85rem;">
-                    <button style="background:var(--primary); color:#fff; border:none; padding:4px 10px; border-radius:3px; cursor:pointer; font-size:1rem;" title="Opciones">≡</button>
-                </div>
+                    <input type="text" id="regBusquedaInput" placeholder="Buscar" oninput="filtrarTablaRegistro()" style="flex:1; padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.85rem;">                </div>
             </div>
             
             <div style="flex:1; overflow-y: auto; overflow-x: hidden;">
@@ -119,11 +113,7 @@
             <div style="padding:8px 12px; background:#fff; border-top:1px solid #eee; display:flex; gap:10px;">
                 <button onclick="window.location.href='/modulo/compras_registrodecompra'" style="background:#28a745; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;">+ Nuevo</button>
                 <button onclick="editarCompraSeleccionada()" style="background:#6c757d; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-pencil" aria-hidden="true"></i> Editar</button>
-                <button onclick="exportarRegistro()" style="background:#17a2b8; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Exportar</button>
-                <label style="display:flex; align-items:center; gap:4px; font-size:0.88rem; color:#555; cursor:pointer;">
-                    <input type="checkbox" id="regExportMasiva"> Exportación masiva
-                </label>
-            </div>
+                <button onclick="exportarRegistro()" style="background:#17a2b8; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Exportar</button>            </div>
         </div>
 
         
@@ -132,12 +122,8 @@
             <div style="padding:8px 12px; background:#fff; border-bottom:1px solid #ddd;">
                 <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:6px;">
                     <div style="display:flex; flex-direction:column; gap:2px;">
-                        <span style="font-size:0.8rem; color:#666;">:</span>
-                        <input type="hidden" id="inf" value="">
-                    </div>
-                    <div style="display:flex; flex-direction:column; gap:2px;">
                         <span style="font-size:0.8rem; color:#666;">Periodo:</span>
-                        <select id="infPeriodo" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="buscarInforme()">
+                        <select id="infPeriodo" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="aplicarPeriodo('inf'); buscarInforme()">
                             <option value="personalizado">Personalizado</option>
                             <option value="hoy">Hoy</option>
                             <option value="semana">Esta semana</option>
@@ -146,11 +132,11 @@
                     </div>
                     <div style="display:flex; flex-direction:column; gap:2px;">
                         <span style="font-size:0.8rem; color:#666;">Fecha inicial:</span>
-                        <input type="date" id="infFechaInicio" value="__HOY__" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="buscarInforme()">
+                        <input type="date" id="infFechaInicio" value="__HOY__" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="document.getElementById('infPeriodo').value='personalizado'; buscarInforme()">
                     </div>
                     <div style="display:flex; flex-direction:column; gap:2px;">
                         <span style="font-size:0.8rem; color:#666;">Fecha final:</span>
-                        <input type="date" id="infFechaFin" value="__HOY__" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="buscarInforme()">
+                        <input type="date" id="infFechaFin" value="__HOY__" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="document.getElementById('infPeriodo').value='personalizado'; buscarInforme()">
                     </div>
                     <div style="display:flex; flex-direction:column; gap:2px;">
                         <span style="font-size:0.8rem; color:#666;">Estado de envío</span>
@@ -158,12 +144,6 @@
                             <option value="Todos">Todos</option>
                             <option value="Pendiente">Pendiente</option>
                             <option value="Enviado">Enviado</option>
-                        </select>
-                    </div>
-                    <div style="display:flex; flex-direction:column; gap:2px;">
-                        <span style="font-size:0.8rem; color:#666;">Emisión:</span>
-                        <select id="infEmision" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="buscarInforme()">
-                            <option value="Todos">Todos</option>
                         </select>
                     </div>
                 </div>
@@ -177,9 +157,7 @@
                         <option value="factura">Nro Factura</option>
                         <option value="estado">Estado Factura</option>
                     </select>
-                    <input type="text" id="infBusquedaInput" placeholder="Buscar" oninput="filtrarTablaInforme()" style="flex:1; padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.85rem;">
-                    <button style="background:var(--primary); color:#fff; border:none; padding:4px 10px; border-radius:3px; cursor:pointer; font-size:1rem;" title="Opciones">≡</button>
-                </div>
+                    <input type="text" id="infBusquedaInput" placeholder="Buscar" oninput="filtrarTablaInforme()" style="flex:1; padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.85rem;">                </div>
             </div>
             
             <div style="flex:1; overflow-y: auto; overflow-x: hidden;">
@@ -202,7 +180,7 @@
             <div style="padding:8px 12px; background:#fff; border-top:1px solid #eee; display:flex; gap:10px;">
                 <button onclick="alert('Pagar en desarrollo')" style="background:#f0ad4e; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;">$ Pagar</button>
                 <button onclick="alert('Ver pagos en desarrollo')" style="background:#28a745; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-check" aria-hidden="true"></i> Ver pagos</button>
-                <button onclick="exportarInforme()" style="background:#6c757d; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Exportar CSV</button>
+                <button onclick="exportarInforme()" style="background:#6c757d; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Exportar Excel</button>
                 <button onclick="imprimirInforme()" style="background:#17a2b8; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-print" aria-hidden="true"></i> Imprimir</button>
             </div>
         </div>
@@ -213,12 +191,8 @@
             <div style="padding:8px 12px; background:#fff; border-bottom:1px solid #ddd;">
                 <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:6px;">
                     <div style="display:flex; flex-direction:column; gap:2px;">
-                        <span style="font-size:0.8rem; color:#666;">:</span>
-                        <input type="hidden" id="cta" value="">
-                    </div>
-                    <div style="display:flex; flex-direction:column; gap:2px;">
                         <span style="font-size:0.8rem; color:#666;">Periodo:</span>
-                        <select id="ctaPeriodo" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="buscarCuentas()">
+                        <select id="ctaPeriodo" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="aplicarPeriodo('cta'); buscarCuentas()">
                             <option value="personalizado">Personalizado</option>
                             <option value="hoy">Hoy</option>
                             <option value="semana">Esta semana</option>
@@ -227,11 +201,11 @@
                     </div>
                     <div style="display:flex; flex-direction:column; gap:2px;">
                         <span style="font-size:0.8rem; color:#666;">Fecha inicial:</span>
-                        <input type="date" id="ctaFechaInicio" value="__HOY__" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="buscarCuentas()">
+                        <input type="date" id="ctaFechaInicio" value="__HOY__" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="document.getElementById('ctaPeriodo').value='personalizado'; buscarCuentas()">
                     </div>
                     <div style="display:flex; flex-direction:column; gap:2px;">
                         <span style="font-size:0.8rem; color:#666;">Fecha final:</span>
-                        <input type="date" id="ctaFechaFin" value="__HOY__" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="buscarCuentas()">
+                        <input type="date" id="ctaFechaFin" value="__HOY__" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;" onchange="document.getElementById('ctaPeriodo').value='personalizado'; buscarCuentas()">
                     </div>
                     <div style="display:flex; flex-direction:column; gap:2px;">
                         <span style="font-size:0.8rem; color:#666;">Estado de envío</span>
@@ -239,12 +213,6 @@
                             <option value="Todos">Todos</option>
                             <option value="Pendiente">Pendiente</option>
                             <option value="Enviado">Enviado</option>
-                        </select>
-                    </div>
-                    <div style="display:flex; flex-direction:column; gap:2px;">
-                        <span style="font-size:0.8rem; color:#666;">Emisión:</span>
-                        <select id="ctaEmision" style="padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.88rem;">
-                            <option value="Todos">Todos</option>
                         </select>
                     </div>
                     <button onclick="buscarCuentas()" style="background:var(--primary); color:#fff; border:none; padding:6px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem; margin-top:14px;"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Buscar</button>
@@ -258,9 +226,7 @@
                         <option value="razon">Nombre/Razón Social</option>
                         <option value="factura">Nro Factura</option>
                     </select>
-                    <input type="text" id="ctaBusquedaInput" placeholder="Buscar" oninput="filtrarTablaCuentas()" style="flex:1; padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.85rem;">
-                    <button style="background:var(--primary); color:#fff; border:none; padding:4px 10px; border-radius:3px; cursor:pointer; font-size:1rem;" title="Opciones">≡</button>
-                </div>
+                    <input type="text" id="ctaBusquedaInput" placeholder="Buscar" oninput="filtrarTablaCuentas()" style="flex:1; padding:4px 8px; border:1px solid #ccc; border-radius:3px; font-size:0.85rem;">                </div>
             </div>
             
             <div style="flex:1; overflow-y: auto; overflow-x: hidden;">
@@ -281,7 +247,7 @@
             <div style="padding:8px 12px; background:#fff; border-top:1px solid #eee; display:flex; gap:10px;">
                 <button onclick="alert('Pagar en desarrollo')" style="background:#f0ad4e; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;">$ Pagar</button>
                 <button onclick="alert('Ver pagos en desarrollo')" style="background:#28a745; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-check" aria-hidden="true"></i> Ver pagos</button>
-                <button onclick="exportarCuentas()" style="background:#6c757d; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Exportar CSV</button>
+                <button onclick="exportarCuentas()" style="background:#6c757d; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Exportar Excel</button>
                 <button onclick="imprimirCuentas()" style="background:#17a2b8; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-print" aria-hidden="true"></i> Imprimir</button>
             </div>
         </div>
@@ -377,35 +343,60 @@
     }
     cargaresReportes();
 
+    // ===================== FILTROS COMUNES =====================
+    function isoLocal(d) { const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+    // Periodo (hoy / esta semana / este mes) rellena las dos fechas.
+    function aplicarPeriodo(pref) {
+        const v = document.getElementById(pref + 'Periodo').value;
+        if (v === 'personalizado') return;
+        const fin = new Date(), ini = new Date();
+        if (v === 'semana') ini.setDate(ini.getDate() - (ini.getDay() + 6) % 7);
+        if (v === 'mes') ini.setDate(1);
+        document.getElementById(pref + 'FechaInicio').value = isoLocal(ini);
+        document.getElementById(pref + 'FechaFin').value = isoLocal(fin);
+    }
+    function sumar(lista, k) { return lista.reduce((s, c) => s + Number(c[k] || 0), 0); }
+    function pon(id, v) { document.getElementById(id).textContent = v; }
+    // Solo se pinta la respuesta de la última consulta de cada pestaña.
+    const turnos = {};
+    function consultar(tipo, url, cb) {
+        const t = turnos[tipo] = (turnos[tipo] || 0) + 1;
+        fetch(url)
+            .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+            .then(data => { if (t === turnos[tipo]) cb(data.compras || []); })
+            .catch(() => { if (t === turnos[tipo]) { cb([]); alert('No se pudieron cargar las compras.'); } });
+    }
+
     // ===================== REGISTRO DE COMPRAS =====================
-    let datosRegistro = [];
+    let datosRegistro = [], vistaRegistro = [];
     function buscarRegistro() {
         const params = new URLSearchParams({
             fecha_inicio: document.getElementById('regFechaInicio').value,
             fecha_fin: document.getElementById('regFechaFin').value,
             estado_envio: document.getElementById('regEstadoEnvio').value,
         });
-        fetch('/api/compras/registro?' + params)
-            .then(r => r.json())
-            .then(data => {
-                datosRegistro = data.compras || [];
-                renderTablaRegistro(datosRegistro);
-                const t = data.totales || {};
-                document.getElementById('regTotalFacturas').textContent = t.total_facturas || 0;
-                document.getElementById('regImporte').textContent = num(t.importe);
-                document.getElementById('regICE').textContent = num(t.ice);
-                document.getElementById('regIEHD').textContent = num(t.iehd);
-                document.getElementById('regIPJ').textContent = num(t.ipj);
-                document.getElementById('regTasas').textContent = num(t.tasas);
-                document.getElementById('regNoSujeto').textContent = num(t.no_sujeto);
-                document.getElementById('regExentos').textContent = num(t.exentos);
-                document.getElementById('regTasaCero').textContent = num(t.tasa_cero);
-                document.getElementById('regSubTotal').textContent = num(t.sub_total);
-                document.getElementById('regDescuentos').textContent = num(t.descuentos);
-                document.getElementById('regGiftCard').textContent = num(t.gift_card);
-                document.getElementById('regBaseCF').textContent = num(t.base_cf);
-                document.getElementById('regCreditoFiscal').textContent = num(t.credito_fiscal);
-            }).catch(() => {});
+        consultar('registro', '/api/compras/registro?' + params, lista => {
+            // Las anuladas no entran en el registro ni en sus totales.
+            datosRegistro = lista.filter(c => c.estado !== 'ANULADO');
+            filtrarTablaRegistro();
+        });
+    }
+    function totalesRegistro(l) {
+        pon('regTotalFacturas', l.length);
+        pon('regImporte', num(sumar(l, 'importe_total')));
+        pon('regICE', num(sumar(l, 'importe_ice')));
+        pon('regIEHD', num(sumar(l, 'importe_iehd')));
+        pon('regIPJ', num(sumar(l, 'importe_ipj')));
+        pon('regTasas', num(sumar(l, 'tasas')));
+        pon('regNoSujeto', num(sumar(l, 'otro_no_sujeto_credito_fiscal')));
+        pon('regExentos', num(sumar(l, 'importes_exentos')));
+        pon('regTasaCero', num(sumar(l, 'importe_tasa_cero')));
+        const sub = sumar(l, 'sub_total'), desc = sumar(l, 'descuento'), gift = sumar(l, 'gift_card');
+        pon('regSubTotal', num(sub));
+        pon('regDescuentos', num(desc));
+        pon('regGiftCard', num(gift));
+        pon('regBaseCF', num(sub - desc - gift));
+        pon('regCreditoFiscal', num(Math.round((sub - desc - gift) * 13) / 100));
     }
 
     let regSheet = null;
@@ -434,38 +425,37 @@
     }
 
     function filtrarTablaRegistro() {
-        const q = document.getElementById('regBusquedaInput').value.toLowerCase();
-        if (!q) { renderTablaRegistro(datosRegistro); return; }
+        const q = document.getElementById('regBusquedaInput').value.trim().toLowerCase();
         const col = document.getElementById('regColBusqueda').value;
-        const filtrado = datosRegistro.filter(c => {
+        vistaRegistro = !q ? datosRegistro : datosRegistro.filter(c => {
             if (col === 'nit') return (c.nit_proveedor || '').toLowerCase().includes(q);
             if (col === 'razon') return (c.razon_social || '').toLowerCase().includes(q);
             return (c.nro_factura || '').toLowerCase().includes(q);
         });
-        renderTablaRegistro(filtrado);
+        renderTablaRegistro(vistaRegistro);
+        totalesRegistro(vistaRegistro);
     }
 
     // ===================== INFORME DE COMPRAS =====================
-    let datosInforme = [];
+    let datosInforme = [], vistaInforme = [];
     function buscarInforme() {
         const params = new URLSearchParams({
             fecha_inicio: document.getElementById('infFechaInicio').value,
             fecha_fin: document.getElementById('infFechaFin').value,
             estado_envio: document.getElementById('infEstadoEnvio').value,
         });
-        fetch('/api/compras/informe?' + params)
-            .then(r => r.json())
-            .then(data => {
-                datosInforme = data.compras || [];
-                renderTablaInforme(datosInforme);
-                const t = data.totales || {};
-                document.getElementById('infTotalCompras').textContent = t.total_compras || 0;
-                document.getElementById('infImporte').textContent = num(t.importe);
-                document.getElementById('infDescuento').textContent = num(t.descuento);
-                document.getElementById('infTotal').textContent = num(t.total);
-                document.getElementById('infACuenta').textContent = num(t.a_cuenta);
-                document.getElementById('infSaldo').textContent = num(t.saldo);
-            }).catch(() => {});
+        consultar('informe', '/api/compras/informe?' + params, lista => {
+            datosInforme = lista;
+            filtrarTablaInforme();
+        });
+    }
+    function totalesInforme(l) {
+        pon('infTotalCompras', l.length);
+        pon('infImporte', num(sumar(l, 'importe_total')));
+        pon('infDescuento', num(sumar(l, 'descuento')));
+        pon('infTotal', num(sumar(l, 'total_pagar')));
+        pon('infACuenta', num(sumar(l, 'total_pagado')));
+        pon('infSaldo', num(sumar(l, 'total_saldo')));
     }
 
     let infSheet = null;
@@ -495,37 +485,36 @@
     }
 
     function filtrarTablaInforme() {
-        const q = document.getElementById('infBusquedaInput').value.toLowerCase();
-        if (!q) { renderTablaInforme(datosInforme); return; }
+        const q = document.getElementById('infBusquedaInput').value.trim().toLowerCase();
         const col = document.getElementById('infColBusqueda').value;
-        const filtrado = datosInforme.filter(c => {
+        vistaInforme = !q ? datosInforme : datosInforme.filter(c => {
             if (col === 'nit') return (c.nit_proveedor || '').toLowerCase().includes(q);
             if (col === 'razon') return (c.razon_social || '').toLowerCase().includes(q);
             if (col === 'estado') return (c.estado || '').toLowerCase().includes(q);
             return (c.nro_factura || '').toLowerCase().includes(q);
         });
-        renderTablaInforme(filtrado);
+        renderTablaInforme(vistaInforme);
+        totalesInforme(vistaInforme);
     }
 
     // ===================== CUENTAS POR PAGAR =====================
-    let datosCuentas = [];
+    let datosCuentas = [], vistaCuentas = [];
     function buscarCuentas() {
         const params = new URLSearchParams({
             fecha_inicio: document.getElementById('ctaFechaInicio').value,
             fecha_fin: document.getElementById('ctaFechaFin').value,
             estado_envio: document.getElementById('ctaEstadoEnvio').value,
         });
-        fetch('/api/compras/cuentas?' + params)
-            .then(r => r.json())
-            .then(data => {
-                datosCuentas = data.compras || [];
-                renderTablaCuentas(datosCuentas);
-                const t = data.totales || {};
-                document.getElementById('ctaTotalCompras').textContent = t.total_compras || 0;
-                document.getElementById('ctaTotal').textContent = num(t.total);
-                document.getElementById('ctaACuenta').textContent = num(t.a_cuenta);
-                document.getElementById('ctaSaldo').textContent = num(t.saldo);
-            }).catch(() => {});
+        consultar('cuentas', '/api/compras/cuentas?' + params, lista => {
+            datosCuentas = lista;
+            filtrarTablaCuentas();
+        });
+    }
+    function totalesCuentas(l) {
+        pon('ctaTotalCompras', l.length);
+        pon('ctaTotal', num(sumar(l, 'total_pagar')));
+        pon('ctaACuenta', num(sumar(l, 'total_pagado')));
+        pon('ctaSaldo', num(sumar(l, 'total_saldo')));
     }
 
     let ctaSheet = null;
@@ -557,15 +546,15 @@
     }
 
     function filtrarTablaCuentas() {
-        const q = document.getElementById('ctaBusquedaInput').value.toLowerCase();
-        if (!q) { renderTablaCuentas(datosCuentas); return; }
+        const q = document.getElementById('ctaBusquedaInput').value.trim().toLowerCase();
         const col = document.getElementById('ctaColBusqueda').value;
-        const filtrado = datosCuentas.filter(c => {
+        vistaCuentas = !q ? datosCuentas : datosCuentas.filter(c => {
             if (col === 'nit') return (c.nit_proveedor || '').toLowerCase().includes(q);
             if (col === 'razon') return (c.razon_social || '').toLowerCase().includes(q);
             return (c.nro_factura || '').toLowerCase().includes(q);
         });
-        renderTablaCuentas(filtrado);
+        renderTablaCuentas(vistaCuentas);
+        totalesCuentas(vistaCuentas);
     }
 
     // ===================== UTILIDADES =====================
@@ -580,9 +569,9 @@
     function exportarRegistro() {
         // La grilla es jspreadsheet (#jspread-registro); no existe #tablaRegistro. Se exportan
         // las mismas columnas que muestra la grilla, igual que exportarInforme/exportarCuentas.
-        if (!datosRegistro.length) { alert('No hay datos para exportar.'); return; }
+        if (!vistaRegistro.length) { alert('No hay datos para exportar.'); return; }
         const filas = [['NIT','Razón Social','Cód. Autorización','Nro Factura','Nro. DUI/DIM','Fecha Factura','Importe Total','Importe ICE','Importe IEHD','Importe IPJ','Tasas','Otr NoSuje CF','Imp. Exentos','Imp. TasaCero','Sub Total']];
-        datosRegistro.forEach(function(c) {
+        vistaRegistro.forEach(function(c) {
             filas.push([c.nit_proveedor||'', c.razon_social||'', c.codigo_autorizacion||'', c.nro_factura||'', c.nro_dui_dim||0, c.fecha_factura||'',
                 parseFloat(c.importe_total||0), parseFloat(c.importe_ice||0), parseFloat(c.importe_iehd||0), parseFloat(c.importe_ipj||0),
                 parseFloat(c.tasas||0), parseFloat(c.otro_no_sujeto_credito_fiscal||0), parseFloat(c.importes_exentos||0),
@@ -591,38 +580,38 @@
         exportarXLSX(filas, 'registro_compras', 'Registro');
     }
     function exportarInforme() {
-        if (!datosInforme.length) { alert('No hay datos para exportar.'); return; }
+        if (!vistaInforme.length) { alert('No hay datos para exportar.'); return; }
         const filas = [['Fecha','Estado','Nro. Factura','NIT','Proveedor','Importe','Descuento','Total Pagar','Pagado','Saldo','Responsable']];
-        datosInforme.forEach(function(c) {
+        vistaInforme.forEach(function(c) {
             filas.push([c.fecha_factura||'', c.estado||'', c.nro_factura||'', c.nit_proveedor||'', c.razon_social||'',
                 parseFloat(c.importe_total||0), parseFloat(c.descuento||0), parseFloat(c.total_pagar||0),
                 parseFloat(c.total_pagado||0), parseFloat(c.total_saldo||0), c.responsable_compra||'']);
         });
-        exportarXLSX(filas, 'informe_compras_' + new Date().toISOString().slice(0,10), 'Informe');
+        exportarXLSX(filas, 'informe_compras_' + isoLocal(new Date()), 'Informe');
     }
 
     function exportarCuentas() {
-        if (!datosCuentas.length) { alert('No hay datos para exportar.'); return; }
+        if (!vistaCuentas.length) { alert('No hay datos para exportar.'); return; }
         const filas = [['Fecha','Nro. Factura','NIT','Proveedor','Total Pagar','Pagado','Saldo','Forma Pago','Vencimiento','Días Mora','Observación','Responsable']];
-        datosCuentas.forEach(function(c) {
+        vistaCuentas.forEach(function(c) {
             filas.push([c.fecha_factura||'', c.nro_factura||'', c.nit_proveedor||'', c.razon_social||'',
                 parseFloat(c.total_pagar||0), parseFloat(c.total_pagado||0), parseFloat(c.total_saldo||0),
                 c.forma_pago||'', c.fecha_vencimiento||'', c.dias_mora||0, c.observacion_mora||'', c.responsable_compra||'']);
         });
-        exportarXLSX(filas, 'cuentas_por_pagar_' + new Date().toISOString().slice(0,10), 'Cuentas x Pagar');
+        exportarXLSX(filas, 'cuentas_por_pagar_' + isoLocal(new Date()), 'Cuentas x Pagar');
     }
 
     // Fecha legible: quita la hora/zona (2026-10-05T04:00:00Z -> 05/10/2026)
     function _fd(f) { var m = String(f||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : (f||''); }
 
     function imprimirInforme() {
-        if (!datosInforme.length) { alert('No hay datos para imprimir.'); return; }
+        if (!vistaInforme.length) { alert('No hay datos para imprimir.'); return; }
         chavixInforme(function(formato) {
             var inicio = document.getElementById('infFechaInicio')?.value || '';
             var fin = document.getElementById('infFechaFin')?.value || '';
             generarVentanaImpresionCompras(formato, 'INFORME DE COMPRAS',
                 ['Fecha','Estado','Nro. Factura','NIT','Proveedor','Importe','Descuento','Total Pagar','Pagado','Saldo','Responsable'],
-                datosInforme.map(function(c) {
+                vistaInforme.map(function(c) {
                     return [
                         _fd(c.fecha_factura), c.estado||'', c.nro_factura||'',
                         c.nit_proveedor||'', c.razon_social||'',
@@ -641,11 +630,11 @@
     }
 
     function imprimirCuentas() {
-        if (!datosCuentas.length) { alert('No hay datos para imprimir.'); return; }
+        if (!vistaCuentas.length) { alert('No hay datos para imprimir.'); return; }
         chavixInforme(function(formato) {
             generarVentanaImpresionCompras(formato, 'CUENTAS POR PAGAR',
                 ['Fecha','Nro. Factura','NIT','Proveedor','Total Pagar','Pagado','Saldo','Forma Pago','Vencimiento','Días Mora'],
-                datosCuentas.map(function(c) {
+                vistaCuentas.map(function(c) {
                     return [
                         _fd(c.fecha_factura), c.nro_factura||'', c.nit_proveedor||'',
                         c.razon_social||'', num(c.total_pagar), num(c.total_pagado), num(c.total_saldo),
@@ -711,6 +700,10 @@
                 }
             });
         }
+
+        // Razón social, NIT, glosas, etc. son texto escrito por el usuario: se escapa antes de armar el HTML.
+        var esc = function(s) { return String(s).replace(/[&<>"]/g, function(x) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[x]; }); };
+        filas = filas.map(function(f) { return f.map(function(c) { return typeof c === 'string' ? esc(c) : c; }); });
 
         var theadHTML = '<tr>' + cabeceras.map(function(h) { return '<th>' + h + '</th>'; }).join('') + '</tr>';
         var tbodyHTML = filas.map(function(fila) {

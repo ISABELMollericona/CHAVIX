@@ -248,7 +248,8 @@
     async function cargarClasificacion() {
         try {
             const params = new URLSearchParams({
-                clasificacion: filtroClaseActual || ''
+                clasificacion: filtroClaseActual || '',
+                todos: '1' // sin esto la tabla se corta en 100 productos
             });
 
             // Accept JSON: sin esta cabecera el controlador devuelve la vista HTML y JSON.parse falla.
@@ -282,7 +283,7 @@
         CHAVIXTable.destroy('#jxClasificacion');
         CHAVIXTable.create('#jxClasificacion', {
             columns: [
-                { title: 'PRODUCTO', type: 'html', width: 320, readOnly: true },
+                { title: 'PRODUCTO', type: 'html', width: window.innerWidth < 768 ? 170 : 320, readOnly: true },
                 { title: 'CLASIFICACIÓN', type: 'html', width: 120, align: 'center', readOnly: true },
                 { title: 'CANTIDAD VENDIDA', type: 'html', width: 140, align: 'center', readOnly: true },
                 { title: 'MONTO VENDIDO', type: 'html', width: 130, align: 'right', readOnly: true },
@@ -329,6 +330,7 @@
                 headers: { 'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]')?.content || '') }
             });
             const data = await response.json();
+            if (!response.ok) { alert(data.message || 'No se pudo generar el análisis'); return; }
 
             alert(`${data.productos_clasificados} productos clasificados`);
             filtroClaseActual = '';
@@ -349,7 +351,7 @@
             const data = await response.json();
 
             if (data.productos_criticos > 0) {
-                alert(`${data.productos_criticos} productos Clase A con stock bajo\n\nRequieren reorden inmediato`);
+                alert(`${data.productos_criticos} productos Clase A con stock bajo\n\n${(data.productos || []).slice(0, 10).map(p => '• ' + String(p.Nombre_comercial ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')).join('\n')}${data.productos_criticos > 10 ? '\n…' : ''}\n\nRequieren reorden inmediato`);
             } else {
                 alert('Todos los productos Clase A tienen stock adecuado');
             }

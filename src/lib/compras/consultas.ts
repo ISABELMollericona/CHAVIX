@@ -12,7 +12,7 @@ export function filtros(sp: URLSearchParams, soloActivas: boolean) {
   return and(...w);
 }
 export const listar = (sp: URLSearchParams, soloActivas: boolean) =>
-  db.select().from(compras).where(filtros(sp, soloActivas)).orderBy(desc(compras.fechaFactura), desc(compras.id));
+  db.select().from(compras).where(filtros(sp, soloActivas)).orderBy(sql`${compras.fechaFactura} desc nulls last`, desc(compras.id));
 export const suma = (rows: Record<string, unknown>[], k: string) => rows.reduce((s, r) => s + Number(r[k] ?? 0), 0);
 export const snake = (c: Record<string, unknown>) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k.replace(/[A-Z]/g, (m) => "_" + m.toLowerCase()), v]));
 void sql;

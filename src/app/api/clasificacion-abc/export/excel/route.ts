@@ -10,6 +10,6 @@ void sp; void suc; void cuerpo; void ctx;
 
 export async function GET(req: Request) {
   try {
-    return new Response(await g.abcCsv(sp(req).clasificacion), { headers: { "Content-Type": "text/csv", "Content-Disposition": 'attachment; filename="clasificacion_abc.csv"' } });
+    return new Response(await g.abcCsv(sp(req).clasificacion), { headers: { "Content-Type": "text/csv; charset=utf-8","Content-Disposition": 'attachment; filename="clasificacion_abc.csv"' } });
   } catch (e) { return manejar(e); }
 }

@@ -1,6 +1,6 @@
 'use strict';
 /* CHAVIX Móvil — PWA sin dependencias. */
-const APP_VERSION = '1.13.0'; // debe coincidir con version.json y sw.js
+const APP_VERSION = '1.13.1'; // debe coincidir con version.json y sw.js
 
 /* ---------- utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);

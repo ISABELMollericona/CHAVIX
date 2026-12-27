@@ -215,6 +215,11 @@
             <option value="DEVOLUCION">Devolución</option>
             <option value="DEVOLUCION_CLIENTE">Devolución de cliente</option>
             <option value="ANULACION_COMPRA">Anulación de compra</option>
+            <option value="ANULACION_VENTA">Anulación de venta</option>
+            <option value="NOTA_CREDITO">Nota de crédito</option>
+            <option value="TRASPASO_CANCELADO">Traspaso cancelado</option>
+            <option value="EDICION_COMPRA">Edición de compra</option>
+            <option value="SALIDA">Salida</option>
         </select>
         <input type="text" id="buscarProducto" placeholder="Buscar producto...">
         <button class="btn btn-secondary" onclick="limpiarFiltros()">Limpiar</button>
@@ -237,6 +242,35 @@
 <script>
     let paginaActual = 1;
     let ultimaPagina = 1;
+    let consultaActual = 0; // descarta respuestas viejas que llegan después de una más nueva
+
+    // Nombre que ve el usuario (subtipo, o tipo si no hay) y color de la etiqueta.
+    function datosTipo(m) {
+        const codigo = String(m.subtipo || m.tipo || 'N/A').toUpperCase();
+        const tipos = {
+            COMPRA: ['COMPRA', 'ingreso'], INGRESO: ['INGRESO', 'ingreso'], FACTURA: ['VENTA', 'venta'], VENTA: ['VENTA', 'venta'],
+            SALIDA: ['SALIDA', 'salida'], SALIDA_MANUAL: ['SALIDA MANUAL', 'salida'], AJUSTE: ['AJUSTE', 'ajuste'],
+            TRASPASO_SALIDA: ['TRASPASO (SALIDA)', 'transferencia'], TRASPASO_ENTRADA: ['TRASPASO (ENTRADA)', 'transferencia'],
+            TRASPASO_CANCELADO: ['TRASPASO CANCELADO', 'transferencia'], DESCARTE: ['DESCARTE', 'descarte'],
+            DEVOLUCION: ['DEVOLUCIÓN', 'devolucion'], DEVOLUCION_CLIENTE: ['DEVOLUCIÓN DE CLIENTE', 'devolucion'],
+            NOTA_CREDITO: ['NOTA DE CRÉDITO', 'devolucion'], ANULACION_COMPRA: ['ANULACIÓN DE COMPRA', 'salida'],
+            ANULACION_VENTA: ['ANULACIÓN DE VENTA', 'entrada'], EDICION_COMPRA: ['EDICIÓN DE COMPRA', 'ajuste']
+        };
+        const t = tipos[codigo] || [codigo.replace(/_/g, ' '), codigo.toLowerCase()];
+        return { nombre: t[0], clase: 'badge-' + t[1] };
+    }
+
+    // Misma fecha que usa el filtro: la del documento o, si no hay, el día en Bolivia (created_at viene en UTC).
+    function fechaMovimiento(m) {
+        let f = m.fecha_documento || '';
+        if (!f && m.created_at) f = new Date(Date.parse(String(m.created_at).replace(' ', 'T') + 'Z') - 4 * 3600e3).toISOString();
+        return f ? f.slice(0, 10).split('-').reverse().join('/') : '';
+    }
+
+    // Las ventas y salidas por FEFO guardan el lote solo en el detalle (lotes_usados).
+    function loteMovimiento(m) {
+        return m.numero_lote || m.lote?.numero_lote || (m.lotes_usados === 'SIN LOTE' ? '' : m.lotes_usados) || '';
+    }
 
     // Debug: mostrar que el script cargó
     console.log('Script de analisis_movimientos-inventario cargado');
@@ -252,7 +286,8 @@
         const fechaDesde = document.getElementById('fechaDesde')?.value || '';
         const fechaHasta = document.getElementById('fechaHasta')?.value || '';
         const tipo = document.getElementById('tipoMovimiento')?.value || '';
-        const busqueda = document.getElementById('buscarProducto')?.value || '';
+        const busqueda = (document.getElementById('buscarProducto')?.value || '').trim();
+        const consulta = ++consultaActual;
 
         try {
             // Construir parámetros
@@ -284,7 +319,8 @@
 
             const data = await response.json();
             console.log('API respondió con datos:', data);
-            
+            if (consulta !== consultaActual) return;
+
             // Acceder a data.data (array de movimientos)
             const movimientos = data.data || [];
             const total = data.total || 0;
@@ -298,6 +334,7 @@
             
         } catch (error) {
             console.error('Error:', error);
+            if (consulta !== consultaActual) return;
             renderizarTabla([]);
             if (window.jspreadsheet || typeof CHAVIXTable !== 'undefined') { const w = document.getElementById('jxMovimientos'); if (w) w.insertAdjacentHTML('afterbegin', '<div style="padding:8px;color:#e74c3c;">Error: ' + String(error.message).replace(/</g, '&lt;') + '</div>'); }
         }
@@ -305,49 +342,10 @@
 
     function renderizarTabla(movimientos) {
         movimientos = movimientos || [];
-        // Función para obtener nombre del tipo
-        // Usa subtipo si existe, si no usa tipo
-        function obtenerNombreTipo(movimiento) {
-            // Preferir subtipo si existe
-            const tipoMostrar = movimiento.subtipo || movimiento.tipo || 'N/A';
-            
-            const mapaTipos = {
-                'COMPRA': 'COMPRA',
-                'INGRESO': 'INGRESO',
-                'VENTA': 'VENTA',
-                'SALIDA': 'SALIDA',
-                'AJUSTE': 'AJUSTE',
-                'TRANSFERENCIA': 'TRANSFERENCIA',
-                'DESCARTE': 'DESCARTE',
-                'DEVOLUCION': 'DEVOLUCIÓN',
-                'ENTRADA': 'ENTRADA'
-            };
-            return mapaTipos[tipoMostrar] || tipoMostrar;
-        }
-
-        // Función para mapear tipo a clase CSS de badge
-        function obtenerClaseBadge(movimiento) {
-            const tipoMostrar = movimiento.subtipo || movimiento.tipo;
-            
-            const mapaBadges = {
-                'COMPRA': 'badge-ingreso',
-                'INGRESO': 'badge-ingreso',
-                'VENTA': 'badge-salida',
-                'SALIDA': 'badge-salida',
-                'AJUSTE': 'badge-ajuste',
-                'TRANSFERENCIA': 'badge-transferencia',
-                'DESCARTE': 'badge-descarte',
-                'DEVOLUCION': 'badge-devolucion',
-                'ENTRADA': 'badge-entrada'
-            };
-            return mapaBadges[tipoMostrar] || 'badge-' + tipoMostrar.toLowerCase();
-        }
-
         const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         const rows = movimientos.map(m => {
-            const fecha = m.created_at ? new Date(m.created_at).toLocaleDateString('es-BO') : 'N/A';
-            const nombreTipo = obtenerNombreTipo(m);
-            const claseBadge = obtenerClaseBadge(m);
+            const fecha = fechaMovimiento(m) || 'N/A';
+            const { nombre: nombreTipo, clase: claseBadge } = datosTipo(m);
             const producto = m.producto?.nombre_comercial || m.producto?.nombre || 'N/A';
             const cantidad = m.cantidad || 0;
             const stockAnterior = m.stock_anterior || 0;
@@ -413,7 +411,7 @@
         const tp = document.getElementById('tipoMovimiento')?.value || '';
         const bq = document.getElementById('buscarProducto')?.value || '';
         if (tp) params.append('tipo', tp);
-        if (bq) params.append('busqueda', bq);
+        if (bq.trim()) params.append('busqueda', bq.trim());
         try {
             const response = await fetch('/api/movimientos-inventario/export/excel?' + params, { headers: { 'Accept': 'application/json' } });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -423,8 +421,8 @@
             const filas = [['Fecha','Tipo','Producto','Cantidad','Stock Anterior','Stock Nuevo','Usuario','Motivo','Observación','Documento','Lote','Vencimiento']];
             movimientos.forEach(m => {
                 filas.push([
-                    m.created_at ? new Date(m.created_at).toLocaleDateString('es-BO') : '',
-                    m.subtipo || m.tipo || '',
+                    fechaMovimiento(m),
+                    datosTipo(m).nombre,
                     m.producto?.Nombre_comercial || m.producto?.nombre_comercial || '',
                     Number(m.cantidad) || 0,
                     Number(m.stock_anterior) || 0,
@@ -433,11 +431,11 @@
                     m.motivo || '',
                     m.observacion || '',
                     m.documento_referencia || '',
-                    m.numero_lote || m.lote?.numero_lote || '',
+                    loteMovimiento(m),
                     m.lote?.fecha_vencimiento || m.fecha_vencimiento_lote || ''
                 ]);
             });
-            exportarXLSX(filas, 'movimientos_inventario_' + new Date().toISOString().slice(0, 10), 'Movimientos');
+            exportarXLSX(filas, 'movimientos_inventario_' + new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10), 'Movimientos');
         } catch (error) {
             console.error('Error exportando:', error);
             alert('Error al exportar: ' + error.message);
@@ -446,15 +444,16 @@
 
     function verDetalle(id) {
         fetch(`/api/movimientos-inventario/${id}`)
-            .then(r => r.json())
+            .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
             .then(data => {
                 const u = data.usuario ? `${data.usuario.nombre || ''} ${data.usuario.apellidos || ''}`.trim() : '';
-                const campos = [['Movimiento', data.id], ['Tipo', data.subtipo || data.tipo], ['Producto', data.producto?.nombre_comercial], ['Cantidad', data.cantidad],
+                const campos = [['Movimiento', data.id], ['Fecha', fechaMovimiento(data)], ['Tipo', datosTipo(data).nombre], ['Producto', data.producto?.nombre_comercial], ['Cantidad', data.cantidad],
                     ['Stock anterior', data.stock_anterior], ['Stock nuevo', data.stock_posterior], ['Motivo', data.motivo], ['Observación', data.observacion],
-                    ['Documento', data.documento_referencia], ['Lote', data.numero_lote || data.lote?.numero_lote],
+                    ['Documento', data.documento_referencia], ['Lote', loteMovimiento(data)],
                     ['Vencimiento', data.lote?.fecha_vencimiento || data.fecha_vencimiento_lote], ['Costo unitario', data.costo_unitario], ['Usuario', u]];
                 alert(campos.filter(c => c[1] !== null && c[1] !== undefined && c[1] !== '').map(c => `${c[0]}: ${c[1]}`).join('\n'));
-            });
+            })
+            .catch(e => alert('No se pudo ver el movimiento: ' + e.message));
     }
 
     // También intentar cargar si el documento ya está listo

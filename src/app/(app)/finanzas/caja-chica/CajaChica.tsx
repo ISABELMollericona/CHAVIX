@@ -47,7 +47,7 @@ function Inner() {
     if (!X) return alerta("La exportación todavía se está cargando, intente de nuevo", "warning");
     const datos = [["Comprobante", "Usuario", "Beneficiario", "Concepto", "Fondo", "Gasto", "Estado", "Fecha"],
       ...rows.map((c) => [c.numero_comprobante || "", c.usuario?.nombre || "", c.beneficiario, c.concepto, Number(c.monto_fondo), Number(c.monto_gasto || 0), c.estado,
-        c.fecha_solicitud ? new Date(c.fecha_solicitud).toLocaleDateString("es-BO") : ""])];
+        c.fecha_local ? c.fecha_local.split("-").reverse().join("/") : ""])];
     const libro = X.utils.book_new(), ws = X.utils.aoa_to_sheet(datos);
     ws["!cols"] = datos[0].map((_, i) => ({ wch: Math.min(Math.max(10, ...datos.map((r) => String(r[i] ?? "").length)) + 2, 50) }));
     X.utils.book_append_sheet(libro, ws, "Caja Chica");

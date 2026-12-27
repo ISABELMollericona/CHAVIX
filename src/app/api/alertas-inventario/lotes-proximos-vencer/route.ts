@@ -9,5 +9,5 @@ const ctx = async (p: Promise<Record<string, string>>) => Number((await p).id);
 void sp; void suc; void cuerpo; void ctx;
 
 export async function GET(req: Request) {
-  try { return NextResponse.json(await g.lotesProximosPeriodo(sp(req).periodo ?? '30')); } catch (e) { return manejar(e); }
+  try { return NextResponse.json(await g.lotesProximosPeriodo(sp(req).periodo ?? '30', await suc())); } catch (e) { return manejar(e); }
 }

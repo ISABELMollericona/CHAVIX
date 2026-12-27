@@ -7,7 +7,8 @@ export async function GET(req: Request) {
   const a = await autorizar("compras_pedidos|compras_registrodecompra|compras_proveedores|compras_informes_reportes", "ver");
   if ("res" in a) return a.res;
   const cs = await listar(new URL(req.url).searchParams, true);
-  const hoy = Date.now();
+  // Fecha de hoy en Bolivia (UTC-4): de noche, la fecha UTC ya es la del día siguiente.
+  const hoy = new Date(new Date(Date.now() - 4 * 3600_000).toISOString().slice(0, 10)).getTime();
   const out = cs.map((c) => {
     const dias = c.fechaFactura ? Math.floor(Math.abs(hoy - new Date(c.fechaFactura).getTime()) / DIA) : 0;
     const venc = c.fechaVencimiento ? new Date(c.fechaVencimiento).getTime() : null;

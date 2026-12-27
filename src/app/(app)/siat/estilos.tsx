@@ -5,7 +5,7 @@ const CSS = `
 .st-wrap{padding:16px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box;max-width:100%;min-height:100%;color:var(--text-primary)}
 .st-head{background:linear-gradient(135deg,#1a2836 0%,var(--primary-dark) 100%);color:#fff;padding:14px 20px;border-radius:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;box-shadow:var(--shadow-sm)}
 .st-head h2{margin:0;font-size:var(--font-size-lg);font-weight:700;color:#fff;display:flex;align-items:center;gap:8px}
-.st-head small{display:block;opacity:.85;font-size:var(--font-size-xs);text-transform:none;word-break:break-all}
+.st-head small{display:block;opacity:.85;font-size:var(--font-size-xs);text-transform:none;overflow-wrap:anywhere}
 .st-acciones,.st-barra{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .st-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid transparent;border-radius:8px;padding:8px 16px;font-weight:700;font-size:var(--font-size-base);cursor:pointer;background:var(--primary);color:#fff;text-transform:uppercase;letter-spacing:.2px;transition:filter .15s,background .15s;white-space:nowrap}
 .st-btn:hover:not(:disabled){filter:brightness(.92);color:#fff}
@@ -36,6 +36,7 @@ const CSS = `
 .st-badge.ok{background:#dcfce7;color:#166534}.st-badge.mal{background:#fee2e2;color:#991b1b}.st-badge.info{background:#dbeafe;color:#1e40af}
 .st-enlace{color:var(--primary-dark);font-weight:600;font-size:var(--font-size-sm);text-decoration:none}
 @media screen and (max-width:767.98px){.st-wrap{padding:10px}.st-btn,.st-tab{min-height:40px}.st-campo{font-size:16px}.st-barra>*{flex:1 1 auto}}
+@media screen and (max-width:767.98px){.st-fichas thead{display:none}.st-fichas,.st-fichas tbody,.st-fichas tr,.st-fichas td{display:block;width:100%}.st-fichas tr{border-bottom:2px solid var(--border-color);padding:6px 0}.st-fichas td{border:0}.st-fichas td:empty{display:none}.st-fichas td[data-t]::before{content:attr(data-t) ": ";font-weight:700}.st-fichas td .st-campo{width:100%!important;min-height:40px}}
 @media screen and (max-width:767.98px){.st-wrap .jx-tabla td .st-campo{min-height:40px;box-sizing:border-box;border:1px solid var(--border-color);padding:6px 8px;width:150px!important}.st-wrap .jx-tabla td .st-btn.chico{min-height:40px;min-width:44px}}
 @media screen and (max-width:767.98px){[role=dialog] button,[role=dialog] input,[role=dialog] select,[role=dialog] summary{min-height:40px!important;font-size:16px}[role=dialog] button[aria-label=Cerrar]{min-width:40px}[role=dialog]{max-height:94dvh!important;box-sizing:border-box;-webkit-overflow-scrolling:touch}[role=dialog] pre{max-width:100%;overflow:auto}}
 `;

@@ -23,14 +23,21 @@ export default function Proveedores() {
   React.useEffect(() => setSel(null), [q, colBus]);
   React.useEffect(() => { cargar(); }, [cargar]);
   const b = useBorrador<Prov>("proveedorTemporal", f, (v) => !!v.id || !v.nombre_fiscal, (v) => { restaurado.current = !!v; setF(v ?? vacio); });
-  const vis = lista.filter((p) => String(p[colBus] ?? "").toLowerCase().includes(q.toLowerCase()));
+  // El estado se compara desde el inicio: "activo" está contenido en "inactivo".
+  const vis = lista.filter((p) => { const v = String(p[colBus] ?? "").toLowerCase(), t = q.trim().toLowerCase(); return colBus === "estado" ? v.startsWith(t) : v.includes(t); });
   const abrir = (p?: Prov) => {
     if (p) setF({ ...vacio, ...p }); else if (!restaurado.current) setF(vacio);
     restaurado.current = false; setModal(true);
   };
+  const guardando = React.useRef(false); // un doble clic en Guardar no debe crear dos proveedores
   const guardar = async () => {
-    const r = await api(f.id ? `/api/proveedores/${f.id}` : "/api/proveedores", f.id ? "PUT" : "POST", f);
-    if (r.data.success) { b.limpiar(); setModal(false); setF(vacio); cargar(); } else alert(r.data.message || "Error al guardar");
+    if (guardando.current) return;
+    guardando.current = true;
+    try {
+      const r = await api(f.id ? `/api/proveedores/${f.id}` : "/api/proveedores", f.id ? "PUT" : "POST", f);
+      if (r.data.success) { b.limpiar(); setModal(false); setF(vacio); cargar(); } else alert(r.data.message || "Error al guardar");
+    } catch { alert("No se pudo guardar. Revise su conexión e intente de nuevo."); }
+    finally { guardando.current = false; }
   };
   const toggle = async () => {
     const p = vis[sel ?? -1]; if (!p) return alert("Selecciona un proveedor primero");
@@ -53,7 +60,7 @@ export default function Proveedores() {
         if (/\.xlsx?$/i.test(nombre)) {
           const X = (window as any).XLSX; // eslint-disable-line @typescript-eslint/no-explicit-any
           const wb = X.read(await archivo.arrayBuffer(), { type: "array" });
-          archivo = new Blob([X.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]])], { type: "text/csv" });
+          archivo = new Blob([X.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]], { rawNumbers: true })], { type: "text/csv" });
         }
         const fd = new FormData(); fd.append("archivo", archivo, "proveedores.csv");
         const r = await fetch("/api/proveedores/importar", { method: "POST", body: fd }).then((x) => x.json());

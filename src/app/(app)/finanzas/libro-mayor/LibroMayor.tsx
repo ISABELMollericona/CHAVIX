@@ -38,9 +38,10 @@ function Inner() {
             <div><small>Cuenta</small><br /><b>{mayor.cuenta.nombre}</b></div>
             <div><small>Tipo</small><br /><Badge v={mayor.cuenta.tipo} /></div>
             <div><small>Naturaleza</small><br /><b>{mayor.cuenta.naturaleza}</b></div>
+            {Number(mayor.saldo_anterior) !== 0 && <div><small>Saldo anterior</small><br /><b>{fmt(mayor.saldo_anterior)} Bs</b></div>}
             <div style={{ marginLeft: "auto", textAlign: "right" }}><small>Saldo</small><br /><b className={Number(mayor.saldo_final) >= 0 ? "pos" : "neg"}>{fmt(mayor.saldo_final)} Bs</b></div>
           </div>
-          {mayor.movimientos.length ? <JTabla clave="finanzas_libro_mayor" cols={[{ titulo: "Fecha", w: 100 }, { titulo: "Nro. Asiento", w: 110 }, { titulo: "Glosa" }, { titulo: "Debe", w: 110, align: "right" }, { titulo: "Haber", w: 110, align: "right" }, { titulo: "Saldo", w: 110, align: "right" }]}
+          {mayor.movimientos.length ? <JTabla clave="finanzas_libro_mayor" cols={[{ titulo: "Fecha", w: 100 }, { titulo: "Nro. Asiento", w: 110 }, { titulo: "Glosa", w: 320 }, { titulo: "Debe", w: 110, align: "right" }, { titulo: "Haber", w: 110, align: "right" }, { titulo: "Saldo", w: 110, align: "right" }]}
             rows={[...mayor.movimientos.map((m: any) => [m.fecha, m.numero_asiento, m.glosa_detalle || m.glosa, fmt(m.debe), fmt(m.haber), fmt(m.saldo)]),
               ["", "", <b key="t">TOTALES:</b>, <b key="d">{fmt(mayor.total_debe)}</b>, <b key="h">{fmt(mayor.total_haber)}</b>, <b key="s">{fmt(mayor.saldo_final)} Bs</b>]]} />
             : <p style={{ padding: 20, textAlign: "center", color: "#888" }}>No hay movimientos para esta cuenta en el período</p>}

@@ -20,7 +20,7 @@ export const GET = con<{ id: string }>("ventas_notacredito_debito", "ver", async
     factura: { id: f.id, nro_factura: f.id, nit: f.nit, nombre: f.nombre, fecha: fecha ?? "", total: f.total ?? 0 },
     detalles: det.map((d) => ({
       id_producto: d.id_producto, nombre_comercial: d.nombre_comercial ?? "", forma_farmaceutica: d.forma, marca: d.marca, cantidad: Number(d.cantidad ?? 0), unidad_medida: d.unidad,
-      precio_unitario: Number(d.precio_unitario ?? 0), dto_porcentaje: 0, dto: 0, sub_total: Number(d.subtotal ?? 0), vencimiento: "", existencia: 0,
+      precio_unitario: Number(d.precio_unitario ?? 0), dto_porcentaje: 0, dto: Math.max(0, Math.round((Number(d.cantidad ?? 0) * Number(d.precio_unitario ?? 0) - Number(d.subtotal ?? 0)) * 100) / 100), sub_total: Number(d.subtotal ?? 0), vencimiento: "", existencia: 0,
     })),
   };
 });

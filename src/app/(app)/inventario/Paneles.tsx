@@ -61,15 +61,16 @@ export function Lotes() {
   const [editar, setEditar] = useState<number | null>(null);
   const vis = datos.filter((l) => (!flt.q || String(l.producto?.Nombre_comercial ?? "").toLowerCase().includes(flt.q.toLowerCase()))
     && (!flt.producto || String(l.id_producto) === flt.producto) && (!flt.desde || l.fecha_vencimiento >= flt.desde) && (!flt.hasta || l.fecha_vencimiento <= flt.hasta)
-    && (!flt.rapido || (flt.rapido === "vencidos" ? l.dias_para_vencer < 0 : l.dias_para_vencer >= 0 && l.dias_para_vencer < 30)));
+    && (!flt.rapido || (Number(l.cantidad_actual) > 0 && (flt.rapido === "vencidos" ? l.dias_para_vencer < 0 : l.dias_para_vencer >= 0 && l.dias_para_vencer < 30))));
   const productos = [...new Map(datos.map((l) => [l.id_producto, l.producto?.Nombre_comercial])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
-  const ver = (l: any) => notificar(`Lote: ${l.numero_lote}\nStock: ${l.cantidad_actual}\nVencimiento: ${l.fecha_vencimiento}`);
+  const ver = (l: any) => notificar([`Lote: ${l.numero_lote}`, `Estado: ${l.estado}`, `Stock: ${l.cantidad_actual}`, `Fabricación: ${l.fecha_fabricacion ?? "—"}`, `Vencimiento: ${l.fecha_vencimiento}`, `Costo unitario: ${num(l.costo_unitario) || "—"}`, `Observación: ${l.observacion || "—"}`].join("\n"));
   const cols: Col<any>[] = [
     { titulo: "Producto", ver: (l) => l.producto?.Nombre_comercial }, { titulo: "Lote", ver: (l) => l.numero_lote }, { titulo: "Stock", ver: (l) => l.cantidad_actual, align: "right" },
     { titulo: "Vencimiento", ver: (l) => l.fecha_vencimiento }, { titulo: "Días para Vencer", ver: (l) => `${l.dias_para_vencer} días`, align: "right" },
-    { titulo: "Alerta", ver: (l) => { const a = alertaLote(l.dias_para_vencer); return a ? <b style={{ color: a[1] }}>{a[0]}</b> : ""; } },
+    { titulo: "Alerta", ver: (l) => { const a = Number(l.cantidad_actual) > 0 ? alertaLote(l.dias_para_vencer) : null; return a ? <b style={{ color: a[1] }}>{a[0]}</b> : ""; } },
+    { titulo: "Estado", ver: (l) => l.estado },
     { titulo: "Proveedor", ver: (l) => l.proveedor ?? "N/A" },
-    { titulo: "Acciones", ver: (l) => <><button onClick={() => ver(l)}>Ver</button> {l.dias_para_vencer < 0 && l.estado !== "DESCARTADO" && <button onClick={() => setDescarte(l)}>Descartar</button>}</> },
+    { titulo: "Acciones", ver: (l) => <><button onClick={() => ver(l)}>Ver</button> {l.dias_para_vencer < 0 && Number(l.cantidad_actual) > 0 && !["DESCARTADO", "INACTIVO"].includes(l.estado) &&<button onClick={() => setDescarte(l)}>Descartar</button>}</> },
   ];
   const elegido = () => datos.find((x) => x.id === sel);
   const ajustar = () => {
@@ -91,8 +92,8 @@ export function Lotes() {
       </div>
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
         {kpi("Lotes Activos", datos.filter((l) => l.estado === "ACTIVO").length)}
-        {kpi("Próximos a Vencer (< 30 días)", datos.filter((l) => l.estado !== "DESCARTADO" && l.dias_para_vencer >= 0 && l.dias_para_vencer < 30).length)}
-        {kpi("Vencidos", datos.filter((l) => l.estado !== "DESCARTADO" && l.dias_para_vencer < 0).length)}
+        {kpi("Próximos a Vencer (< 30 días)", datos.filter((l) => Number(l.cantidad_actual) > 0 && l.dias_para_vencer >= 0 && l.dias_para_vencer < 30).length)}
+        {kpi("Vencidos", datos.filter((l) => Number(l.cantidad_actual) > 0 && l.dias_para_vencer < 0).length)}
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <input placeholder="Buscar producto..." value={flt.q} onChange={(e) => setFlt({ ...flt, q: e.target.value })} style={{ ...input, width: 220 }} />
@@ -219,7 +220,7 @@ export function Alertas() {
   const cols: Col<any>[] = [
     { titulo: "Producto", ver: (a) => a.producto?.Nombre_comercial }, { titulo: "Stock Actual", ver: (a) => a.stock_actual, align: "right" }, { titulo: "Stock Mínimo", ver: (a) => a.stock_minimo, align: "right" },
     { titulo: "Diferencia", ver: (a) => { const d = (a.stock_actual || 0) - (a.stock_minimo || 0); return <b style={{ color: d <= 0 ? "#c62828" : "#2e7d32" }}>{d > 0 ? `+${d}` : d}</b>; }, align: "right" },
-    { titulo: "Estado", ver: (a) => <Estado e={a.estado} /> }, { titulo: "Observación", ver: (a) => a.observacion }, { titulo: "Fecha Alerta", ver: (a) => String(a.fecha_alerta ?? "").slice(0, 16) },
+    { titulo: "Estado", ver: (a) => <Estado e={a.estado} /> }, { titulo: "Observación", ver: (a) => a.observacion }, { titulo: "Fecha Alerta", ver: (a) => hora(a.fecha_alerta) },
     { titulo: "", ver: (a) => a.estado === "ACTIVA" && <button onClick={() => setDlg({ titulo: "Resolver alerta", campos: [{ k: "obs", label: "Observación" }], ok: (v) => api(`/api/alertas-inventario/${a.id}/resolver`, "POST", { observacion: v.obs }) })}>Resolver</button> },
   ];
   const colsL: Col<any>[] = [

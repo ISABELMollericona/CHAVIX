@@ -11,11 +11,12 @@ function Inner() {
   const [rows, setRows] = useState<any[] | null>(null); const [tot, setTot] = useState({ bs: 0, sus: 0 }); const [buscar, setBuscar] = useState("");
   const [conceptos, setConceptos] = useState<any[]>([]); const [usuarios, setUsuarios] = useState<{ id: any; nombre: string }[]>([]);
   const [open, setOpen] = useState(false); const [concepto, setConcepto] = useState<string | null>(null); const [form, setForm] = useState<any>(VACIO); const [busy, setBusy] = useState(false);
-  const cargar = useCallback(async (b = buscar) => { const d = await api("/api/finanzas/pagos/compras?buscar=" + encodeURIComponent(b)); setRows(d.pagos?.data || []); setTot({ bs: d.total_bs || 0, sus: d.total_sus || 0 }); }, [buscar]);
+  const [pag, setPag] = useState({ actual: 1, ultima: 1 });
+  const cargar = useCallback(async (b = buscar, page = 1) => { const d = await api(`/api/finanzas/pagos/compras?page=${page}&buscar=` + encodeURIComponent(b)); setRows(d.pagos?.data || []); setPag({ actual: d.pagos?.current_page || 1, ultima: d.pagos?.last_page || 1 }); setTot({ bs: d.total_bs || 0, sus: d.total_sus || 0 }); }, [buscar]);
   const cargarConceptos = () => api("/api/finanzas/pagos/conceptos").then((d) => Array.isArray(d) && setConceptos(d));
   useEffect(() => {
     cargar(); cargarConceptos();
-    api("/api/usuarios-roles/usuarios").then((d) => { const l = Array.isArray(d) ? d : d.usuarios || d.data || []; setUsuarios(l.map((u: any, i: number) => ({ id: u.id ?? `i${i}`, nombre: u.nombre || u.name || "" }))); }).catch(() => {});
+    api("/api/finanzas/pagos/responsables").then((d) => Array.isArray(d) && setUsuarios(d)).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const set = (k: string) => (e: any) => setForm({ ...form, [k]: e.target.value });
@@ -48,7 +49,10 @@ function Inner() {
       <div className="fz-card"><div className="fz-card-head"><span><i className="fas fa-list" /> Pagos Registrados</span><span>{rows === null ? "Calculando totales…" : <>Total Bs: {fmt(tot.bs)} · Total $us: {fmt(tot.sus)}</>}</span></div>
         <div style={{ overflowX: "auto" }}><JTabla clave="finanzas_pagos" vacio={rows === null ? "CARGANDO..." : "SIN REGISTROS"} cols={[{ titulo: "#", w: 50 }, { titulo: "Fecha", w: 100 }, { titulo: "Nro. Doc.", w: 110 }, { titulo: "Pagar a" }, { titulo: "Concepto" }, { titulo: "Glosa" }, { titulo: "Responsable" }, { titulo: "Total Bs", w: 100, align: "right" }, { titulo: "Total $us", w: 100, align: "right" }, { titulo: "", w: 160 }]}
           rows={(rows ?? []).map((p, i) => [i + 1, p.fecha, p.nro_documento || "—", p.pagar_a, p.concepto?.nombre || p.concepto_texto ? <span key="c" className="fz-badge">{p.concepto?.nombre || p.concepto_texto}</span> : "—", p.glosa || "—", p.responsable || "—", <b key="b">{fmt(p.total_bs)}</b>, fmt(p.total_sus),
-            <span key="ac"><a className="fz-btn sm" style={{ textDecoration: "none" }} target="_blank" href={`/finanzas/imprimir/pago/${p.id}`}>Imprimir</a> <button className="fz-btn sm sec" onClick={() => anular(p.id)}>Anular</button></span>])} /></div></div>
+            <span key="ac"><a className="fz-btn sm" style={{ textDecoration: "none" }} target="_blank" href={`/finanzas/imprimir/pago/${p.id}`}>Imprimir</a> <button className="fz-btn sm sec" onClick={() => anular(p.id)}>Anular</button></span>])} /></div>
+        {pag.ultima > 1 && <div style={{ display: "flex", gap: 10, justifyContent: "center", alignItems: "center", padding: 10 }}>
+          <button className="fz-btn sm" disabled={pag.actual <= 1} onClick={() => cargar(buscar, pag.actual - 1)}>Anterior</button><span>Página {pag.actual} de {pag.ultima}</span>
+          <button className="fz-btn sm" disabled={pag.actual >= pag.ultima} onClick={() => cargar(buscar, pag.actual + 1)}>Siguiente</button></div>}</div>
       {open && <Modal titulo="Nuevo pago" icono="fa-dollar-sign" ancho={520} onClose={() => setOpen(false)}
         pie={<button className="fz-btn" style={{ width: "100%" }} disabled={busy} onClick={guardar}><i className="fas fa-check" /> {busy ? "Guardando..." : "Aceptar"}</button>}>
         <div className="fz-row"><div className="f"><label>Fecha *</label><input type="date" value={form.fecha} onChange={set("fecha")} /></div><div className="f"><label>Nro. Documento:</label><input maxLength={100} value={form.nro_documento} onChange={set("nro_documento")} /></div></div>

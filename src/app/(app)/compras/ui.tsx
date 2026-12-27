@@ -158,7 +158,7 @@ export function useBorrador<T>(key: string, valor: T, vacio: (v: T) => boolean, 
             </span>
           </div>
         )}
-        {badge && <div className="cz-badge" style={{ position: "fixed", bottom: 20, right: 20, background: "#4CAF50", color: "#fff", padding: "12px 16px", borderRadius: 4, zIndex: 9999, fontWeight: 600, fontSize: "0.85rem" }}>Guardado en borrador</div>}
+        {badge && <div className="cz-badge" style={{ position: "fixed", bottom: 20, right: 20, background: "#4CAF50", color: "#fff", padding: "12px 16px", borderRadius: 4, zIndex: 9999, fontWeight: 600, fontSize: "0.85rem", pointerEvents: "none" }}>Guardado en borrador</div>}
       </>
     ),
   };

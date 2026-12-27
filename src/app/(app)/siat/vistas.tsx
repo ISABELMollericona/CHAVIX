@@ -30,19 +30,21 @@ export function Homologacion() {
   const [msg, setMsg] = React.useState(""); const [cargando, setCargando] = React.useState(true);
   const [sinc, setSinc] = React.useState(false);
   const cargar = React.useCallback(async () => {
-    setCargando(true);
     const r = await api("/api/siat/productos-servicios/homologacion");
     setRows(r.data?.data ?? []); setMsg(err(r)); setCargando(false);
   }, []);
-  const catalogo = React.useCallback(() => api("/api/siat/productos-servicios?buscar=").then((r) => setCat(r.data?.data ?? [])), []);
+  // El API devuelve como máximo 200 códigos: al escribir se vuelve a buscar en todo el catálogo.
+  const [busca, setBusca] = React.useState("");
+  const catalogo = React.useCallback(() => api(`/api/siat/productos-servicios?buscar=${encodeURIComponent(busca)}`).then((r) => setCat(r.data?.data ?? [])), [busca]);
   React.useEffect(() => { void cargar(); }, [cargar]);
-  React.useEffect(() => { void catalogo(); }, [catalogo]);
+  React.useEffect(() => { const t = setTimeout(() => void catalogo(), 300); return () => clearTimeout(t); }, [catalogo]);
   const con = rows.filter((r) => r.codigo_producto_sin).length;
   const vis = rows.filter((r) => (filtro === "con" ? r.codigo_producto_sin : filtro === "sin" ? !r.codigo_producto_sin : true) &&
-    (!q || `${r.nombre_generico} ${r.nombre_comercial} ${r.codigo}`.toLowerCase().includes(q.toLowerCase())));
+    (!q || `${r.nombre_generico ?? ""} ${r.nombre_comercial ?? ""} ${r.codigo ?? ""}`.toLowerCase().includes(q.toLowerCase())));
   const guardar = async (id: number, codigo: string | null) => {
     const r = await api("/api/siat/productos-servicios", "POST", { id_producto: id, codigo_producto_sin: codigo });
-    setMsg(r.ok ? (codigo ? "Código SIAT guardado" : "Código SIAT quitado") : err(r)); if (r.ok) { setEdit((e) => { const n = { ...e }; delete n[id]; return n; }); await cargar(); }
+    if (r.ok) { setEdit((e) => { const n = { ...e }; delete n[id]; return n; }); await cargar(); }
+    setMsg(r.ok ? (codigo ? "Código SIAT guardado" : "Código SIAT quitado") : err(r)); // después de cargar(), que limpia el mensaje
   };
   const sincronizar = async () => {
     setSinc(true); setMsg("Sincronizando catálogos con SIAT…");
@@ -63,15 +65,15 @@ export function Homologacion() {
       {cargando ? <div>Cargando productos…</div> : (
         // Tabla HTML normal: la compartida (jspreadsheet) no conserva el valor ni el evento de un <input> dentro de una celda.
         <div style={{ overflow: "auto", maxHeight: "65vh" }}>
-          <table className="table table-sm" style={{ width: "100%", fontSize: 12.5 }}>
+          <table className="table table-sm st-fichas" style={{ width: "100%", fontSize: 12.5 }}>
             <thead><tr><th>Nombre genérico</th><th>Nombre comercial</th><th>Cód. interno</th><th>Código SIAT actual</th><th>Asignar código SIN</th><th /></tr></thead>
             <tbody>
               {!vis.length && <tr><td colSpan={6}>Sin registros.</td></tr>}
               {vis.map((r) => (
                 <tr key={r.id}>
-                  <td>{r.nombre_generico ?? ""}</td><td>{r.nombre_comercial ?? ""}</td><td>{r.codigo}</td><td>{r.codigo_producto_sin || "SIN ASIGNAR"}</td>
-                  <td><input list="cat-sin" className="st-campo" style={{ width: 130 }} maxLength={20} inputMode="numeric" aria-label={`Código SIN para ${r.nombre_comercial || r.nombre_generico || r.codigo}`}
-                    value={edit[r.id] ?? ""} placeholder="código" onChange={(e) => setEdit({ ...edit, [r.id]: e.target.value })} /></td>
+                  <td data-t="Genérico">{r.nombre_generico ?? ""}</td><td data-t="Comercial">{r.nombre_comercial ?? ""}</td><td data-t="Cód. interno">{r.codigo}</td><td data-t="Código SIAT">{r.codigo_producto_sin || "SIN ASIGNAR"}</td>
+                  <td><input list="cat-sin" className="st-campo" style={{ width: 130 }} maxLength={100} aria-label={`Código SIN para ${r.nombre_comercial || r.nombre_generico || r.codigo}`}
+                    value={edit[r.id] ?? ""} placeholder="código" onChange={(e) => { setEdit({ ...edit, [r.id]: e.target.value }); setBusca(e.target.value.trim()); }} /></td>
                   <td style={{ whiteSpace: "nowrap" }}><button type="button" disabled={!edit[r.id]?.trim()} className="st-btn chico" onClick={() => guardar(r.id, edit[r.id].trim())}>Guardar</button>{" "}
                     {r.codigo_producto_sin && <button type="button" title="Quitar código" aria-label="Quitar código" className="st-btn chico rojo" onClick={async () => await confirm("¿Quitar el código SIAT de este producto?") && guardar(r.id, null)}>✕</button>}</td>
                 </tr>))}
@@ -89,7 +91,14 @@ export function Inspector() {
   const [estado, setEstado] = React.useState(""); const [buscar, setBuscar] = React.useState("");
   const [det, setDet] = React.useState<any>(null); const [tab, setTab] = React.useState("xml");
   const [ver, setVer] = React.useState(false); const [pv, setPv] = React.useState("envelope");
-  const cargar = React.useCallback(async () => { const r = await api(`/api/siat/inspector?estado=${estado}&buscar=${encodeURIComponent(buscar)}`); setD(r.data); setMsg(err(r)); }, [estado, buscar]);
+  const turno = React.useRef(0); // al teclear en el buscador, una respuesta atrasada no debe pisar a la más nueva
+  const cargar = React.useCallback(async () => {
+    const n = ++turno.current;
+    const r = await api(`/api/siat/inspector?estado=${estado}&buscar=${encodeURIComponent(buscar)}`);
+    if (n !== turno.current) return;
+    if (r.ok) setD(r.data); // con error se conserva lo último cargado
+    setMsg(err(r));
+  }, [estado, buscar]);
   React.useEffect(() => { void cargar(); if (!auto) return; const t = setInterval(cargar, 15000); return () => clearInterval(t); }, [cargar, auto]);
   const abrir = async (id: number) => { setTab("xml"); const r = await api(`/api/siat/inspector/${id}`); if (r.data?.factura) setDet(r.data.factura); else setMsg(err(r)); };
   const cerrar = React.useCallback(() => setDet(null), []);
@@ -124,12 +133,13 @@ export function Inspector() {
         </div>}
       </div>
       <div className="st-barra">
-        <select className="st-campo" value={estado} onChange={(e) => setEstado(e.target.value)}><option value="">Todos los estados</option><option value="ENVIADA">Enviada</option><option value="PENDIENTE">Pendiente</option><option value="EN_PAQUETE">En Paquete</option><option value="RECHAZADA">Rechazada</option><option value="VALIDADA">Validada</option><option value="ERROR">Con Error</option></select>
+        <select className="st-campo" value={estado} onChange={(e) => setEstado(e.target.value)}><option value="">Todos los estados</option><option value="ENVIADA">Enviada</option><option value="PENDIENTE">Pendiente</option><option value="EN_PAQUETE">En Paquete</option><option value="RECHAZADA">Rechazada</option><option value="VALIDADA">Validada</option><option value="OBSERVADA">Observada</option><option value="ANULADA">Anulada</option><option value="REVERTIDA">Revertida</option><option value="ERROR">Con Error</option></select>
         <input className="st-campo" placeholder="CUF o ID de factura" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
       </div>
       <Tabla cols={["ID", "Factura", "CUF", "Estado", "Recepción", "Envío", "Intentos", "Error", ""]}
         rows={(d?.facturas ?? []).map((f: any) => [f.id, f.id_factura, String(f.cuf ?? "").slice(0, 20) + "…", <Estado key="e" v={f.estado_siat} />, f.numero_recepcion ?? "", fecha(f.fecha_envio_siat), f.intentos_envio ?? 0, String(f.mensaje_error ?? "").slice(0, 80),
           <button type="button" key="v" className="st-btn chico" onClick={() => abrir(Number(f.id))}><Icono i="eye" />Ver</button>])} />
+      {d?.facturas?.length === 0 && <div>No hay envíos con ese filtro.</div>}
       {det && (
         <Modal titulo={`Detalle factura SIAT ${det.numero_factura ?? "#" + det.id_factura}`} ancho={860} onClose={cerrar}>
           <Pestanas lista={[["xml", "XML Enviado"], ["soap", "Qué se envió"], ["resp", "Respuesta SIAT"], ["tl", "Timeline"]]} activa={tab} onChange={setTab} />
@@ -144,7 +154,8 @@ export function Inspector() {
 
 export function Masiva() {
   const [pend, setPend] = React.useState<any[]>([]); const [lotes, setLotes] = React.useState<any[]>([]);
-  const [msg, setMsg] = React.useState(""); const [tab, setTab] = React.useState<"pend" | "lotes">("pend");
+  const [aviso, setAviso] = React.useState({ t: "", e: false }); const [tab, setTab] = React.useState<"pend" | "lotes">("pend");
+  const setMsg = React.useCallback((t: string, e = true) => setAviso({ t, e }), []);
   const [cufd, setCufd] = React.useState<any>(null);
   const [envio, setEnvio] = React.useState(false); const [f, setF] = React.useState({ sector: "1", pv: "0", cantidad: "500" });
   const [busy, setBusy] = React.useState(false);
@@ -152,34 +163,36 @@ export function Masiva() {
   const cargar = React.useCallback(async () => {
     const [p, l, s] = await Promise.all([api("/api/siat/masiva/pendientes"), api("/api/siat/masiva/lotes"), api("/api/siat/panel")]);
     setPend(p.data?.data ?? []); setLotes(l.data?.data ?? []); setCufd(s.data?.cufd ?? null); setMsg(err(p) || err(l));
-  }, []);
+  }, [setMsg]);
   React.useEffect(() => { void cargar(); }, [cargar]);
+  // Al abrir el envío, sector y punto de venta salen de la primera factura pendiente
+  const abrirEnvio = () => { if (pend[0]) setF((x) => ({ ...x, sector: String(pend[0].codigo_documento_sector ?? 1), pv: String(pend[0].codigo_punto_venta ?? 0) })); setEnvio(true); };
   const cerrarEnvio = React.useCallback(() => setEnvio(false), []);
   const cerrarDet = React.useCallback(() => setDet(null), []);
   const elegidas = pend.filter((r) => Number(r.codigo_documento_sector ?? 1) === Number(f.sector) && Number(r.codigo_punto_venta ?? 0) === Number(f.pv))
     .slice(0, Math.max(0, Math.min(500, Number(f.cantidad) || 0))).map((r) => Number(r.id_factura));
   const ver = async (id: number) => { setDt("params"); const r = await api(`/api/siat/masiva/detalle/${id}`); if (r.data?.lote) setDet(r.data); else setMsg(err(r)); };
   const enviar = async () => {
-    setBusy(true); setMsg("Enviando lote a SIAT…");
+    setBusy(true); setMsg("Enviando lote a SIAT…", false);
     const r = await api("/api/siat/masiva/enviar", "POST", { ids: elegidas, sector: Number(f.sector), pv: Number(f.pv) });
-    setBusy(false); setEnvio(false); await cargar(); setMsg(r.data?.message ?? r.data?.mensaje ?? r.data?.error ?? (r.ok ? "Lote enviado" : err(r)));
+    setBusy(false); setEnvio(false); await cargar(); setMsg(r.data?.message ?? r.data?.mensaje ?? r.data?.error ?? (r.ok ? "Lote enviado" : err(r)), !r.ok || r.data?.success === false);
     if (r.data?.id_paquete) await ver(Number(r.data.id_paquete));
   };
   const validar = async (id: number) => {
     if (!await confirm(`¿Validar recepción del lote #${id} en SIAT? (puede tardar hasta 2 minutos)`)) return;
-    const r = await api(`/api/siat/masiva/validar/${id}`, "POST"); await cargar(); setMsg(r.data?.message ?? r.data?.mensaje ?? r.data?.error ?? (r.ok ? "Validación solicitada" : err(r)));
+    const r = await api(`/api/siat/masiva/validar/${id}`, "POST"); await cargar(); setMsg(r.data?.message ?? r.data?.mensaje ?? r.data?.error ?? (r.ok ? (r.data?.success ? "Lote validado por SIAT" : "Validación solicitada") : err(r)), !r.ok || r.data?.success === false);
   };
   const l = det?.lote;
   return (
     <Marco icono="layer-group" titulo="Emisión masiva SIAT — Computarizada en línea"
-      acciones={<button type="button" className="st-btn" title="Enviar lote de facturas pendientes al SIAT por emisión masiva" onClick={() => setEnvio(true)}><Icono i="paper-plane" />Enviar lote masivo</button>} sub={cufd ? `CUFD activo (vence ${cufd.fecha_vigencia}): ${String(cufd.codigo).slice(0, 24)}…` : "Sin CUFD activo"}>
+      acciones={<button type="button" className="st-btn" title="Enviar lote de facturas pendientes al SIAT por emisión masiva" onClick={abrirEnvio}><Icono i="paper-plane" />Enviar lote masivo</button>} sub={cufd ? `CUFD activo (vence ${cufd.fecha_vigencia}): ${String(cufd.codigo).slice(0, 24)}…` : "Sin CUFD activo"}>
       <Stats lista={[["Pendientes", pend.length], ["Lotes", lotes.length], ["Validados", lotes.filter((x) => x.estado_paquete === "validado").length], ["Con error", lotes.filter((x) => ["rechazado", "observado", "error"].includes(x.estado_paquete)).length]]} />
       <div className="st-barra">
         <button type="button" className={`st-tab${tab === "pend" ? " on" : ""}`} onClick={() => setTab("pend")}><Icono i="hourglass-half" />Facturas pendientes ({pend.length})</button>
         <button type="button" className={`st-tab${tab === "lotes" ? " on" : ""}`} onClick={() => setTab("lotes")}><Icono i="inbox" />Historial de lotes ({lotes.length})</button>
         <button type="button" className="st-btn claro chico" style={{ marginLeft: "auto" }} onClick={cargar}><Icono i="rotate-right" />Refrescar</button>
       </div>
-      <Msg m={msg} err />
+      <Msg m={aviso.t} err={aviso.e} />
       {tab === "pend" ? (pend.length ? <Tabla cols={["ID", "Factura", "CUF", "Sector", "PV", "Estado"]} rows={pend.map((r) => [r.id, r.id_factura, String(r.cuf ?? "").slice(0, 16) + "…", r.codigo_documento_sector ?? 1, r.codigo_punto_venta ?? 0, <Estado key="e" v={r.estado_general} />])} /> : <div>Sin facturas pendientes.</div>)
         : <Tabla cols={["ID", "Facturas", "Estado", "Recepción", "Creado", ""]} rows={lotes.map((r) => [r.id, r.cantidad_facturas, <Estado key="e" v={r.estado_paquete} />, r.codigo_recepcion ?? "", fecha(r.created_at),
           <span key="a"><button type="button" className="st-btn chico" onClick={() => ver(Number(r.id))}><Icono i="terminal" />Ver</button>{" "}
@@ -195,9 +208,10 @@ export function Masiva() {
       {det && (
         <Modal titulo={`Lote masivo #${l.id}`} ancho={860} onClose={cerrarDet}>
           <Pestanas lista={[["params", "Parámetros"], ["response", "XML Response"], ["parsed", "Respuesta"], ["facturas", "Facturas XML"]]} activa={dt} onChange={setDt} />
-          {dt === "params" && <Codigo texto={json({ codigoDocumentoSector: l.codigo_documento_sector, codigoPuntoVenta: l.codigo_punto_venta, codigoEmision: 3, tipoFacturaDocumento: l.tipo_factura_documento, cantidadFacturas: l.cantidad_facturas, hashArchivo: l.hash_paquete, cuis: l.cuis_paquete, cufd: l.cufd_paquete, fechaEnvio: l.fecha_envio })} />}
+          {dt === "params" && <Codigo texto={json({ codigoDocumentoSector: l.codigo_documento_sector, codigoPuntoVenta: l.codigo_punto_venta, codigoEmision: 3, tipoFacturaDocumento: l.tipo_factura_documento, cantidadFacturas: l.cantidad_facturas, hashArchivo: l.hash_paquete, cuis: l.cuis_paquete, cufd: l.cufd_paquete, fechaEnvio: l.fecha_envio ?? l.respuesta_siat?.fecha_envio_real ?? null })} />}
           {dt === "response" && <Codigo texto={json(l.respuesta_siat)} />}
           {dt === "parsed" && <ul><li>Estado: {l.estado_paquete}</li><li>Código de recepción: {l.codigo_recepcion ?? "—"}</li><li>Procesadas: {l.cantidad_procesadas ?? 0} · Exitosas: {l.cantidad_exitosas ?? 0} · Rechazadas: {l.cantidad_rechazadas ?? 0}</li><li>Error: {l.mensaje_error ?? "—"}</li></ul>}
+          {dt === "facturas" && !det.facturas.length && <p>Este lote no conserva los XML de sus facturas (lote anterior, o rechazado y devuelto a pendientes).</p>}
           {dt === "facturas" && det.facturas.map((x: any) => <details key={x.id} style={{ marginBottom: 6 }}><summary style={{ cursor: "pointer" }}>Factura #{x.id_factura} · {x.estado_siat ?? "—"}</summary><Codigo texto={x.xml_generado ?? ""} /></details>)}
         </Modal>)}
     </Marco>

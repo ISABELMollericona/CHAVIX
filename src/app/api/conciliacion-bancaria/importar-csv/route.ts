@@ -16,10 +16,11 @@ function csv(texto: string): string[][] {
   return filas;
 }
 function fecha(s: string): string {
-  const m = s.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-  const d = new Date(s); if (isNaN(+d)) throw new Error("Fecha inválida: " + s);
-  return d.toISOString().slice(0, 10);
+  const t = s.trim(), dmy = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  const iso = dmy ? `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}` : t;
+  const d = new Date(iso + "T00:00:00Z");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || isNaN(+d) || d.toISOString().slice(0, 10) !== iso) throw new Error(`Fecha inválida: "${t}" (use DD/MM/AAAA o AAAA-MM-DD)`);
+  return iso;
 }
 
 export const POST = (req: Request) => conAcceso("finanzas_conciliacion_bancaria", "crear", async ({ usuario }) => {
@@ -42,7 +43,8 @@ export const POST = (req: Request) => conAcceso("finanzas_conciliacion_bancaria"
     await db.insert(movimientosBancarios).values(nuevos); // una sola sentencia: es atómica
     const contador = nuevos.length;
     await registrarAuditoria({ idUsuario: usuario.id, modulo: "finanzas", tabla: "movimientos_bancarios", registroId: 0, accion: "CREATE", despues: { operacion: "IMPORTAR_CSV", cuenta, contador }, req });
-    return json({ success: true, mensaje: `Se importaron ${contador} movimientos`, contador });
+    const fechas = nuevos.map((x) => x.fechaMovimiento).sort();
+    return json({ success: true, mensaje: `Se importaron ${contador} movimientos`, contador, desde: fechas[0], hasta: fechas[contador - 1] });
   } catch (e) { const base = mensajeBase(e);
     return err("No se importó ningún movimiento. " + (base ?? (e instanceof Error && !e.message.startsWith("Failed query") ? e.message : "Revise el archivo")), 422, "error"); }
 });

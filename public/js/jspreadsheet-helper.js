@@ -116,6 +116,7 @@ window.CHAVIXTable = (function () {
             allowRenameColumn: false,
             contextMenu: false,
             columnSorting: true,
+            parseFormulas: (opts.parseFormulas !== false), // false: un texto que empieza con "=" se muestra tal cual
             editable: (opts.editable === true),
             search: (opts.search !== false),
             pagination: opts.pagination ? (opts.pageSize || 20) : false,

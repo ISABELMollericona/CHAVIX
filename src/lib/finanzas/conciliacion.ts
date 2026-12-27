@@ -15,18 +15,24 @@ export { upsert as upsertConciliacion };
 
 /** ReconciliadorBancarioService::reconciliarPeriodo (depósitos↔facturas, retiros↔compras). */
 export async function reconciliarPeriodo(desde: string, hasta: string) {
-  const movs = (await db.execute(sql`SELECT id, monto, tipo, to_char(fecha_movimiento,'YYYY-MM-DD') AS fecha_movimiento FROM movimientos_bancarios
-    WHERE fecha_movimiento BETWEEN ${desde} AND ${hasta} ORDER BY id`)).rows as Mov[];
+  // Los movimientos que ya tienen documento (vinculado a mano o antes) no se vuelven a tocar.
+  const movs = (await db.execute(sql`SELECT id, monto, tipo, to_char(fecha_movimiento,'YYYY-MM-DD') AS fecha_movimiento FROM movimientos_bancarios m
+    WHERE fecha_movimiento BETWEEN ${desde} AND ${hasta}
+    AND NOT EXISTS (SELECT 1 FROM conciliacion_bancaria c WHERE c.id_movimiento_banco = m.id AND (c.id_factura IS NOT NULL OR c.id_compra IS NOT NULL))
+    ORDER BY id`)).rows as Mov[];
   const res = { total_movimientos: 0, conciliados: 0, pendientes: 0, variaciones: 0, detalle: [] as unknown[] };
   for (const m of movs) {
     res.total_movimientos++;
     const monto = Number(m.monto); const dep = m.tipo === "DEPOSITO";
     const tabla = dep ? sql.raw("facturas") : sql.raw("compras");
-    const colM = sql.raw(dep ? "total" : "total_pagar"), colF = sql.raw(dep ? "COALESCE(fecha_emision, fecha)::date" : "fecha_factura::date");
+    const colM = sql.raw(dep ? "total" : "total_pagar"), colF = sql.raw(dep ? "(COALESCE(fecha_emision, fecha) - interval '4 hours')::date" : "fecha_factura::date");
+    // Solo documentos vigentes y que no estén ya vinculados a otro movimiento.
+    const vigente = sql.raw(dep ? "estado = 'EMITIDA' AND NOT EXISTS (SELECT 1 FROM conciliacion_bancaria c WHERE c.id_factura = facturas.id)"
+      : "estado = 'ACTIVO' AND NOT EXISTS (SELECT 1 FROM conciliacion_bancaria c WHERE c.id_compra = compras.id)");
     let ok = false;
     for (const [tol, dias] of [[0, 3], [0.05, 5]] as const) {
       const r = await db.execute(sql`SELECT id, ${colM} AS m FROM ${tabla} WHERE ${colM} >= ${monto * (1 - tol)} AND ${colM} <= ${monto * (1 + tol)}
-        AND ${colF} BETWEEN ${mas(m.fecha_movimiento, -dias)} AND ${mas(m.fecha_movimiento, dias)} LIMIT 1`);
+        AND ${colF} BETWEEN ${mas(m.fecha_movimiento, -dias)} AND ${mas(m.fecha_movimiento, dias)} AND ${vigente} ORDER BY id LIMIT 1`);
       const d = r.rows[0] as { id: number; m: string } | undefined;
       if (!d) continue;
       const dif = tol === 0 ? 0 : Math.round((Number(d.m) - monto) * 100) / 100;

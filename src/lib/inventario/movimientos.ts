@@ -22,7 +22,7 @@ export async function registrarIngreso(u: UsuarioSesion, body: Record<string, un
   if (data.some((p) => p && p.id_movimiento)) throw new HttpError(422, "La edición de ingresos está temporalmente deshabilitada; registre un ajuste.");
 
   data.forEach((p, i) => {
-    const pre = `Error en producto ${i}: `;
+    const pre = `Error en producto ${i + 1}: `;
     if (!p || typeof p !== "object") throw new HttpError(422, `${pre}formato inválido`);
     if (!Number.isInteger(Number(p.id_producto)) || Number(p.id_producto) < 1) throw new HttpError(422, `${pre}El campo id producto es obligatorio.`);
     if (!/^\d+$/.test(String(p.cantidad ?? "")) || Number(p.cantidad) < 1) throw new HttpError(422, `${pre}La cantidad debe ser un entero mayor o igual a 1.`);
@@ -49,7 +49,7 @@ export async function registrarIngreso(u: UsuarioSesion, body: Record<string, un
             lote: p.numero_lote ? { numero_lote: String(p.numero_lote), fecha_vencimiento: String(p.fecha_vencimiento), fecha_fabricacion: (p.fecha_fabricacion as string) ?? null, costo_unitario: (p.costo_unitario as number) ?? null } : undefined,
           });
         } catch (e) {
-          if (e instanceof StockException) throw new StockException(`Error en producto ${i}: ${e.message}`, e.status, e.contexto);
+          if (e instanceof StockException) throw new StockException(`Error en producto ${i + 1}: ${e.message}`, e.status, e.contexto);
           throw e;
         }
       }
@@ -235,18 +235,18 @@ export async function ingresoCompleto(id: number, sucursalId = 1) {
   await requerir(PERMISO_LISTA, "ver");
   const [m] = rows(await db.execute(sql`SELECT m.*, m.fecha_documento::text AS fd, us.nombre AS usuario_nombre FROM movimientos_inventario m LEFT JOIN usuarios us ON us.id = m.id_usuario WHERE m.id = ${id}`));
   if (!m) throw new HttpError(404, "Movimiento no encontrado");
-  let det = rows(await db.execute(sql`SELECT d.id, d.id_producto, p."Nombre_generico", p."Nombre_comercial", d.cantidad, d.numero_lote, d.fecha_vencimiento::text AS fecha_vencimiento,
+  let det = rows(await db.execute(sql`SELECT d.id, d.id_producto, p."Nombre_generico", p."Nombre_comercial", p."Precio_venta" AS precio_venta, d.cantidad, d.numero_lote, d.fecha_vencimiento::text AS fecha_vencimiento,
       l.fecha_vencimiento::text AS lote_fecha_vencimiento, d.costo_unitario, l.numero_lote AS lote_numero
     FROM detalle_movimiento d JOIN productos p ON p.id = d.id_producto LEFT JOIN lotes_medicamentos l ON l.id = d.id_lote
     WHERE d.id_movimiento IN (SELECT o.id FROM movimientos_inventario o JOIN movimientos_inventario b ON b.id = ${id} AND o.created_at = b.created_at AND o.id_usuario = b.id_usuario AND o.tipo = b.tipo AND o.sucursal_id = b.sucursal_id) ORDER BY d.id_movimiento, d.id`));
   if (!det.length && m.id_producto && m.cantidad) {
-    const [p] = rows(await db.execute(sql`SELECT "Nombre_generico", "Nombre_comercial" FROM productos WHERE id = ${m.id_producto}`));
-    det = [{ id: null, id_producto: m.id_producto, Nombre_generico: p?.Nombre_generico, Nombre_comercial: p?.Nombre_comercial, cantidad: m.cantidad, numero_lote: m.numero_lote, fecha_vencimiento: m.fecha_vencimiento_lote, lote_fecha_vencimiento: m.fecha_vencimiento_lote, costo_unitario: m.costo_unitario ?? 0, lote_numero: m.numero_lote }];
+    const [p] = rows(await db.execute(sql`SELECT "Nombre_generico", "Nombre_comercial", "Precio_venta" AS precio_venta FROM productos WHERE id = ${m.id_producto}`));
+    det = [{ id: null, id_producto: m.id_producto, Nombre_generico: p?.Nombre_generico, Nombre_comercial: p?.Nombre_comercial, precio_venta: p?.precio_venta, cantidad: m.cantidad, numero_lote: m.numero_lote, fecha_vencimiento: m.fecha_vencimiento_lote, lote_fecha_vencimiento: m.fecha_vencimiento_lote, costo_unitario: m.costo_unitario ?? 0, lote_numero: m.numero_lote }];
   }
   const detalles = [];
   for (const d of det) {
     const [st] = rows(await db.execute(sql`SELECT cantidad_disponible, stock_total FROM stock WHERE id_producto = ${d.id_producto} AND sucursal_id = ${sucursalId} LIMIT 1`));
-    detalles.push({ id: d.id, id_producto: d.id_producto, nombre_generico: d.Nombre_generico, nombre_comercial: d.Nombre_comercial, cantidad: d.cantidad, precio_unitario: d.costo_unitario,
+    detalles.push({ id: d.id, id_producto: d.id_producto, nombre_generico: d.Nombre_generico, nombre_comercial: d.Nombre_comercial, cantidad: d.cantidad, precio_unitario: d.costo_unitario, precio_venta: d.precio_venta,
       numero_lote: d.numero_lote ?? d.lote_numero, fecha_vencimiento: d.fecha_vencimiento ?? d.lote_fecha_vencimiento ?? m.fecha_vencimiento_lote, existencia: st ? (st.cantidad_disponible ?? st.stock_total ?? 0) : 0 });
   }
   return { id: m.id, tipo: m.tipo, motivo: m.motivo, id_producto: m.id_producto, cantidad: m.cantidad, id_lote: m.id_lote, usuario: m.usuario_nombre ?? null, created_at: m.created_at, fecha_documento: m.fd, documento_referencia: m.documento_referencia, observacion: m.observacion, detalles };
@@ -269,10 +269,11 @@ export async function lotesParaDescarte(sucursalId = 1) {
     WHERE l.estado <> 'DESCARTADO' AND l.cantidad_actual > 0 AND l.sucursal_id = ${sucursalId} AND (l.estado = 'VENCIDO' OR l.fecha_vencimiento <= (now() AT TIME ZONE 'America/La_Paz')::date + 30) ORDER BY l.fecha_vencimiento`));
 }
 
-export async function lotesDisponibles(idProducto: number, sucursalId = 1) {
+/** `vencidos`: incluye los lotes vencidos, para darlos de baja. */
+export async function lotesDisponibles(idProducto: number, sucursalId = 1, vencidos = false) {
   await requerir(PERMISO_LISTA, "ver");
   const r = rows(await db.execute(sql`SELECT id, numero_lote, fecha_vencimiento::text AS fv, cantidad_actual, (fecha_vencimiento - (now() AT TIME ZONE 'America/La_Paz')::date)::int AS dias
-    FROM lotes_medicamentos WHERE id_producto = ${idProducto} AND estado = 'ACTIVO' AND cantidad_actual > 0 AND fecha_vencimiento > (now() AT TIME ZONE 'America/La_Paz')::date AND sucursal_id = ${sucursalId} ORDER BY numero_lote`));
+    FROM lotes_medicamentos WHERE id_producto = ${idProducto} AND (estado = 'ACTIVO' OR (${vencidos}::boolean AND estado = 'VENCIDO')) AND cantidad_actual > 0 AND (${vencidos}::boolean OR fecha_vencimiento > (now() AT TIME ZONE 'America/La_Paz')::date) AND sucursal_id = ${sucursalId} ORDER BY numero_lote`));
   return r.map((l) => ({ id: l.id, id_lote: l.id, id_stock: l.id, numero_lote: l.numero_lote, fecha_vencimiento: l.fv, cantidad_disponible: l.cantidad_actual, dias_para_vencer: l.dias }));
 }
 

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { con } from "@/lib/ventas/api";
 import { q, sql } from "@/lib/siat/db";
+import { vigente } from "@/lib/siat/paquetes";
 import { iniciarEvento } from "@/lib/siat/eventos";
 import { cufdCongelado, estaFueraDeLinea, obtener, simulandoDesconexion } from "@/lib/siat/modo-emision";
 
@@ -37,7 +38,7 @@ export const POST = con("impuestos|ventas_facturacion", "crear", async (a, req) 
   let inicio = b.inicio ? new Date(b.inicio) : null;
   if (!inicio || isNaN(inicio.getTime())) {
     const [p] = await q<{ ini: string | null }>(sql`SELECT min(coalesce(fecha_generacion_cuf, created_at)) AS ini FROM siat_facturas
-      WHERE codigo_emision = 2 AND estado_general = 'pendiente' AND paquete_id IS NULL AND coalesce(codigo_punto_venta, 0) = ${pv}`);
+      WHERE codigo_emision = 2 AND estado_general = 'pendiente' AND paquete_id IS NULL AND ${vigente} AND coalesce(codigo_punto_venta, 0) = ${pv}`);
     const desde = fuera ? await obtener("siat_modo_desde") : "";
     inicio = p?.ini ? new Date(p.ini) : desde ? new Date(desde) : new Date(fin.getTime() - 60_000); // una ventana de duración cero la rechaza el SIN [981]
     if (inicio.getTime() >= fin.getTime()) inicio = new Date(fin.getTime() - 60_000);

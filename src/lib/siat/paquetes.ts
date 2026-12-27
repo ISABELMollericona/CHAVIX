@@ -1,5 +1,5 @@
 /** Contingencia: paquetes (codigoEmision=2, recepcionPaqueteFactura) y masiva (codigoEmision=3). Port de PaqueteService/MasivaService. */
-import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { facturas, siatEventos, siatFacturas, siatPaquetes } from "@/db/schema";
 import { recepcionPaquete, validacionRecepcion } from "./operaciones-soap";
@@ -17,9 +17,12 @@ import { registrarAuditoria } from "@/lib/audit";
 export const MAX_POR_PAQUETE = 500;
 const j = (v: unknown) => JSON.parse(JSON.stringify(v ?? null));
 
+/** Solo cuenta como enviable la fila cuya factura existe y no está anulada: una huérfana dejaba el aviso de "pendientes" para siempre. */
+export const vigente = sql`EXISTS (SELECT 1 FROM facturas f WHERE f.id = siat_facturas.id_factura AND coalesce(f.estado, '') <> 'ANULADA')`;
+
 /** Facturas en contingencia (emitidas fuera de línea) sin paquete. */
 export async function pendientes(sector?: number, pv?: number) {
-  const conds = [eq(siatFacturas.codigoEmision, 2), eq(siatFacturas.estadoGeneral, "pendiente"), isNull(siatFacturas.paqueteId)];
+  const conds = [eq(siatFacturas.codigoEmision, 2), eq(siatFacturas.estadoGeneral, "pendiente"), isNull(siatFacturas.paqueteId), vigente];
   if (sector) conds.push(eq(siatFacturas.codigoDocumentoSector, sector));
   if (pv !== undefined) conds.push(eq(siatFacturas.codigoPuntoVenta, pv));
   return db.select().from(siatFacturas).where(and(...conds)).orderBy(siatFacturas.id);
@@ -85,7 +88,8 @@ export async function validarPaquete(id: number, o: { idUsuario?: number | null;
   if (!paq?.codigoRecepcion) return { success: false as const, error: "El paquete no tiene código de recepción" };
   const cfg = await obtenerConfiguracionCompleta(paq.codigoPuntoVenta ?? 0);
   if (!cfg) return { success: false as const, error: "Sin CUIS/CUFD" };
-  const masiva = o.masiva ?? paq.notas === "masiva";
+  // Los lotes masivos anteriores no llevan notas="masiva": se reconocen porque no tienen evento de contingencia
+  const masiva = o.masiva ?? (paq.notas === "masiva" || (!paq.idEvento && !paq.codigoRecepcionEventoSiat));
   const base = { nit: cfg.nit, cuis: paq.cuisPaquete ?? cfg.cuis, cufd: paq.cufdPaquete ?? cfg.cufd, codigoSucursal: cfg.codigoSucursal, codigoPuntoVenta: paq.codigoPuntoVenta ?? 0,
     codigoDocumentoSector: paq.codigoDocumentoSector ?? 1, codigoEmision: masiva ? siatParams.codigoEmisionMasiva() : siatParams.codigoEmisionPaquete(), tipoFacturaDocumento: paq.tipoFacturaDocumento ?? 1, codigoModalidad: cfg.codigoModalidad };
   let r: any;
@@ -127,6 +131,15 @@ export async function inactivarPaquete(id: number, idUsuario?: number | null) {
 export const listarPaquetes = (limit = 100) => db.select().from(siatPaquetes).where(ne(siatPaquetes.estadoPaquete, "anulado")).orderBy(desc(siatPaquetes.id)).limit(limit);
 export const facturasPaquete = facturasDelPaquete;
 
+/** Facturas de emisión masiva que se pueden (re)enviar: no incluye las de un lote ya recibido por el SIN o enviándose. */
+export async function pendientesMasiva(): Promise<Record<string, any>[]> {
+  const r: any = await db.execute(sql`SELECT sf.* FROM siat_facturas sf LEFT JOIN siat_paquetes p ON p.id = sf.paquete_id
+    WHERE sf.codigo_emision = 3 AND sf.estado_general = 'pendiente'
+      AND (p.id IS NULL OR NOT (p.estado_paquete = 'enviado' OR (p.estado_envio = 'enviando' AND p.updated_at > now() - interval '10 minutes')))
+    ORDER BY sf.id DESC LIMIT ${MAX_POR_PAQUETE}`);
+  return r?.rows ?? r;
+}
+
 /** Emisión masiva (codigoEmision=3): regenera CUF (tipoEmision=3) y XML de facturas pendientes y las envía en un solo archivo. */
 export async function enviarMasiva(idsFactura: number[], o: { sector?: number; pv?: number; idUsuario?: number | null; req?: Request } = {}) {
   const sector = o.sector ?? 1, pv = o.pv ?? 0;
@@ -134,6 +147,9 @@ export async function enviarMasiva(idsFactura: number[], o: { sector?: number; p
   if (idsFactura.length > MAX_POR_PAQUETE) return { success: false as const, error: `Máximo ${MAX_POR_PAQUETE} facturas por envío masivo` };
   const cfg = await obtenerConfiguracionCompleta(pv); const fila = await filaConfig(pv);
   if (!cfg || !fila) return { success: false as const, error: "Sin CUIS/CUFD" };
+  // Solo facturas pendientes: regenerar el CUF de una ya validada o en un lote en curso la duplicaría ante el SIN
+  const libres = new Set((await pendientesMasiva()).map((x) => Number(x.id_factura)));
+  if (idsFactura.some((id) => !libres.has(id))) return { success: false as const, error: "Hay facturas que ya no están pendientes de emisión masiva; pulse Refrescar" };
   const archivos: { nombre: string; contenido: string }[] = [];
   const fecha = new Date(); fecha.setMilliseconds(0);
   for (const id of idsFactura) {

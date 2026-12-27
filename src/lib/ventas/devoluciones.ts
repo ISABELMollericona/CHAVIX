@@ -68,11 +68,11 @@ export async function registrar(d: { id_factura: number; productos: { id_product
   }))).returning();
 }
 
-/** Devolución simple desde historial (un producto, por posición de la línea en la factura). */
+/** Devolución simple desde historial (un producto; `id_detalle` es el id de la línea, como lo entrega /api/facturas/[id]/detalle). */
 export async function registrarSimple(d: { id_factura: number; id_detalle: number; cantidad: number; motivo: string; observaciones?: string }, idUsuario: number) {
   if (!d.id_factura || !d.id_detalle || !(Number.isInteger(d.cantidad) && d.cantidad >= 1) || !d.motivo || d.motivo.length > 255) throw new VentaError("Datos de devolución inválidos.");
   const f = await facturaValida(d.id_factura);
-  const [det] = await db.select().from(detalleFactura).where(eq(detalleFactura.idFactura, f.id)).orderBy(detalleFactura.id).offset(d.id_detalle - 1).limit(1);
+  const [det] = await db.select().from(detalleFactura).where(and(eq(detalleFactura.idFactura, f.id), eq(detalleFactura.id, d.id_detalle))).limit(1);
   if (!det) throw new VentaError("Detalle de factura no encontrado", 404);
   const max = await cantidadDisponibleDevolver(db, f.id, det.idProducto!);
   if (d.cantidad > n(det.cantidad) || d.cantidad > max) throw new VentaError(`Cantidad supera lo disponible para devolver (${Math.min(Math.trunc(n(det.cantidad)), max)})`, 422, "RETURN_QTY_EXCEEDED");

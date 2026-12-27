@@ -863,8 +863,7 @@ $(function(){
                             fin(true, 'Listo: las facturas pendientes se enviaron al SIAT.');
                             return;
                         }
-                        var motivos = ((x.s && x.s.pasos) || []).filter(function(p){ return !p.ok; })
-                            .map(function(p){ return p.titulo + ': ' + p.mensaje; });
+                        var motivos = ((x.s && x.s.pasos) || []).filter(function(p){ return /^(Paquetes nuevos|Envío):/.test(String(p)); });
                         var base = (d && d.error) ? d.error : 'No se pudo enviar el paquete.';
                         var extra = motivos.length ? ' ' + motivos.join(' | ')
                             : (x.s && x.s.success === undefined ? ' Su usuario no tiene permiso para ejecutar el solucionador (Impuestos: editar); pida a un administrador que lo ejecute.' : ' Revise el módulo Solucionador SIAT.');

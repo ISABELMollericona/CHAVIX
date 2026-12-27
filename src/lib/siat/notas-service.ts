@@ -1,5 +1,5 @@
 /** Notas crédito/débito: CRUD local + stock + SIAT (port de NotaCreditoDebitoController). */
-import { and, desc, eq, gte, lte, ne, or, isNull, like, sql as dsql } from "drizzle-orm";
+import { and, desc, eq, gte, lte, ne, or, isNull, like, inArray, sql as dsql } from "drizzle-orm";
 import { db } from "@/db";
 import { notasCreditoDebito as nt, detalleNotasCreditoDebito as dn, detalleFactura, facturas, productos } from "@/db/schema";
 import { dbTx, type Tx } from "@/db/tx";
@@ -90,8 +90,20 @@ const filasDetalle = (idNota: number, arr: Art[], seccion: string) => arr.map((a
   cantidad: String(num(a.cantidad)), unidadMedida: a.unidad_medida ?? "", precioUnitario: String(num(a.precio_unitario)), dtoPorcentaje: String(num(a.dto_porcentaje)), dto: String(num(a.dto)), subTotal: String(num(a.sub_total)),
   vencimiento: a.vencimiento || null, existencia: String(num(a.existencia)) }));
 
+/** Mismos obligatorios que la pantalla (los marcados con *) y coherencia del descuento. */
+function validarCabecera(data: Record<string, any>, dev: Art[]): string | null {
+  const obligatorios = [["nit_ci_cex", "NIT/CI/CEX"], ["nombre_razon_social", "Nombre/Razón Social"], ["factura_no", "Número de Factura"], ["fecha_nota", "Fecha de Nota"]];
+  for (const [k, etiqueta] of obligatorios) if (!String(data[k] ?? "").trim()) return `Falta el campo obligatorio: ${etiqueta}.`;
+  if (!dev.some((d) => num(d.cantidad) > 0)) return "Debe especificar al menos una cantidad en los artículos de devolución.";
+  const descuento = num(data.descuento_devolucion);
+  if (descuento < 0 || descuento > num(data.importe_devolucion)) return "El descuento no puede ser negativo ni mayor que el importe de la devolución.";
+  return null;
+}
+
 export async function guardarNota(data: Record<string, any>, u: { id: number; nombre: string }, req?: Request) {
   const fact: Art[] = data.articulos_factura ?? [], dev: Art[] = data.articulos_devolucion ?? [];
+  const falta = validarCabecera(data, dev);
+  if (falta) return { status: 400, body: { success: false, message: falta } };
   const idFactura = Number(data.id_factura) || null;
   // Sin factura ligada no se mueve stock: solo se comprueba la coherencia del documento.
   if (!idFactura) for (const d of dev) {
@@ -101,8 +113,8 @@ export async function guardarNota(data: Record<string, any>, u: { id: number; no
     if (c > num(o.cantidad)) return { status: 400, body: { success: false, message: `La cantidad devuelta (${c}) de "${d.nombre_comercial}" excede la cantidad original (${num(o.cantidad)}).` } };
   }
   const valores: Record<string, unknown> = {
-    tipo: data.tipo ?? "CREDITO", nitCiCex: data.nit_ci_cex ?? null, nombreRazonSocial: data.nombre_razon_social ?? null, fechaFactura: data.fecha_factura ?? null, facturaNo: data.factura_no ?? null,
-    fechaNota: data.fecha_nota ?? new Date().toISOString().slice(0, 10), notaNo: data.nota_no ?? null, glosaObservacion: data.glosa_observacion ?? null, idFactura, estado: "ACTIVO", idUsuario: u.id,
+    tipo: data.tipo ?? "CREDITO", nitCiCex: data.nit_ci_cex ?? null, nombreRazonSocial: data.nombre_razon_social ?? null, fechaFactura: data.fecha_factura || null, facturaNo: data.factura_no ?? null,
+    fechaNota: data.fecha_nota ?? new Date().toISOString().slice(0, 10), notaNo: data.nota_no || null, glosaObservacion: data.glosa_observacion || null, idFactura, estado: "ACTIVO", idUsuario: u.id,
   };
   for (const k of MONEDAS) valores[camel(k)] = String(num(data[k]));
   // Factura bloqueada, saldo, numeración, documento y stock: todo en una transacción.
@@ -150,6 +162,8 @@ export async function actualizarNota(numero: string, data: Record<string, any>, 
   let [actual] = n === null ? [] : await db.select().from(nt).where(eq(nt.nroNota, n)).limit(1);
   if (!actual) [actual] = await db.select().from(nt).where(eq(nt.notaNo, numero)).limit(1);
   if (!actual) return { status: 404, body: { success: false, message: "Nota no encontrada" } };
+  const falta = validarCabecera(data, dev);
+  if (falta) return { status: 400, body: { success: false, message: falta } };
   try {
     await dbTx().transaction(async (tx) => {
       // mismo orden de bloqueo que al guardar: primero la factura, después la nota
@@ -185,6 +199,8 @@ export async function actualizarNota(numero: string, data: Record<string, any>, 
       const cambios: Record<string, unknown> = { updatedAt: new Date() };
       for (const k of ["nit_ci_cex", "nombre_razon_social", "fecha_factura", "factura_no", "fecha_nota", "nota_no", "glosa_observacion"]) if (data[k] != null && data[k] !== "") cambios[camel(k)] = data[k];
       for (const k of ["importe_factura", "total_factura", "cantidad_factura", "importe_devolucion", "descuento_devolucion", "total_devolucion", "cantidad_devolucion"]) if (data[k] != null) cambios[camel(k)] = String(num(data[k]));
+      // la fecha de factura es opcional: si llega vacía se borra
+      if ("fecha_factura" in data && !data.fecha_factura) cambios.fechaFactura = null;
       await tx.update(nt).set(cambios).where(eq(nt.id, nota.id));
     });
   } catch (e) {
@@ -202,11 +218,15 @@ export async function listarNotas(f: { fecha_inicio?: string; fecha_fin?: string
   if (f.fecha_fin) c.push(lte(nt.fechaNota, f.fecha_fin));
   if (f.buscar) {
     const p = `%${f.buscar}%`;
-    c.push(f.campo === "nit" ? like(nt.nitCiCex, p) : f.campo === "nombre" ? like(nt.nombreRazonSocial, p) : f.campo === "nro_factura" ? like(nt.facturaNo, p) : or(like(dsql`${nt.nroNota}::text`, p), like(nt.notaNo, p))!);
+    c.push(f.campo === "nit" ? like(nt.nitCiCex, p) : f.campo === "nombre" ? dsql`${nt.nombreRazonSocial} ILIKE ${p}` : f.campo === "nro_factura" ? like(nt.facturaNo, p) : or(like(dsql`${nt.nroNota}::text`, p), like(nt.notaNo, p))!);
   }
   const rows = await db.select().from(nt).where(c.length ? and(...c) : undefined).orderBy(desc(nt.fechaNota), desc(nt.id)).limit(100);
+  // Notas antiguas sin total_factura guardado: se toma el de la factura de origen.
+  const ids = rows.filter((n) => !num(n.totalFactura) && n.idFactura).map((n) => n.idFactura as number);
+  const totales = new Map(ids.length ? (await db.select({ id: facturas.id, total: facturas.total }).from(facturas).where(inArray(facturas.id, ids))).map((f) => [f.id, num(f.total)] as const) : []);
   return rows.map((n) => ({ id: n.id, nro_nota: n.nroNota ?? n.notaNo ?? "", nota_no: n.notaNo ?? n.nroNota ?? "", tipo: n.tipo ?? "CREDITO", fecha_nota: n.fechaNota ?? "", factura_no: n.facturaNo ?? "", fecha_factura: n.fechaFactura ?? "",
-    nit_ci_cex: n.nitCiCex ?? "", nit: n.nitCiCex ?? "", nombre_razon_social: n.nombreRazonSocial ?? "", total_devolucion: num(n.totalDevolucion), estado_siat: n.estadoSiat, cuf: n.cuf }));
+    nit_ci_cex: n.nitCiCex ?? "", nit: n.nitCiCex ?? "", nombre_razon_social: n.nombreRazonSocial ?? "", total_devolucion: num(n.totalDevolucion), estado_siat: n.estadoSiat, cuf: n.cuf,
+    total_factura: num(n.totalFactura) || totales.get(n.idFactura ?? 0) || 0, estado: n.estado }));
 }
 
 export async function detalleNota(id: number) {

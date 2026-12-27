@@ -181,7 +181,7 @@
                     </div>
                     <div style="display:flex; flex-direction:column; gap:2px;">
                         <label style="font-size:0.9rem; color:#666; font-weight:500;">Período:</label>
-                        <select id="arqueoPeriodo" style="padding:8px 12px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" onchange="buscarArqueoCierre()">
+                        <select id="arqueoPeriodo" style="padding:8px 12px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" onchange="aplicarPeriodoArqueo()">
                             <option value="personalizado">Personalizado</option>
                             <option value="hoy">Hoy</option>
                             <option value="semana">Esta Semana</option>
@@ -190,11 +190,11 @@
                     </div>
                     <div style="display:flex; flex-direction:column; gap:2px;">
                         <label style="font-size:0.9rem; color:#666; font-weight:500;">Fecha inicial:</label>
-                        <input type="date" id="arqueofechaDesde" style="padding:8px 12px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" onchange="buscarArqueoCierre()">
+                        <input type="date" id="arqueofechaDesde" style="padding:8px 12px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" onchange="document.getElementById('arqueoPeriodo').value='personalizado'; buscarArqueoCierre()">
                     </div>
                     <div style="display:flex; flex-direction:column; gap:2px;">
                         <label style="font-size:0.9rem; color:#666; font-weight:500;">Fecha final:</label>
-                        <input type="date" id="arqueofechaHasta" style="padding:8px 12px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" onchange="buscarArqueoCierre()">
+                        <input type="date" id="arqueofechaHasta" style="padding:8px 12px; border:1px solid #ccc; border-radius:3px; font-size:1rem;" onchange="document.getElementById('arqueoPeriodo').value='personalizado'; buscarArqueoCierre()">
                     </div>
                     <div style="display:flex; flex-direction:column; gap:2px;">
                         <label style="font-size:0.9rem; color:#666; font-weight:500;">Estado</label>
@@ -447,20 +447,31 @@ function buscarRegistroSIAT() {
     
     console.log('URL:', `/api/reportes/ventas/listado?${params}`);
     
-    fetch(`/api/reportes/ventas/listado?${params}`)
-        .then(r => {
-            console.log('Respuesta recibida. Status:', r.status);
-            if (!r.ok) throw new Error(`HTTP ${r.status}`);
-            return r.json();
-        })
-        .then(data => {
-            console.log('Datos recibidos. Facturas:', data.length);
-            renderRegistroSIAT(data);
-        })
+    pedirDatos('siat', `/api/reportes/ventas/listado?${params}`)
+        // Las notas de venta no son facturas: no van al registro de ventas del SIAT.
+        .then(data => renderRegistroSIAT(data.filter(f => !String(f.numero_factura).startsWith('NV-'))))
         .catch(e => {
             console.error('ERROR REGISTRO SIAT:', e);
             document.getElementById('registroSIATContenido').innerHTML = '<p style="color:#c00; text-align:center; padding:20px;"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> Error: ' + e.message + '</p>';
         });
+}
+
+// Pide datos para un panel: descarta respuestas atrasadas (se busca en cada tecla) y neutraliza etiquetas HTML.
+const turnos = {};
+function pedirDatos(panel, url) {
+    const turno = turnos[panel] = (turnos[panel] || 0) + 1;
+    const nunca = new Promise(() => {});
+    return fetch(url).then(r => {
+        if (turno !== turnos[panel]) return nunca;
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text().then(t => turno !== turnos[panel] ? nunca
+            : JSON.parse(t, (k, v) => typeof v === 'string' ? v.replace(/</g, '&lt;').replace(/>/g, '&gt;') : v));
+    });
+}
+
+function filtrarPorTexto(lista, idInput, campos) {
+    const q = (document.getElementById(idInput).value || '').trim().toLowerCase();
+    return q ? lista.filter(x => campos.map(c => x[c] ?? '').join(' ').toLowerCase().includes(q)) : lista;
 }
 
 // ── jspreadsheet: convierte cada <table> generada como string HTML dentro de `cont` en una tabla CHAVIXTable ──
@@ -526,14 +537,13 @@ function renderRegistroSIAT(facturas) {
         totalIEHD += iehd;
         totalIPI += ipi;
         
-        const datetime = new Date(f.fecha_emision);
-        const fecha = datetime.toLocaleDateString('es-BO');
-        const hora = datetime.toLocaleTimeString('es-BO');
+        const fecha = new Date(f.fecha_emision).toLocaleDateString('es-BO');
+        const hora = String(f.fecha_emision).slice(11, 16);
         
         html += `<tr style="border:1px solid #eee; background:#fff;">
-            <td style="padding:6px; border:1px solid #ddd; white-space:nowrap;">${fecha} ${hora.substring(0, 5)}</td>
+            <td style="padding:6px; border:1px solid #ddd; white-space:nowrap;">${fecha} ${hora}</td>
             <td style="padding:6px; border:1px solid #ddd; text-align:center;"><strong>${f.numero_factura || '-'}${anulada ? ' (ANULADA)' : ''}</strong></td>
-            <td style="padding:6px; border:1px solid #ddd; font-size:0.75rem; color:#666;">-----</td>
+            <td style="padding:6px; border:1px solid #ddd; font-size:0.75rem; color:#666; word-break:break-all;">${f.codigo_autorizacion || '-----'}</td>
             <td style="padding:6px; border:1px solid #ddd; text-align:center;">${f.cliente?.nit_ci || '1'}</td>
             <td style="padding:6px; border:1px solid #ddd;">${f.cliente?.nombre || 'CONSUMIDOR FINAL'}</td>
             <td style="padding:6px; border:1px solid #ddd; text-align:right;"><strong>${total.toFixed(2)}</strong></td>
@@ -597,16 +607,8 @@ function renderRegistroSIAT(facturas) {
 
         console.log('URL:', `/api/notas-credito-debito/listar?${params}`);
 
-        fetch(`/api/notas-credito-debito/listar?${params}`)
-            .then(r => {
-                console.log('Respuesta recibida. Status:', r.status);
-                if (!r.ok) throw new Error('Respuesta inválida ' + r.status);
-                return r.json();
-            })
-            .then(data => {
-                console.log('Datos recibidos. Notas:', Array.isArray(data) ? data.length : (data.data ? data.data.length : 'desconocido'));
-                renderNotaDebitoCredito(data);
-            })
+        pedirDatos('notas', `/api/notas-credito-debito/listar?${params}`)
+            .then(data => renderNotaDebitoCredito(filtrarPorTexto(data.data || [], 'notaBuscar', ['nro_nota', 'factura_no', 'nit_ci_cex', 'nombre_razon_social'])))
             .catch(e => {
                 console.error('ERROR NOTA DÉBITO/CRÉDITO:', e);
                 if (elContenido) {
@@ -651,8 +653,9 @@ function renderRegistroSIAT(facturas) {
             const estadoColor = n.tipo === 'CREDITO' ? '#28a745' : '#dc3545';
 
             const totalOriginal = parseFloat(n.total_factura) || 0;
+            const situacion = n.estado_siat || n.estado || 'ACTIVO';
             totalNotas += 1;
-            totalMonto += monto;
+            if (!String(situacion).startsWith('ANULAD')) totalMonto += monto;
 
             const bgColor = idx % 2 === 0 ? '#f9f9f9' : '#fff';
 
@@ -667,7 +670,7 @@ function renderRegistroSIAT(facturas) {
                 <td style="padding:8px; border:1px solid #ddd; font-size:0.75rem;">${fechaFactura}</td>
                 <td style="padding:8px; border:1px solid #ddd; text-align:center;">${n.factura_no || '-'}</td>
                 <td style="padding:8px; border:1px solid #ddd; text-align:right;">${totalOriginal.toFixed(2)}</td>
-                <td style="padding:8px; border:1px solid #ddd; font-size:0.75rem;">${n.estado || 'ACTIVA'}</td>
+                <td style="padding:8px; border:1px solid #ddd; font-size:0.75rem;">${situacion}</td>
             </tr>`;
         });
 
@@ -687,6 +690,19 @@ function renderRegistroSIAT(facturas) {
     }
 
 // ================= ARQUEO/CIERRE DE CAJA =================
+function aplicarPeriodoArqueo() {
+    const periodo = document.getElementById('arqueoPeriodo').value;
+    if (periodo !== 'personalizado') {
+        const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const hoy = new Date(), desde = new Date(hoy);
+        if (periodo === 'semana') desde.setDate(hoy.getDate() - (hoy.getDay() + 6) % 7);
+        if (periodo === 'mes') desde.setDate(1);
+        document.getElementById('arqueofechaDesde').value = iso(desde);
+        document.getElementById('arqueofechaHasta').value = iso(hoy);
+    }
+    buscarArqueoCierre();
+}
+
 function buscarArqueoCierre() {
     console.log('[ARQUEO/CIERRE CAJA] Iniciando búsqueda...');
     
@@ -725,16 +741,8 @@ function buscarArqueoCierre() {
 
     console.log('URL:', `/api/caja/historial?${params}`);
 
-    fetch(`/api/caja/historial?${params}`)
-        .then(r => {
-            console.log('Respuesta recibida. Status:', r.status);
-            if (!r.ok) throw new Error('Respuesta inválida ' + r.status);
-            return r.json();
-        })
-        .then(data => {
-            console.log('Datos de arqueo recibidos. Registros:', Array.isArray(data) ? data.length : (data.data ? data.data.length : 'desconocido'));
-            renderArqueoCierre(data);
-        })
+    pedirDatos('arqueo', `/api/caja/historial?${params}`)
+        .then(data => renderArqueoCierre(filtrarPorTexto(data, 'arqueoBuscar', ['usuario_nombre', 'id', 'observacion_cierre'])))
         .catch(e => {
             console.error('ERROR ARQUEO:', e);
             if (elContenido) {
@@ -814,7 +822,7 @@ function renderArqueoCierre(data) {
             <td style="padding:8px; border:1px solid #ddd; text-align:right; color:${diferenciaColor};"><strong>${diferencia.toFixed(2)}</strong></td>
             <td style="padding:8px; border:1px solid #ddd; font-size:0.75rem;">${a.observacion_cierre || '-'}</td>
             <td style="padding:8px; border:1px solid #ddd; text-align:center;">
-                <button onclick="alert('Ver detalle arqueo #${a.id}')" style="padding:3px 6px; background:#007bff; color:#fff; border:none; border-radius:2px; cursor:pointer; font-size:0.7rem; margin-right:2px;">Ver</button>
+                <button onclick="verArqueo(arqueosData[${idx}])" style="padding:3px 6px; background:#007bff; color:#fff; border:none; border-radius:2px; cursor:pointer; font-size:0.7rem; margin-right:2px;">Ver</button>
                 <button onclick="imprimirArqueo(${a.id}, arqueosData[${idx}])" style="padding:3px 6px; background:#6c757d; color:#fff; border:none; border-radius:2px; cursor:pointer; font-size:0.7rem;">Print</button>
             </td>
         </tr>`;
@@ -858,16 +866,8 @@ function buscarInformeGeneral() {
     
     console.log('URL:', `/api/reportes/ventas/listado?${params}`);
     
-    fetch(`/api/reportes/ventas/listado?${params}`)
-        .then(r => {
-            console.log('Respuesta recibida. Status:', r.status);
-            if (!r.ok) throw new Error(`HTTP ${r.status}`);
-            return r.json();
-        })
-        .then(data => {
-            console.log('Datos recibidos. Facturas:', data.length);
-            renderInformeGeneral(data);
-        })
+    pedirDatos('general', `/api/reportes/ventas/listado?${params}`)
+        .then(renderInformeGeneral)
         .catch(e => {
             console.error('ERROR INFORME GENERAL:', e);
             document.getElementById('infGenContenido').innerHTML = '<p style="color:#c00; text-align:center;"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> Error: ' + e.message + '</p>';
@@ -980,16 +980,8 @@ function buscarInformeDetalle() {
     
     console.log('URL:', `/api/reportes/ventas/listado?${params}`);
     
-    fetch(`/api/reportes/ventas/listado?${params}`)
-        .then(r => {
-            console.log('Respuesta recibida. Status:', r.status);
-            if (!r.ok) throw new Error('Error en la respuesta: ' + r.status);
-            return r.json();
-        })
-        .then(data => {
-            console.log('Datos recibidos. Facturas:', data.length);
-            renderInformeDetalle(data);
-        })
+    pedirDatos('detalle', `/api/reportes/ventas/listado?${params}`)
+        .then(renderInformeDetalle)
         .catch(e => {
             console.error('ERROR INFORME DETALLADO:', e);
             document.getElementById('infDetContenido').innerHTML = '<p style="color:#c00; text-align:center;"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> Error: ' + e.message + '</p>';
@@ -1030,7 +1022,7 @@ function renderInformeDetalle(facturas) {
     let descGlobal = 0, totalCosto = 0;
     facturas.filter(f => f.estado !== 'ANULADA').forEach((f, idxFactura) => {
         descGlobal += parseFloat(f.descuento_global) || 0;
-        totalCosto += parseFloat(f.costo) || 0;
+        totalCosto += (f.detalles || []).reduce((s, d) => s + (parseFloat(d.costo) || 0), 0);
         const fecha = new Date(f.fecha_emision).toLocaleDateString('es-BO');
         
         if (!f.detalles || f.detalles.length === 0) {
@@ -1140,16 +1132,8 @@ function buscarRecord() {
     
     console.log('URL:', `/api/reportes/ventas/resumen?${params}`);
     
-    fetch(`/api/reportes/ventas/resumen?${params}`)
-        .then(r => {
-            console.log('Respuesta recibida. Status:', r.status);
-            if (!r.ok) throw new Error(`HTTP ${r.status}`);
-            return r.json();
-        })
-        .then(data => {
-            console.log('Datos de resumen recibidos:', data);
-            renderRecord(data);
-        })
+    pedirDatos('record', `/api/reportes/ventas/resumen?${params}`)
+        .then(renderRecord)
         .catch(e => {
             console.error('ERROR RÉCORD:', e);
             document.getElementById('recContenido').innerHTML = '<p style="color:#c00; text-align:center;"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> Error: ' + e.message + '</p>';
@@ -1286,10 +1270,25 @@ function renderRecord(data) {
     // "Récord por " section was removed per single-business requirement
     
     html += '</div>';
+    if (!data.ventas_por_dia || !data.ventas_por_dia.length) html = '<p style="padding:20px; text-align:center; color:#999;">No hay ventas para el período seleccionado</p>';
     document.getElementById('recContenido').innerHTML = html; jxConvertirTablas(document.getElementById('recContenido'), 'ventas_record');
 }
 
 // ================= IMPRESIÓN DE ARQUEO =================
+function verArqueo(a) {
+    const bs = v => 'Bs ' + (parseFloat(v) || 0).toFixed(2);
+    const fh = v => v && v !== '-' ? new Date(v).toLocaleString('es-BO') : '-';
+    const resumen = { 'Responsable': a.usuario_nombre || 'N/A', 'Estado': a.estado || '-', 'Apertura': fh(a.fecha_apertura), 'Cierre': fh(a.fecha_cierre) };
+    if (a.observacion_cierre) resumen['Observación'] = a.observacion_cierre;
+    chavixVista.lista({
+        formato: 'letter', titulo: 'Arqueo de Caja #' + a.id, cabeceras: ['Concepto', 'Importe'],
+        filas: [['Monto de apertura', bs(a.monto_apertura)], ['Apertura en efectivo', bs(a.efectivo_apertura)], ['Apertura en banco/QR', bs(a.banco_qr_apertura)],
+                ['Total ventas (' + (parseInt(a.cantidad_ventas) || 0) + ')', bs(a.total_ventas)], ['Total ingresos', bs(a.total_ingresos)], ['Total egresos', bs(a.total_egresos)],
+                ['Total descuentos', bs(a.total_descuentos)], ['Declarado en efectivo', bs(a.efectivo_cierre)], ['Declarado en banco/QR', bs(a.banco_qr_cierre)], ['Total declarado', bs(a.monto_cierre)]],
+        resumen: resumen, barras: [['Diferencia', bs(a.diferencia)]]
+    });
+}
+
 function imprimirArqueo(id, a) {
     if (!a) { alert('Datos del arqueo no disponibles.'); return; }
     chavixInforme(function(formato) {

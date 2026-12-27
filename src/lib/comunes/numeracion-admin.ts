@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { configuraciones } from "@/db/schema";
 import { q, sql } from "@/lib/siat/db";
 import { ambienteActivo } from "@/lib/siat/config";
-import { clave, formatear, numeroDe, ultimo } from "@/lib/siat/numeracion";
+import { clave, enAmbiente, formatear, mayorUsado as mayorUsadoAmb, numeroDe, ultimo } from "@/lib/siat/numeracion";
 
 // Port de NumeracionFacturaService (renumeración) + NumeracionAdminController. Panel oculto: solo admin + acceso avanzado.
 export const FRASE = "RENUMERAR";
@@ -30,15 +30,6 @@ async function ponerCfg(k: string, v: string, grupo: string, desc: string) {
 }
 export async function historialRenumeracion(limite = 50) {
   try { const h = JSON.parse(await leerCfg(CLAVE_HIST, "[]")); return Array.isArray(h) ? h.reverse().slice(0, limite) : []; } catch { return []; }
-}
-
-/** Facturas SIAT (F-…) del ambiente activo: las enviadas a ese ambiente o las que aún no tienen registro SIAT. */
-const enAmbiente = (amb: number) => sql`(EXISTS (SELECT 1 FROM siat_facturas s WHERE s.id_factura = f.id AND s.codigo_ambiente_usado = ${amb})
-  OR NOT EXISTS (SELECT 1 FROM siat_facturas s WHERE s.id_factura = f.id))`;
-
-async function mayorUsadoAmb(amb: number) {
-  const r = await q<{ m: string | null }>(sql`SELECT MAX(regexp_replace(f.numero_factura, '[^0-9]', '', 'g')::bigint)::text AS m FROM facturas f WHERE f.numero_factura ~ '^F-[0-9]+$' AND ${enAmbiente(amb)}`);
-  return Number(r[0]?.m ?? 0);
 }
 
 export type Filtros = { q?: string; estado?: string; estado_siat?: string; desde?: string; hasta?: string; tipo?: string; solo_editables?: boolean; pagina: number; por_pagina: number };
@@ -132,7 +123,9 @@ export async function renumerar(asig: Record<number, number>, usuario: string, m
   for (const id of ids) cambios.push({ id, anterior: por.get(id)!.numero_factura, nuevo: formatear(asig[id]) });
   if (simular) return { ok: true, errores: [], cambios };
 
-  for (const c of cambios) await q(sql`UPDATE facturas SET numero_factura = ${c.nuevo}, updated_at = now() WHERE id = ${c.id}`);
+  // Una sola sentencia: o se renumeran todas o ninguna.
+  await q(sql`UPDATE facturas SET numero_factura = CASE id ${sql.join(cambios.map((c) => sql`WHEN ${c.id} THEN ${c.nuevo}`), sql` `)} END, updated_at = now()
+    WHERE id IN (${sql.join(cambios.map((c) => sql`${c.id}`), sql`, `)})`);
   const max = contadorAlMayor ? await mayorUsadoAmb(amb) : Math.max(...nuevos);
   const act = await ultimo(amb);
   if (contadorAlMayor ? max !== act : max > act) await ponerCfg(clave(amb), String(max), "facturacion", `Último número de factura SIAT usado (ambiente ${amb})`);

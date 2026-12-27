@@ -38,3 +38,9 @@ export * from "./schema/comunes";
 
 // API móvil (tokens, límites, dispositivos)
 export * from "./schema/movil";
+
+// Usuarios en línea y qué están haciendo
+export * from "./schema/presencia";
+
+// Conteo físico y devoluciones a proveedor
+export * from "./schema/operaciones";

@@ -16,6 +16,8 @@ export const RUTAS: Record<string, string> = {
   "/modulo/finanzas_cobros-ingresos": "/finanzas/cobros-ingresos", "/modulo/finanzas_pagos-compras": "/finanzas/pagos-compras",
   "/modulo/finanzas_flujo-caja": "/finanzas/flujo-caja", "/modulo/finanzas_caja-chica": "/finanzas/caja-chica",
   "/modulo/impuestos": "/siat",
+  "/modulo/inventario_conteo": "/inventario/conteo", "/modulo/compras_pedidosugerido": "/compras/pedido-sugerido",
+  "/modulo/compras_devoluciones": "/compras/devoluciones-proveedor", "/modulo/reportes_resumendiario": "/reportes/resumen-diario",
 };
 
 /** Reescribe los href del menú original a las rutas reales. */

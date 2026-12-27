@@ -4,6 +4,7 @@ import ShellScripts from "@/components/legacy/ShellScripts";
 import AlertaCufd from "@/components/comunes/AlertaCufd";
 import SelectorEncabezado from "@/components/comunes/SelectorEncabezado";
 import { sucursalesDelUsuario } from "@/lib/nucleo/sucursal-activa";
+import Presencia from "@/components/comunes/Presencia";
 import { getUsuarioActual } from "@/lib/auth/usuario";
 import { contextoPlantilla } from "@/lib/nucleo/ctx";
 import { reescribirHrefs, rutaOriginal } from "@/lib/nucleo/rutas";
@@ -22,6 +23,7 @@ const CSS = [
 
 function titulo(pathname: string) {
   const seg = pathname.replace(/^\/+/, "").split("/");
+  if (pathname.startsWith("/seguridad/en-linea")) return "Usuarios en línea";
   if (seg[0] === "modulo" && seg[1] && TITULOS.modulos[seg[1] as keyof typeof TITULOS.modulos]) return TITULOS.modulos[seg[1] as keyof typeof TITULOS.modulos];
   if (seg[0] && TITULOS.directas[seg[0] as keyof typeof TITULOS.directas]) return TITULOS.directas[seg[0] as keyof typeof TITULOS.directas];
   return "Panel de gestión";
@@ -32,7 +34,7 @@ async function Shell({ children }: { children: ReactNode }) {
   const usuario = await getUsuarioActual();
   if (!usuario) redirect("/login");
   const base = await contextoPlantilla();
-  const ctx = { ...base, pathname: rutaOriginal(base.pathname ?? "") };
+  const ctx = { ...base, pathname: rutaOriginal(base.pathname ?? ""), flags: { ADMIN: usuario.esAdmin } };
   const rep = { __TITULO__: titulo(ctx.pathname ?? ""), __INICIAL__: usuario.nombre.charAt(0).toUpperCase(), __NOMBRE__: usuario.nombre };
   const aside = reescribirHrefs(renderPlantilla(ASIDE, ctx));
   const sucs = await sucursalesDelUsuario();
@@ -62,6 +64,7 @@ async function Shell({ children }: { children: ReactNode }) {
           {sucs.lista.length > 0 && <SelectorEncabezado lista={sucs.lista} seleccion={sucs.actual} />}
           <div className="CHAVIX-content">
             <ShellScripts />
+            <Presencia />
             {children}
           </div>
         </div>

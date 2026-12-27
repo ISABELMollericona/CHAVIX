@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { and, eq, gt } from "drizzle-orm";
 import { db } from "@/db";
 import { movilTokens } from "@/db/schema";
@@ -6,6 +6,7 @@ import { firmarSesion, COOKIE_SESION } from "@/lib/auth/session";
 import { bearer, dispositivoAutorizado, json, msg, sha256 } from "./base";
 import { getPermisosDeUsuario } from "./permisos";
 import * as h from "./handlers";
+import { desconectar, registrarPresencia } from "@/lib/nucleo/presencia";
 import { guardiaSiat, type Ctx, type CtxPub } from "./handlers";
 
 type Modo = "publico" | "sin-dispositivo" | "normal";
@@ -174,6 +175,30 @@ export const RUTAS: Ruta[] = [
   R("PUT", "proveedores/{id}", { permiso: "compras_proveedores,editar", puente: { web: (p) => `/api/proveedores/${p[0]}` } }),
 ];
 
+// Primer tramo de la URL de la app → nombre que ve el administrador en "Usuarios en línea".
+const SECCIONES: Record<string, string> = {
+  panel: "Inicio", ventas: "Ventas", facturas: "Facturas", productos: "Productos", clientes: "Clientes", caja: "Caja", cotizaciones: "Cotizaciones",
+  notas: "Notas Crédito / Débito", devoluciones: "Devoluciones", compras: "Compras", proveedores: "Proveedores", inventario: "Inventario", lotes: "Lotes",
+  movimientos: "Movimientos de Inventario", traspasos: "Traspasos", alertas: "Alertas", reportes: "Reportes", finanzas: "Finanzas",
+  contabilidad: "Contabilidad", siat: "Facturación SIAT", usuarios: "Usuarios y Roles", roles: "Usuarios y Roles", catalogos: "Catálogos",
+};
+
+function anotarPresencia(req: Request, ruta: string[], idUsuario: number) {
+  const equipo = "movil:" + sha256(req.headers.get("x-device-id") || req.headers.get("user-agent") || "app").slice(0, 32);
+  after(async () => {
+    try {
+      if (ruta[0] === "logout") return await desconectar(idUsuario, equipo);
+      await registrarPresencia({
+        idUsuario, equipo, origen: "movil", ruta: "/" + ruta.join("/"), pantalla: SECCIONES[ruta[0]] ?? "App del celular",
+        detalle: req.method === "GET" ? "Consultando" : "Registrando cambios",
+        ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim(), userAgent: req.headers.get("user-agent"),
+      });
+    } catch (e) {
+      console.warn("movil: no se pudo anotar la presencia", e);
+    }
+  });
+}
+
 async function reenviar(req: Request, c: { id: number; rol: number | null; nombre: string }, pu: NonNullable<Puente>, p: string[]) {
   const url = new URL(req.url);
   const destino = new URL(typeof pu.web === "function" ? pu.web(p) : pu.web, url.origin);
@@ -213,6 +238,7 @@ export async function despachar(req: Request, ruta: string[]): Promise<Response>
     const v = await dispositivoAutorizado(req.headers.get("x-device-id"), pu.usuario.nombre);
     if (!v.ok) return json({ ok: false, code: v.code, message: v.message }, 403);
   }
+  anotarPresencia(req, ruta, pu.usuario.id);
   // middleware permiso:
   if (r.permiso) {
     const [mods, accion] = r.permiso.split(",");

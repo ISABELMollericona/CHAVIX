@@ -18,6 +18,8 @@ export type EntradaVenta = {
   monto_efectivo?: number; monto_qr?: number; monto_tarjeta?: number; monto_transferencia?: number; monto_deposito?: number;
   numero_tarjeta?: string; monto_total_usd?: number; tipo_cambio?: number; fecha_vencimiento?: string | null;
   codigo_excepcion?: number | null; codigo_punto_venta?: number | null;
+  /** Momento real de una nota de venta hecha sin internet (máx. 7 días atrás). */
+  fecha_venta_offline?: string | null;
 };
 
 /** Port de FacturasController::validarPreciosYDescuentosServidor. */
@@ -151,9 +153,14 @@ export async function registrarVenta(e: EntradaVenta, u: { id: number; puedeDesc
         descValor = r2((sub * Math.min(100, descRaw)) / 100); descTipo = "BS";
       }
 
+      // Venta hecha sin internet: la nota de venta conserva la hora en que se cobró.
+      const cuando = new Date(esNota && e.fecha_venta_offline ? e.fecha_venta_offline : Date.now());
+      const antiguedad = Date.now() - cuando.getTime();
+      const fechaVenta = antiguedad >= 0 && antiguedad <= 7 * 86400_000 ? cuando : new Date();
+
       const [f] = await tx.insert(facturas).values({
         idCliente, idUsuario: u.id, idCajaSesion: caja.id, total: String(n(e.total)),
-        estado: esNota ? "EMITIDA" : "PENDIENTE_SIAT", formaPago: formaPagoDe(m), fechaEmision: new Date(), fecha: new Date(),
+        estado: esNota ? "EMITIDA" : "PENDIENTE_SIAT", formaPago: formaPagoDe(m), fechaEmision: fechaVenta, fecha: fechaVenta,
         descuentoTipo: descTipo, descuentoValor: String(descValor),
         montoEfectivo: String(m.ef), montoQr: String(m.qr), montoTarjeta: String(m.ta), montoTransferencia: String(m.tr), montoDeposito: String(m.de),
         codigoMoneda: usd ? 2 : 1, tipoCambio: String(usd ? tc : 1), montoTotalMoneda: String(usd ? r2(n(e.total) / tc) : n(e.total)),

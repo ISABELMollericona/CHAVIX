@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHAVIX · Venta sin internet</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:#f4f6f8;color:#1a2836}
+  header{background:#1a2836;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  header h1{font-size:1.1rem;margin:0;flex:1} header a{color:#fff}
+  #estado{padding:4px 10px;border-radius:12px;font-size:.85rem;font-weight:600}
+  main{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px}
+  @media(max-width:800px){main{grid-template-columns:1fr}}
+  section{background:#fff;border-radius:8px;padding:12px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  h2{font-size:1rem;margin:0 0 8px}
+  input,select,button{font:inherit;padding:8px;border-radius:5px;border:1px solid #ccc}
+  input[type=search]{width:100%} button{border:0;background:#0d6efd;color:#fff;font-weight:600;cursor:pointer}
+  button.gris{background:#546e7a} button.rojo{background:#c62828} button.verde{background:#2e7d32} button:disabled{opacity:.5}
+  .fila{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #eee}
+  .fila>span{flex:1;min-width:0} .fila small{color:#777;display:block}
+  .total{font-size:1.4rem;font-weight:700;text-align:right;margin:10px 0}
+  #aviso{margin:12px 12px 0;padding:10px;border-radius:6px;background:#fff3cd;display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Venta sin internet</h1>
+  <span id="estado"></span>
+  <button class="gris" id="actualizar">Actualizar productos</button>
+  <button class="verde" id="enviar">Enviar pendientes</button>
+  <a href="/modulo/inicio">Volver al sistema</a>
+</header>
+<div id="aviso" role="status"></div>
+<main>
+  <section>
+    <h2>Productos <small id="copia"></small></h2>
+    <input type="search" id="buscar" placeholder="Código de barras o nombre (Enter agrega)" autocomplete="off">
+    <div id="resultados"></div>
+  </section>
+  <section>
+    <h2>Venta</h2>
+    <div id="carrito"></div>
+    <div class="total">Bs <span id="total">0.00</span></div>
+    <div class="fila">
+      <select id="pago"><option value="monto_efectivo">Efectivo</option><option value="monto_qr">QR</option><option value="monto_tarjeta">Tarjeta</option></select>
+      <span></span>
+      <button class="verde" id="cobrar">Guardar venta</button>
+    </div>
+    <p><small>Se registra como nota de venta a Consumidor final. Se envía al sistema cuando vuelva la conexión; necesita una caja abierta.</small></p>
+    <h2>Pendientes de enviar</h2>
+    <div id="pendientes"></div>
+  </section>
+</main>
+<script src="/offline/venta.js"></script>
+</body>
+</html>

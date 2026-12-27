@@ -364,3 +364,11 @@ export async function resumenStock(idProducto: number, sucursalId = 1) {
 export function enTransaccion<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
   return dbTx().transaction(fn);
 }
+
+/** Devolución a proveedor: sale del lote indicado, aunque esté vencido. */
+export async function devolucionProveedorTx(tx: Tx, idProducto: number, cantidad: unknown, idLote: number, o: Opciones) {
+  const c = cantidadValida(cantidad); const s = suc(o);
+  const ctx = await bloquearProducto(tx, idProducto, s);
+  exigirStockTotal(ctx, c);
+  return aplicar(tx, ctx, s, TIPO_SALIDA, c, planSalida(ctx, c, idLote, true), { ...o, subtipo: "DEVOLUCION_PROVEEDOR", motivo: o.motivo ?? "devolucion_proveedor" });
+}

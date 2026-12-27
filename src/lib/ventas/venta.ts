@@ -172,8 +172,10 @@ export async function registrarVenta(e: EntradaVenta, u: { id: number; puedeDesc
         let res;
         try { res = await salidaTx(tx, n(p.id), cant, { ...base, idLote: p.id_lote ?? null }); }
         catch (err) {
-          // Lote insuficiente/no encontrado: SIN LOTE y luego FEFO (equivale al fallback FEFO del original)
-          if (p.id_lote) res = await salidaTx(tx, n(p.id), cant, { ...base, idLote: null }); else throw err;
+          // Lote insuficiente/no encontrado: SIN LOTE y luego FEFO (equivale al fallback FEFO del original).
+          // Un lote vencido elegido a mano no se sustituye en silencio: se rechaza la venta.
+          if (!p.id_lote || (err instanceof Error && err.message.includes("vencido"))) throw err;
+          res = await salidaTx(tx, n(p.id), cant, { ...base, idLote: null });
         }
         const idLote = res.porciones.find((x) => x.id_lote)?.id_lote ?? null;
         const tipo = p.descuento_tipo ?? "BS";
@@ -181,10 +183,10 @@ export async function registrarVenta(e: EntradaVenta, u: { id: number; puedeDesc
         const dv = tipo === "%" ? (bruto * Math.max(0, Math.min(100, n(p.descuento_valor)))) / 100 : Math.max(0, Math.min(bruto, n(p.descuento_valor)));
         const sub = r2(bruto - dv); sumaSub += sub;
         const porLote = res.porciones.find((x) => x.id_lote);
-        let fv: string | null = p.fecha_vencimiento ?? null;
-        if (!fv && idLote) fv = ((await tx.execute(sql`SELECT fecha_vencimiento::text AS f FROM lotes_medicamentos WHERE id = ${idLote}`)) as unknown as { rows: { f: string }[] }).rows[0]?.f ?? null;
+        // El documento registra el lote del que realmente salió el stock, no el que envió el navegador.
+        const fv = idLote ? ((await tx.execute(sql`SELECT fecha_vencimiento::text AS f FROM lotes_medicamentos WHERE id = ${idLote}`)) as unknown as { rows: { f: string }[] }).rows[0]?.f ?? null : null;
         await tx.insert(detalleFactura).values({
-          numeroLote: p.numero_lote ?? (porLote ? porLote.numero_lote : null), fechaVencimiento: fv,
+          numeroLote: porLote?.numero_lote ?? null, fechaVencimiento: fv,
           idFactura: f.id, idProducto: n(p.id), cantidad: String(cant), precioUnitario: String(n(p.precio)), descuentoTipo: tipo, descuentoValor: String(r2(dv)),
           esBonificacion: !!p.es_bonificacion, subtotal: String(sub), idLote, idStockLote: idLote,
         });

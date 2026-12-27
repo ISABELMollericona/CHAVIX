@@ -151,7 +151,6 @@ export default function Pedidos() {
             <button title="Guardar" onClick={guardar} disabled={guardando} style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", fontSize: "1.1rem" }}><i className="fa fa-save" aria-hidden="true" /></button>
             <Menu titulo="Opciones" color="#fff">
               <Link href="/compras/registro" style={item}>Convertir a Compra</Link>
-              <button type="button" style={item} onClick={imprimir}>Imprimir</button>
             </Menu>
           </div>
         </div>

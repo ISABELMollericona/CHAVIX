@@ -176,7 +176,7 @@ export default function Documento({ tipo }: { tipo: "INGRESO" | "SALIDA" }) {
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
             <input ref={barras} placeholder="Código de barras... (F9)" style={{ ...campo, flex: 1 }} onKeyDown={porCodigo} />
             <label style={{ whiteSpace: "nowrap" }}><input type="checkbox" checked={!panel} onChange={(e) => setPanel(!e.target.checked)} /> Ocultar panel</label>
-            <MenuOpciones opciones={[{ texto: "Nuevo registro", accion: nuevo }, { texto: "Guardar", accion: () => void guardar() }, { texto: "Imprimir", accion: imprimir }]} />
+            <MenuOpciones opciones={[{ texto: "Nuevo registro", accion: nuevo }, { texto: "Guardar", accion: () => void guardar() }]} />
           </div>
           {lectura && <div style={{ background: "#fff3cd", border: "1px solid #ffc107", borderRadius: 5, padding: "6px 12px" }}>Documento registrado (solo lectura). Pulse «Nuevo» para registrar otro; las correcciones se hacen con un ajuste.</div>}
           <div style={{ overflow: "auto", maxHeight: "55vh", minHeight: 220, border: "1px solid #ddd", borderRadius: 6 }}>

@@ -103,7 +103,7 @@ ${f.nitInvalido ? '<div class="c"><strong>NIT NO VÁLIDO</strong></div>' : ""}${
 ${esFactura && !doc.rechazada ? `<div class="c" style="font-size:10px"><strong>${LEY}</strong></div>${f.leyendaSeleccionada ? `<div class="c" style="font-size:9px;margin:6px 0"><strong>${esc(f.leyendaSeleccionada)}</strong></div>` : ""}
 <div class="c" style="font-size:9px;font-style:italic;margin:6px 0"><strong>"${doc.fueraDeLinea ? LEY_OFF : LEY_ON}"</strong></div>${qr ? `<div class="c"><img src="${qr}" alt="QR SIAT" style="width:80px;height:80px"></div>` : ""}` : ""}
 ${esFactura && !o.paraPdf ? `<div class="no-print">${bannerSiat(doc)}</div>` : ""}<div class="c" style="font-size:10px;margin:6px 0"><strong>${esc(emp.footer)}</strong></div>
-${o.paraPdf ? "" : `<div class="no-print c"><button onclick="window.print()">Imprimir</button></div><script>if(new URLSearchParams(location.search).get('autoprint')==='1')setTimeout(()=>window.print(),400)</script>`}
+${o.paraPdf ? "" : `<div class="no-print c" id="btn-imprimir"><button onclick="window.print()">Imprimir</button></div><script>if(window.self!==window.top)document.getElementById('btn-imprimir')?.remove();if(new URLSearchParams(location.search).get('autoprint')==='1')setTimeout(()=>window.print(),400)</script>`}
 </body></html>`;
 }
 

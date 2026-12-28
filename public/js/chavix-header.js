@@ -991,19 +991,10 @@ window.chavixVentana = function (titulo, formato) {
                 btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Procesando...';
             }
 
-            // 1) Registrar Evento Significativo
-            fetch('/api/siat/contingencias/registrar-evento', {
+            // El servidor vuelve a mandar cada factura rechazada y responde qué pasó de verdad
+            fetch('/api/siat/contingencias/reenviar-rechazadas', {
                 method: 'POST',
-                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/json' },
-                body: JSON.stringify({ codigo_motivo: 1 })
-            })
-            .then(function(r) { return r.json(); })
-            .then(function(d) {
-                // 2) Generar paquetes y enviar
-                return fetch('/api/siat/contingencias/procesar-pendientes', {
-                    method: 'POST',
-                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
-                });
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
             })
             .then(function(r) { return r.json(); })
             .then(function(d) {
@@ -1021,6 +1012,8 @@ window.chavixVentana = function (titulo, formato) {
                     btn.innerHTML = '<i class="fas fa-exclamation-circle"></i> ' + errMsg;
                     btn.style.background = '#ef4444';
                     btn.style.fontSize = '9px';
+                    btn.style.whiteSpace = 'normal';
+                    alert('No se pudo enviar: ' + errMsg);
                 }
             })
             .catch(function(err) {

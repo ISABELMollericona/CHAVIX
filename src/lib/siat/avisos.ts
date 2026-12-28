@@ -2,11 +2,15 @@ import { q, sql } from "@/lib/siat/db";
 import { vigente } from "@/lib/siat/paquetes";
 import { establecerConfig, obtenerConfig } from "@/lib/nucleo/configuraciones";
 
+/** Rechazadas que siguen sin resolver: no anuladas y sin un envío posterior aceptado. */
+export const rechazadas = sql`estado_siat IN ('RECHAZADA','ERROR','ERROR_CONEXION','VALIDACION_FALLIDA','OBSERVADA') AND paquete_id IS NULL AND ${vigente}
+  AND NOT EXISTS (SELECT 1 FROM siat_facturas ok WHERE ok.id_factura = siat_facturas.id_factura AND ok.estado_siat IN ('ACEPTADA','VALIDADA'))`;
+
 /** Avisos de la campana: cuántos hay de cada tipo y la marca ("último id : cantidad") que identifica lo que se descartó. */
 export async function contarAvisos() {
   const [r] = await q(sql`SELECT
     (SELECT concat(coalesce(max(id),0), ':', count(*)) FROM siat_facturas WHERE codigo_emision = 2 AND estado_general = 'pendiente' AND paquete_id IS NULL AND ${vigente}) AS facturas_pendientes,
-    (SELECT concat(coalesce(max(id),0), ':', count(*)) FROM siat_facturas WHERE estado_siat IN ('RECHAZADA','ERROR','ERROR_CONEXION','VALIDACION_FALLIDA','OBSERVADA') AND paquete_id IS NULL) AS facturas_rechazadas,
+    (SELECT concat(coalesce(max(id),0), ':', count(*)) FROM siat_facturas WHERE ${rechazadas}) AS facturas_rechazadas,
     (SELECT concat(coalesce(max(id),0), ':', count(*)) FROM siat_paquetes WHERE estado_paquete IN ('pendiente','generado')) AS paquetes_pendientes,
     (SELECT concat(coalesce(max(id),0), ':', count(*)) FROM siat_paquetes WHERE estado_paquete = 'error') AS paquetes_error`);
   const marcas = r as Record<string, string>;

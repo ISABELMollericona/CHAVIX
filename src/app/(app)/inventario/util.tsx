@@ -37,12 +37,14 @@ const item = { display: "block", width: "100%", textAlign: "left", background: "
 
 export function MenuOpciones({ opciones }: { opciones: Opcion[] }) {
   const [abierto, setAbierto] = useState(false);
+  // En el celular el botón puede quedar a la izquierda: el menú se abre hacia la derecha para no salirse.
+  const [aLaIzquierda, setALaIzquierda] = useState(false);
   return (
     <div style={{ position: "relative" }}>
-      <button type="button" aria-label="Opciones" title="Opciones" style={btn("var(--primary, #0d6efd)")} onClick={() => setAbierto(!abierto)}>☰</button>
+      <button type="button" aria-label="Opciones" title="Opciones" style={btn("var(--primary, #0d6efd)")} onClick={(e) => { setALaIzquierda(e.currentTarget.getBoundingClientRect().right < 230); setAbierto(!abierto); }}>☰</button>
       {abierto && <>
         <div style={{ position: "fixed", inset: 0, zIndex: 900 }} onClick={() => setAbierto(false)} />
-        <div style={{ ...panel, position: "absolute", right: 0, top: "calc(100% + 2px)", zIndex: 901 }}>
+        <div style={{ ...panel, position: "absolute", ...(aLaIzquierda ? { left: 0 } : { right: 0 }), top: "calc(100% + 2px)", zIndex: 901 }}>
           {opciones.map((o) => <button key={o.texto} type="button" style={item} onClick={() => { setAbierto(false); o.accion(); }}>{o.texto}</button>)}
         </div>
       </>}

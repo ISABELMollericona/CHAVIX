@@ -1,4 +1,5 @@
 "use client";
+import BotonesExportar from "@/components/comunes/BotonesExportar";
 // Port de inventario/sin-lote.blade.php, mixto.blade.php y diagnostico-origen.blade.php.
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
@@ -106,6 +107,9 @@ export default function StockPanel({ mixto = false }: { mixto?: boolean }) {
         <button type="button" style={{ ...btn("#6c757d"), marginLeft: "auto" }} onClick={() => facturar()}>Ir a Facturación</button>
       </div>
       {lista.error && <div style={{ color: "#c62828" }}>{lista.error}</div>}
+      <BotonesExportar datos={() => ({ titulo: mixto ? "Productos con stock mixto" : "Productos con stock sin lote", resumen: { "Productos": lista.datos.length, "Unidades sin lote": unidades, "Valor sin lote (Bs)": valor.toFixed(2), ...(q ? { "Búsqueda": q } : {}) },
+        cabeceras: ["#", "Producto", "Marca", "Concentración", "Precio venta", "Stock total", "En lotes", "Sin lote"],
+        filas: lista.datos.map((p, i) => [i + 1, p.Nombre_comercial, p.marca, p.Concentracion, n(p.Precio_venta).toFixed(2), n(p.stock_total), n(p.en_lotes), n(p.sin_lote)]) })} />
       <Lista cabeceras={["#", "Producto", "Marca", "Concentración", "Precio venta", "Stock total", "En lotes", "SIN LOTE", "Acción"]}>
         {lista.datos.map((p, i) => (
           <tr key={p.id} onDoubleClick={() => ver(p)}>
@@ -160,6 +164,9 @@ export function DiagnosticoOrigen() {
       <Pestanas activa="diag" />
       <p style={{ color: "#888" }}>Movimientos de inventario sin lote: ayuda a ubicar de dónde sale el stock sin lote. Resumen por tipo y motivo, y los últimos 200 movimientos.</p>
       {d.error && <div style={{ color: "#c62828" }}>{d.error}</div>}
+      <BotonesExportar datos={() => ({ titulo: "Diagnóstico de stock sin lote", secciones: [
+        { titulo: "Resumen por tipo y motivo", cabeceras: ["Tipo", "Motivo", "Movimientos", "Unidades"], filas: d.datos.resumen.map((r) => [r.tipo, r.motivo, r.total_movimientos, r.total_unidades]) },
+        { titulo: "Últimos movimientos", cabeceras: ["Fecha", "Tipo", "Motivo", "Producto", "Cantidad", "Usuario"], filas: d.datos.detalle.map((r) => [local(r.created_at), r.tipo, r.motivo, r.Nombre_comercial, r.cantidad, r.usuario]) }] })} />
       <Lista cabeceras={["Tipo", "Motivo", "Movimientos", "Unidades"]}>
         {d.datos.resumen.map((r, i) => <tr key={i}><td style={celda}>{r.tipo}</td><td style={celda}>{r.motivo}</td><td style={celda}>{r.total_movimientos}</td><td style={celda}>{r.total_unidades}</td></tr>)}
       </Lista>

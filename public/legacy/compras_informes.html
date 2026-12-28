@@ -113,7 +113,8 @@
             <div style="padding:8px 12px; background:#fff; border-top:1px solid #eee; display:flex; gap:10px;">
                 <button onclick="window.location.href='/modulo/compras_registrodecompra'" style="background:#28a745; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;">+ Nuevo</button>
                 <button onclick="editarCompraSeleccionada()" style="background:#6c757d; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-pencil" aria-hidden="true"></i> Editar</button>
-                <button onclick="exportarRegistro()" style="background:#17a2b8; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Exportar</button>            </div>
+                <button onclick="exportarRegistro()" style="background:#17a2b8; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Exportar</button>
+                <button onclick="pdfRegistro()" style="background:#6c757d; color:#fff; border:none; padding:7px 18px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Exportar PDF</button>            </div>
         </div>
 
         
@@ -579,6 +580,12 @@
         });
         exportarXLSX(filas, 'registro_compras', 'Registro');
     }
+    function pdfRegistro() {
+        if (!vistaRegistro.length) { alert('No hay datos para exportar.'); return; }
+        // En la hoja van las columnas principales; el Excel lleva todas.
+        chavixExportar.pdf({ titulo: 'Registro de compras', cabeceras: ['NIT','Razón Social','Cód. Autorización','Nro Factura','Fecha Factura','Importe Total','Imp. Exentos','Sub Total'],
+            filas: vistaRegistro.map(function(c) { return [c.nit_proveedor||'', c.razon_social||'', c.codigo_autorizacion||'', c.nro_factura||'', _fd(c.fecha_factura), num(c.importe_total), num(c.importes_exentos), num(c.sub_total)]; }) });
+    }
     function exportarInforme() {
         if (!vistaInforme.length) { alert('No hay datos para exportar.'); return; }
         const filas = [['Fecha','Estado','Nro. Factura','NIT','Proveedor','Importe','Descuento','Total Pagar','Pagado','Saldo','Responsable']];
@@ -652,6 +659,8 @@
     }
 
     function generarVentanaImpresionCompras(formato, titulo, cabeceras, filas, resumen) {
+        // Hoja carta: el formato común de los informes (logo, datos del negocio, tabla azul).
+        if (formato !== 'thermal') { chavixVista.lista({ formato: 'letter', titulo: titulo, cabeceras: cabeceras, filas: filas, resumen: resumen || {} }); return; }
         var esTermico = (formato === 'thermal');
         var empresa = '__EMPRESA__';
         var fecha = new Date().toLocaleDateString('es-BO', { year:'numeric', month:'long', day:'numeric' });

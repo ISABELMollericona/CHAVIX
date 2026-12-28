@@ -29,6 +29,7 @@
         <input type="date" id="rvFechaDesde" class="form-control form-control-sm" style="max-width:160px" value="__ANIO__-01-01" onchange="rvCargar()">
         <input type="date" id="rvFechaHasta" class="form-control form-control-sm" style="max-width:160px" value="__HOY__" onchange="rvCargar()">
         <input type="text" id="rvBuscar" class="form-control form-control-sm" placeholder="Buscar factura/cliente..." style="max-width:220px" oninput="rvCargar()">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto"><button type="button" onclick="rvExportar('excel')" style="background:#2e7d32; color:#fff; border:none; padding:6px 14px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-file-excel" aria-hidden="true"></i> Exportar Excel</button> <button type="button" onclick="rvExportar('pdf')" style="background:#6c757d; color:#fff; border:none; padding:6px 14px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Exportar PDF</button></div>
     </div>
     <div class="row g-2 mb-3 rv-kpis">
         <div class="col-md-3"><div class="rv-card"><small>Total Ventas</small><h3 id="rvTotalVentas">Bs 0.00</h3></div></div>
@@ -52,6 +53,21 @@
 <script>
 const fmt=n=>'Bs '+Number(n||0).toLocaleString('es-BO',{minimumFractionDigits:2,maximumFractionDigits:2});
 function Q(s){return document.querySelector(s)}
+let rvDatos=null;
+// Exporta la pestaña que se está viendo, con los filtros puestos.
+function rvExportar(formato){
+    if(!rvDatos){alert('Todavía se está cargando.');return}
+    const{res,list}=rvDatos,tab=Q('.rv-tabs .nav-link.active').getAttribute('href');
+    const t={
+        '#tabVentasDia':['Ventas por día',['Fecha','Cantidad','Total (Bs)'],(res.ventas_por_dia||[]).map(v=>[v.fecha,v.cantidad,fmt(v.total)])],
+        '#tabTopProductos':['Top productos',['#','Producto','Cantidad','Monto (Bs)'],(res.top_productos||[]).map((p,i)=>[i+1,p.nombre,p.cantidad,fmt(p.monto)])],
+        '#tabTopClientes':['Top clientes',['#','Cliente','Facturas','Total (Bs)'],(res.top_clientes||[]).map((c,i)=>[i+1,c.nombre,c.cantidad,fmt(c.total)])],
+        '#tabListado':['Listado de ventas',['#','Nº factura','Fecha','Cliente','Total','Estado'],(list||[]).map((f,i)=>[i+1,f.numero_factura||'-',(f.fecha_emision||'').slice(0,10),f.cliente?.nombre||'S/N',fmt(f.total),f.estado])]
+    }[tab];
+    const resumen={'Período':Q('#rvFechaDesde').value+' al '+Q('#rvFechaHasta').value,'Total ventas':Q('#rvTotalVentas').textContent,'Facturas emitidas':Q('#rvCantFacturas').textContent,'Promedio por venta':Q('#rvPromedio').textContent};
+    if(Q('#rvBuscar').value.trim())resumen['Búsqueda']=Q('#rvBuscar').value.trim();
+    chavixExportar[formato]({titulo:t[0],cabeceras:t[1],filas:t[2],resumen:resumen});
+}
 // Los filtros sobreviven a la recarga (p. ej. al cambiar de sucursal en la cabecera).
 const RV_CAMPOS=['#rvFechaDesde','#rvFechaHasta','#rvBuscar'];
 async function rvCargar(){
@@ -59,6 +75,7 @@ async function rvCargar(){
     const p=new URLSearchParams({fecha_desde:Q('#rvFechaDesde').value,fecha_hasta:Q('#rvFechaHasta').value,buscar:Q('#rvBuscar').value});
     try{
         const[res,list]=await Promise.all([fetch('/api/reportes/ventas/resumen?'+p).then(r=>r.json()),fetch('/api/reportes/ventas/listado?'+p).then(r=>r.json())]);
+        rvDatos={res,list};
         Q('#rvTotalVentas').textContent=fmt(res.total_ventas);Q('#rvCantFacturas').textContent=res.cant_facturas;Q('#rvPromedio').textContent=fmt(res.promedio_venta);
         const hoy=new Date(Date.now()-4*3600000).toISOString().slice(0,10),vh=(res.ventas_por_dia||[]).find(v=>v.fecha===hoy);
         Q('#rvVentasDia').textContent=fmt(vh?vh.total:0);

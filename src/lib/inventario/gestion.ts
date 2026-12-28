@@ -32,13 +32,23 @@ export async function detalleLote(id: number) {
   return { success: true, lote: l, movimientos, trazabilidad, dias_para_vencer: l.dias };
 }
 
+async function sinLoteDe(idProducto: number, suc: number) {
+  const [r] = rows(await db.execute(sql`SELECT
+    COALESCE((SELECT stock_total FROM stock WHERE id_producto = ${idProducto} AND sucursal_id = ${suc} LIMIT 1), 0)::int
+    - COALESCE((SELECT sum(cantidad_actual) FROM lotes_medicamentos WHERE id_producto = ${idProducto} AND sucursal_id = ${suc} AND estado IN ('ACTIVO','VENCIDO') AND cantidad_actual > 0), 0)::int AS n`));
+  return { productos: Math.max(0, Number(r.n)) };
+}
+
 export async function crearLote(b: Record<string, unknown>, req: Request, suc = 1) {
   const u = await requerir("inventario_lotes", "crear");
   for (const k of ["id_producto", "id_compra", "numero_lote", "fecha_vencimiento", "cantidad_recibida", "costo_unitario", "id_proveedor"])
     if (b[k] === undefined || b[k] === "") throw new HttpError(422, `El campo ${k.replace(/_/g, " ")} es obligatorio.`);
   const [dup] = rows(await db.execute(sql`SELECT id, estado FROM lotes_medicamentos WHERE numero_lote = ${String(b.numero_lote)} AND id_producto = ${n(b.id_producto)} AND sucursal_id = ${suc}`));
   if (dup && dup.estado !== "INACTIVO") throw new HttpError(422, "El número de lote ya ha sido registrado.");
-  if (n(b.cantidad_recibida) < 1) throw new HttpError(422, "La cantidad recibida debe ser al menos 1.");
+  if (!/^\d+$/.test(String(b.cantidad_recibida)) || n(b.cantidad_recibida) < 1) throw new HttpError(422, "La cantidad recibida debe ser un entero mayor o igual a 1.");
+  // Este registro no suma al stock: solo puede repartir unidades que aún no tienen lote.
+  const { productos: sinLote } = await sinLoteDe(n(b.id_producto), suc);
+  if (n(b.cantidad_recibida) > sinLote) throw new HttpError(422, "Para sumar existencia registre un Ingreso: este lote dejaría más unidades en lotes que en el stock.");
   const [l] = dup ? rows(await db.execute(sql`UPDATE lotes_medicamentos SET id_compra=${n(b.id_compra)}, fecha_vencimiento=${String(b.fecha_vencimiento)}, fecha_fabricacion=${(b.fecha_fabricacion as string) || null}, cantidad_recibida=cantidad_recibida+${n(b.cantidad_recibida)}, cantidad_actual=${n(b.cantidad_recibida)}, costo_unitario=${n(b.costo_unitario)}, id_proveedor=${n(b.id_proveedor)}, estado='ACTIVO', updated_at=now() WHERE id=${dup.id} RETURNING *`))
     : rows(await db.execute(sql`INSERT INTO lotes_medicamentos (id_producto,id_compra,numero_lote,fecha_vencimiento,fecha_fabricacion,cantidad_recibida,cantidad_actual,costo_unitario,id_proveedor,estado,fecha_ingreso,sucursal_id,created_at,updated_at)
     VALUES (${n(b.id_producto)},${n(b.id_compra)},${String(b.numero_lote)},${String(b.fecha_vencimiento)},${(b.fecha_fabricacion as string) || null},${n(b.cantidad_recibida)},${n(b.cantidad_recibida)},${n(b.costo_unitario)},${n(b.id_proveedor)},'ACTIVO',now(),${suc},now(),now()) RETURNING *`));

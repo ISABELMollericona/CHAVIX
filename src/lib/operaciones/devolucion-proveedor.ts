@@ -53,7 +53,10 @@ export async function crear(b: Record<string, unknown>, req: Request) {
       VALUES (${idProveedor}, ${u.sucursalId}, ${u.id}, ${motivo}, ${String(b.observacion ?? "").trim().slice(0, 500) || null}) RETURNING id`));
     let total = 0;
     // Orden por producto: mismo orden de bloqueo que el resto de documentos de stock.
-    for (const l of [...lineas].sort((a, c) => Number(a.id_lote) - Number(c.id_lote))) {
+    const prods = rows(await tx.execute(sql`SELECT id, id_producto FROM lotes_medicamentos WHERE id IN (${sql.join(lineas.map((l) => sql`${Number(l.id_lote) || 0}`), sql`, `)})`));
+    const prodDe = new Map(prods.map((x) => [Number(x.id), Number(x.id_producto)]));
+    const clave = (l: Row) => prodDe.get(Number(l.id_lote)) ?? 0;
+    for (const l of [...lineas].sort((a, c) => clave(a) - clave(c) || Number(a.id_lote) - Number(c.id_lote))) {
       const [lote] = rows(await tx.execute(sql`SELECT l.id_producto, l.numero_lote, COALESCE(l.costo_unitario, p."Precio_compra", 0)::float AS costo
         FROM lotes_medicamentos l JOIN productos p ON p.id = l.id_producto WHERE l.id = ${Number(l.id_lote)} AND l.sucursal_id = ${u.sucursalId}`));
       if (!lote) throw new HttpError(404, "Uno de los lotes ya no existe.");

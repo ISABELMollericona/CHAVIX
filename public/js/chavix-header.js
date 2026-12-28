@@ -246,7 +246,7 @@ chavixVista.lista = function (o) {
     } else {
         // Formato carta (igual que la factura en carta): logo + negocio a la izquierda, identificación a la derecha, título centrado,
         // datos en dos columnas, tabla azul #355a93 con encabezado repetido, barras azules de totales y pie "Impreso". Sin QR ni firmas.
-        var land = cab.length >= 7;
+        var land = cab.length >= 7 || (o.secciones || []).some(function (s) { return (s.cabeceras || []).length >= 7; });
         var BARRA = /^(total|ingresos?|salidas?|egresos?|saldo|subtotal|descuento|importe)/i;
         var datos = Object.keys(res).filter(function (k) { return !BARRA.test(k); }), barrasK = Object.keys(res).filter(function (k) { return BARRA.test(k); });
         var barras = barrasK.map(function (k) { return [k, res[k]]; }).concat(o.barras || []);
@@ -282,6 +282,7 @@ chavixVista.lista = function (o) {
             (nn && nn !== rz ? '<div class="company-name">' + esc(nn) + '</div>' : '') + lineas + '</div></div>' +
             '<div class="header-right">' + (E.nit ? '<div><strong>NIT:</strong><span>' + esc(E.nit) + '</span></div>' : '') + '<div><strong>FECHA:</strong><span>' + fecha + '</span></div><div><strong>REGISTROS:</strong><span>' + filas.length + '</span></div></div></div>' +
             '<div class="document-title">' + esc(o.titulo) + '</div>' + (datos.length ? '<div class="buyer-row">' + fila2(datos.slice(0, mitad)) + fila2(datos.slice(mitad)) + '</div>' : '') +
+            (o.tituloTabla ? '<div style="margin:10px 0 4px;font-size:9px;font-weight:700;text-transform:uppercase;color:#355a93">' + esc(o.tituloTabla) + '</div>' : '') +
             tabla(cab, filas, der) + (o.secciones || []).map(function (sc) {
                 var d2 = (sc.cabeceras || []).map(function (_, i) { var n = 0, t = 0; (sc.filas || []).forEach(function (f) { if (f[i] !== '' && f[i] != null) { t++; if (num(f[i])) n++; } }); return t > 0 && n / t >= 0.8; });
                 return '<div style="margin:10px 0 4px;font-size:9px;font-weight:700;text-transform:uppercase;color:#355a93">' + esc(sc.titulo) + '</div>' + tabla(sc.cabeceras || [], sc.filas || [], d2);

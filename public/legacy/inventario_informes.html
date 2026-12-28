@@ -526,7 +526,7 @@
     function trunc(t, len) { return t && t.length > len ? t.substring(0, len) + '...' : (t || ''); }
 
     // ===================== INVENTARIO GENERAL =====================
-    let datosGeneral = [];
+    let datosGeneral = [], vistaGeneral = [];
     let genOpcionesLoaded = false;
     let genSubcategoriasAll = [];
     let genProductoSelId = null;
@@ -601,6 +601,7 @@
     }
 
     function renderTablaGeneral(lista) {
+        vistaGeneral = lista; // lo que se ve es lo que se exporta e imprime
         if (typeof CHAVIXTable === 'undefined') return;
         genProductoSelId = null;
         CHAVIXTable.destroy('#jspread-general');
@@ -660,9 +661,9 @@
     }
 
     function exportarGeneral() {
-        if (!datosGeneral.length) { alert('No hay datos para exportar.'); return; }
+        if (!vistaGeneral.length) { alert('No hay datos para exportar.'); return; }
         const cab = ['Código','Nombre Comercial','Marca','Código Barras','Stock','Precio Compra','Total P.Compra','Precio Venta'];
-        const filas = datosGeneral.map(p => [
+        const filas = vistaGeneral.map(p => [
             p.codigo||'', p.nombre||'', p.marca||'', p.codigo_barras||'', p.stock||'0',
             p.precio_compra||'0', p.total_compra||'0', p.precio_venta||'0'
         ]);
@@ -670,7 +671,7 @@
     }
 
     // ===================== INGRESOS Y SALIDAS =====================
-    let datosES = [];
+    let datosES = [], vistaES = [];
     let esOpcionesLoaded = false;
     let esSubcategoriasAll = [];
     let esProductoSelId = null;
@@ -752,6 +753,7 @@
     }
 
     function renderTablaES(lista) {
+        vistaES = lista; // lo que se ve es lo que se exporta e imprime
         if (typeof CHAVIXTable === 'undefined') return;
         esProductoSelId = null;
         CHAVIXTable.destroy('#jspread-es');
@@ -819,9 +821,9 @@
     }
 
     function exportarES() {
-        if (!datosES.length) { alert('No hay datos para exportar.'); return; }
+        if (!vistaES.length) { alert('No hay datos para exportar.'); return; }
         const cab = ['Código','Nombre Comercial','Forma Farmacéut.','Concentración','Laboratorio','Cant. Anterior','Compras','Ingresos','Ventas','Salidas','Cant. Actual','Costo','Total Costo','Vencimiento'];
-        const filas = datosES.map(m => [
+        const filas = vistaES.map(m => [
             m.codigo||'', m.nombre||'', m.forma_farmaceutica||'', m.concentracion||'', m.laboratorio||'',
             m.cantidad_anterior||0, m.compras||0, m.ingresos||0, m.ventas||0, m.salidas||0,
             m.cantidad_actual||0, m.costo||0, m.total_costo||0, m.vencimiento||''
@@ -862,7 +864,7 @@
     }
 
     // ===================== CADUCIDADES =====================
-    let datosCaducidades = [];
+    let datosCaducidades = [], vistaCaducidades = [];
     function buscarCaducidades() {
         const rango = document.getElementById('cadRango').value;
         console.log('Buscando caducidades con rango:', rango);
@@ -893,6 +895,7 @@
     }
 
     function renderTablaCaducidades(lista) {
+        vistaCaducidades = lista; // lo que se ve es lo que se exporta e imprime
         console.log('Renderizando tabla caducidades con', lista.length, 'lotes');
         if (typeof CHAVIXTable === 'undefined') {
             console.error('CHAVIXTable no disponible en renderTablaCaducidades');
@@ -918,14 +921,14 @@
     }
 
     function exportarCaducidades() {
-        if (!datosCaducidades.length) { alert('No hay datos para exportar.'); return; }
+        if (!vistaCaducidades.length) { alert('No hay datos para exportar.'); return; }
         const cabeceras = ['Producto','Lote','Fecha Vencimiento','Stock'];
-        const filas = datosCaducidades.map(p => [p.nombre||'', p.lote||'', p.fecha_vencimiento||'', p.stock||'0']);
+        const filas = vistaCaducidades.map(p => [p.nombre||'', p.lote||'', p.fecha_vencimiento||'', p.stock||'0']);
         _exportarCSV('caducidades_' + isoLocal(new Date()), cabeceras, filas);
     }
 
     // ===================== KARDEX =====================
-    let datosKardex = [];
+    let datosKardex = [], vistaKardex = [];
     let karPanelProductosAll = [];
 
     function aplicarPeriodoKardex() {
@@ -1014,6 +1017,7 @@
     }
 
     function renderTablaKardex(lista) {
+        vistaKardex = lista; // lo que se ve es lo que se exporta e imprime
         if (typeof CHAVIXTable === 'undefined') return;
         CHAVIXTable.destroy('#jspread-kardex');
 
@@ -1104,9 +1108,9 @@
     }
 
     function exportarKardex() {
-        if (!datosKardex.length) { alert('No hay datos para exportar.'); return; }
+        if (!vistaKardex.length) { alert('No hay datos para exportar.'); return; }
         const cabeceras = ['Fecha','Producto','Tipo','Descripción','Ingreso Cant.','Salida Cant.','Saldo Cant.','Precio Compra','Precio Venta','Vencimiento','Usuario'];
-        const filas = datosKardex.map(m => [
+        const filas = vistaKardex.map(m => [
             m.fecha||'', m.producto||'', m.tipo||'', m.descripcion||'',
             m.entrada||'0', m.salida||'0', m.saldo||'0',
             m.precio_compra||'0', m.precio_venta||'0',
@@ -1120,14 +1124,14 @@
     }
 
     function imprimirKardex() {
-        if (!datosKardex.length) { alert('No hay datos para imprimir.'); return; }
+        if (!vistaKardex.length) { alert('No hay datos para imprimir.'); return; }
         chavixInforme(function(formato) {
             var inicio = document.getElementById('karFechaInicio').value;
             var fin    = document.getElementById('karFechaFin').value;
             var cabeceras = ['Fecha','Producto','Tipo','Descripción','Ingreso Cant.','Salida Cant.','Saldo Cant.','P.Compra','P.Venta','Vencimiento','Usuario'];
             generarVentanaImpresion(formato, 'KARDEX DE INVENTARIO',
                 cabeceras,
-                datosKardex.map(function(m) {
+                vistaKardex.map(function(m) {
                     return [
                         m.fecha||'', m.producto||'', m.tipo||'', m.descripcion||'',
                         m.entrada||'0', m.salida||'0', m.saldo||'0',
@@ -1217,11 +1221,11 @@
 
     // ===================== IMPRIMIR GENERAL =====================
     function imprimirGeneral() {
-        if (!datosGeneral.length) { alert('No hay datos para imprimir.'); return; }
+        if (!vistaGeneral.length) { alert('No hay datos para imprimir.'); return; }
         chavixInforme(function(formato) {
             generarVentanaImpresion(formato, 'INVENTARIO GENERAL',
                 ['Código','Nombre','Categoría','P. Compra','P. Venta','Stock'],
-                datosGeneral.map(function(p) {
+                vistaGeneral.map(function(p) {
                     return [p.codigo||'', p.nombre||'', p.categoria||'', p.precio_compra||'0', p.precio_venta||'0', p.stock||'0'];
                 }),
                 {
@@ -1236,7 +1240,7 @@
 
     // ===================== IMPRIMIR INGRESOS Y SALIDAS =====================
     function imprimirES() {
-        if (!datosES.length) { alert('No hay datos para imprimir.'); return; }
+        if (!vistaES.length) { alert('No hay datos para imprimir.'); return; }
         chavixInforme(function(formato) {
             var inicio = document.getElementById('esFechaInicio').value;
             var fin = document.getElementById('esFechaFin').value;
@@ -1244,7 +1248,7 @@
             // (no existe filtro esTipo ni los totales esTotalMovimientos/Ingresos/Salidas).
             generarVentanaImpresion(formato, 'INGRESOS Y SALIDAS DE INVENTARIO',
                 ['Código','Nombre Comercial','Forma Farmacéut.','Concentración','Laboratorio','Cant. Anterior','Compras','Ingresos','Ventas','Salidas','Cant. Actual','Costo','Total Costo','Vencimiento'],
-                datosES.map(function(m) {
+                vistaES.map(function(m) {
                     return [m.codigo||'', m.nombre||'', m.forma_farmaceutica||'', m.concentracion||'', m.laboratorio||'',
                         m.cantidad_anterior||'0', m.compras||'0', m.ingresos||'0', m.ventas||'0', m.salidas||'0',
                         m.cantidad_actual||'0', parseFloat(m.costo||0).toFixed(2), parseFloat(m.total_costo||0).toFixed(2), m.vencimiento||''];
@@ -1261,23 +1265,23 @@
 
     // ===================== IMPRIMIR CADUCIDADES =====================
     function imprimirCaducidades() {
-        if (!datosCaducidades.length) { alert('No hay datos para imprimir.'); return; }
+        if (!vistaCaducidades.length) { alert('No hay datos para imprimir.'); return; }
         chavixInforme(function(formato) {
             var rango = document.getElementById('cadRango').value;
             var rangosLabel = { vencido:'Vencidos', mes:'Próximo mes', trimestre:'Próximo trimestre', semestre:'Próximo semestre' };
             var hoyMs = new Date(new Date().toDateString()).getTime();
             var diasDe = function (f) { var t = Date.parse(f + 'T00:00:00'); return isNaN(t) ? null : Math.round((t - hoyMs) / 86400000); };
-            var nVenc = datosCaducidades.filter(function (p) { var d = diasDe(p.fecha_vencimiento); return d !== null && d < 0; }).length;
+            var nVenc = vistaCaducidades.filter(function (p) { var d = diasDe(p.fecha_vencimiento); return d !== null && d < 0; }).length;
             generarVentanaImpresion(formato, 'REPORTE DE CADUCIDADES',
                 ['Producto','Lote','Fecha Vencimiento','Días','Estado','Stock'],
-                datosCaducidades.map(function(p) {
+                vistaCaducidades.map(function(p) {
                     var d = diasDe(p.fecha_vencimiento);
                     return [p.nombre||'', p.lote||'-', p.fecha_vencimiento||'', d === null ? '' : d,
                             d === null ? '' : (d < 0 ? 'VENCIDO' : (d <= 30 ? 'Vence pronto' : 'Vigente')), p.stock||'0'];
                 }),
                 {
                     'Rango': rangosLabel[rango] || rango,
-                    'Total productos': datosCaducidades.length,
+                    'Total productos': vistaCaducidades.length,
                     'Vencidos': nVenc
                 }
             );
@@ -1286,6 +1290,8 @@
 
     // ===================== GENERADOR DE VENTANA DE IMPRESIÓN =====================
     function generarVentanaImpresion(formato, titulo, cabeceras, filas, resumen) {
+        // Hoja carta: el formato común de los informes (logo, datos del negocio, tabla azul).
+        if (formato !== 'thermal') { chavixVista.lista({ formato: 'letter', titulo: titulo, cabeceras: cabeceras, filas: filas, resumen: resumen || {} }); return; }
         var esTermico = (formato === 'thermal');
         var empresa = '__EMPRESA__';
         var fecha = new Date().toLocaleDateString('es-BO', { year:'numeric', month:'long', day:'numeric' });

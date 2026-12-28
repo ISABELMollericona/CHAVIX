@@ -414,6 +414,53 @@ function inicializarFechas() {
     if (arqueofechaDesdeEl) arqueofechaDesdeEl.valueAsDate = hace90Dias;
 }
 
+// ================= EXPORTAR (Excel y PDF) =================
+// [título, contenedor, fecha desde, fecha hasta, buscar, estado]
+const RV_EXPORTAR = {
+    panelRegistroSIAT: ['Registro de ventas SIAT', 'registroSIATContenido', 'regSiatFechaDesde', 'regSiatFechaHasta', 'regSiatBuscar'],
+    panelInformeGeneral: ['Informe general de ventas', 'infGenContenido', 'infGenFechaDesde', 'infGenFechaHasta', 'infGenBuscar'],
+    panelInformeDetalle: ['Informe detallado de ventas', 'infDetContenido', 'infDetFechaDesde', 'infDetFechaHasta', 'infDetBuscar'],
+    panelRecordVentas: ['Récord de ventas', 'recContenido', 'recFechaDesde', 'recFechaHasta', 'recBuscar'],
+    panelArqueoCierre: ['Arqueo y cierre de caja', 'arquecontenido', 'arqueofechaDesde', 'arqueofechaHasta', 'arqueoBuscar', 'arqueoEstado'],
+    panelNotaDebitoCredito: ['Notas de débito y crédito', 'notaContenido', 'notaFechaDesde', 'notaFechaHasta', 'notaBuscar']
+};
+function exportarPanel(panel, formato) {
+    const c = RV_EXPORTAR[panel], cont = document.getElementById(c[1]);
+    const tablas = [...cont.querySelectorAll('div[id^="jx_"]')].map(d => d._informe).filter(Boolean);
+    if (!tablas.some(t => t.filas.length)) { alert('No hay datos para exportar en el período seleccionado.'); return; }
+    const valor = id => (document.getElementById(id) || {}).value || '';
+    const fecha = v => v ? v.split('-').reverse().join('/') : '';
+    const resumen = { 'Período': (fecha(valor(c[2])) || 'Todo') + ' al ' + (fecha(valor(c[3])) || 'hoy') };
+    if (valor(c[4])) resumen['Búsqueda'] = valor(c[4]);
+    if (c[5] && valor(c[5])) resumen['Estado'] = valor(c[5]);
+    // Totales del pie que se ven en pantalla ("Total ventas: 12").
+    if (panel !== 'panelRecordVentas') cont.querySelectorAll('div').forEach(d => {
+        if (d.children.length > 1 || d.querySelector('div') || d.closest('[id^="jx_"]')) return;
+        const m = d.textContent.replace(/\s+/g, ' ').trim().match(/^([^:]{2,30}):\s*(\S.*)$/);
+        if (m) resumen[m[1]] = m[2];
+    });
+    chavixExportar[formato]({ titulo: c[0], resumen: resumen, secciones: tablas });
+}
+function ponerBotonesExportar() {
+    Object.keys(RV_EXPORTAR).forEach(panel => {
+        const caja = document.getElementById(panel).firstElementChild.firstElementChild;
+        if (caja.querySelector('.rv-exportar')) return;
+        const d = document.createElement('div');
+        d.className = 'rv-exportar';
+        d.style.cssText = 'display:flex; gap:8px; flex-wrap:wrap; margin-left:auto; align-self:flex-end;';
+        [['excel', 'Exportar Excel', 'fa-file-excel', '#2e7d32'], ['pdf', 'Exportar PDF', 'fa-file-pdf', '#6c757d']].forEach(function (x) {
+            const boton = document.createElement('button');
+            boton.type = 'button';
+            boton.style.cssText = 'background:' + x[3] + '; color:#fff; border:none; padding:6px 14px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;';
+            boton.innerHTML = '<i class="fa-solid ' + x[2] + '" aria-hidden="true"></i> ' + x[1];
+            boton.onclick = () => exportarPanel(panel, x[0]);
+            d.appendChild(boton);
+        });
+        caja.appendChild(d);
+    });
+}
+ponerBotonesExportar();
+
 // ================= REGISTRO SIAT =================
 function buscarRegistroSIAT() {
     console.log('[REGISTRO SIAT] Iniciando búsqueda...');
@@ -491,6 +538,11 @@ function jxConvertirTablas(cont, clave) {
         const id = clave + (idx ? '_' + (idx + 1) : '');
         div.id = 'jx_' + id;
         tbl.parentNode.replaceChild(div, tbl);
+        // Lo que se exporta: el texto de la tabla, sin las columnas de botones.
+        const usar = ths.map(function(th, i) { const t = th.textContent.trim(); return t && !/^acci/i.test(t) && !(filas.length && filas.every(function(tr) { return tr.children[i] && tr.children[i].querySelector('button'); })) ? i : -1; }).filter(function(i) { return i >= 0; });
+        const caja = tbl.closest('#recContenido > div > div');
+        div._informe = { titulo: caja && caja.querySelector('h4') ? caja.querySelector('h4').textContent.trim() : '', cabeceras: usar.map(function(i) { return ths[i].textContent.replace(/\s+/g, ' ').trim(); }),
+            filas: filas.map(function(tr) { return usar.map(function(i) { return tr.children[i].textContent.replace(/\s+/g, ' ').trim(); }); }) };
         CHAVIXTable.create(div, {
             columns: columns,
             data: data,

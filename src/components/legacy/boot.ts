@@ -61,6 +61,7 @@ const LIBS: ScriptDef[] = [
   { src: "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" },
   { src: "/js/chavix-shell.js" },
   { src: "/js/chavix-header.js" },
+  { src: "/js/chavix-exportar.js" },
   { src: "/js/chavix-aside.js" },
   { src: "/js/chavix-aside-toggle.js" },
   { src: "/js/chavix-fixes.js" },

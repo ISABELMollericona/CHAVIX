@@ -198,7 +198,8 @@
         <div style="display: flex; gap: 8px;">
             <button class="btn btn-primary" onclick="cargarClasificacion()">Actualizar</button>
             <button class="btn btn-secondary" onclick="generarAnalisis()">Generar Análisis</button>
-            <button class="btn btn-secondary" onclick="exportarAnalisis()">Exportar</button>
+            <button class="btn btn-secondary" onclick="exportarAnalisis('excel')">Exportar Excel</button>
+            <button class="btn btn-secondary" onclick="exportarAnalisis('pdf')">Exportar PDF</button>
         </div>
     </div>
 
@@ -243,7 +244,7 @@
 </div>
 
 <script>
-    let filtroClaseActual = '';
+    let filtroClaseActual = '', datosAbc = [];
 
     async function cargarClasificacion() {
         try {
@@ -266,13 +267,14 @@
     }
 
     function renderizarTabla(clasificaciones) {
+        datosAbc = clasificaciones || [];
         if (typeof CHAVIXTable === 'undefined') return;
         const colores = { A: ['#d4edda', '#155724'], B: ['#fff3cd', '#856404'], C: ['#f8d7da', '#721c24'] };
         const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         const rows = (clasificaciones || []).map(c => {
             const k = String(c.clasificacion || '').toUpperCase(); const col = colores[k] || ['#eee', '#333'];
             return [
-                '<strong>' + esc(c.producto?.nombre_comercial || 'N/A') + '</strong>',
+                '<strong>' + esc(c.producto?.Nombre_comercial || c.producto?.nombre_comercial || 'N/A') + '</strong>',
                 '<span style="background:' + col[0] + ';color:' + col[1] + ';padding:1px 10px;border-radius:10px;font-weight:700;font-size:11px;">' + esc(c.clasificacion) + '</span>',
                 String(c.cantidad_vendida ?? 0),
                 'Bs ' + parseFloat(c.monto_total_vendido || 0).toFixed(2),
@@ -360,8 +362,10 @@
         }
     }
 
-    function exportarAnalisis() {
-        window.location.href = '/api/clasificacion-abc/export/excel?' + new URLSearchParams({ clasificacion: filtroClaseActual });
+    function exportarAnalisis(formato) {
+        const n = v => parseFloat(v || 0).toFixed(2);
+        chavixExportar[formato]({ titulo: 'Análisis ABC de inventario', resumen: { 'Clase': filtroClaseActual || 'Todas' }, cabeceras: ['Producto', 'Clasificación', 'Cantidad vendida', 'Monto vendido', '% ventas', 'Valor inventario'],
+            filas: datosAbc.map(c => [c.producto?.Nombre_comercial || c.producto?.nombre_comercial || 'N/A', c.clasificacion, c.cantidad_vendida ?? 0, 'Bs ' + n(c.monto_total_vendido), n(c.porcentaje_ventas) + '%', 'Bs ' + n(c.valor_inventario)]) });
     }
 
     document.addEventListener('DOMContentLoaded', cargarClasificacion);

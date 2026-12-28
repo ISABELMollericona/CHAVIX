@@ -33,7 +33,14 @@ function Inner() {
       <div className="fz-head"><div><h2><i className="fas fa-hand-holding-usd" /> Cobros e Ingresos</h2><p>Registro de pagos recibidos de clientes</p></div>
         <button className="fz-btn" onClick={() => setOpen(true)}><i className="fas fa-plus-circle" /> Registrar Cobro</button></div>
       <div className="fz-card"><div className="fz-card-head"><span><i className="fas fa-list" /> Cobros Registrados</span><span>Total: Bs. {parseFloat(String(total)).toFixed(2)}</span></div>
-        <div style={{ overflowX: "auto" }}><JTabla clave="finanzas_cobros" vacio={rows === null ? "CARGANDO..." : "SIN REGISTROS"} cols={[{ titulo: "#", w: 50 }, { titulo: "Factura", w: 110 }, { titulo: "Cliente" }, { titulo: "Monto", w: 110, align: "right" }, { titulo: "Medio de Pago", w: 140 }, { titulo: "Referencia" }, { titulo: "Fecha", w: 140 }, { titulo: "Observaciones" }, { titulo: "", w: 160 }]}
+        <div style={{ overflowX: "auto" }}><JTabla informe={{ titulo: "Cobros e ingresos", resumen: { "Total (Bs)": parseFloat(String(total)).toFixed(2) }, todas: async () => {
+          const filas: React.ReactNode[][] = [];
+          for (let p = 1, u = 1; p <= u; p++) {
+            const d = await api("/api/finanzas/cobros/ingresos?page=" + p); u = d.cobros?.last_page || 1;
+            for (const c of d.cobros?.data || []) filas.push([filas.length + 1, c.numero_factura, c.cliente, "Bs. " + parseFloat(c.monto).toFixed(2), c.medio_pago, c.referencia || "", fecha(c.created_at), c.observaciones || ""]);
+          }
+          return filas;
+        } }} clave="finanzas_cobros" vacio={rows === null ? "CARGANDO..." : "SIN REGISTROS"} cols={[{ titulo: "#", w: 50 }, { titulo: "Factura", w: 110 }, { titulo: "Cliente" }, { titulo: "Monto", w: 110, align: "right" }, { titulo: "Medio de Pago", w: 140 }, { titulo: "Referencia" }, { titulo: "Fecha", w: 140 }, { titulo: "Observaciones" }, { titulo: "", w: 160 }]}
           rows={(rows ?? []).map((c, i) => [(page - 1) * 20 + i + 1,<b key="f">{c.numero_factura}</b>, c.cliente, "Bs. " + parseFloat(c.monto).toFixed(2),
             <span key="m"><i className={"fa-solid " + (ICONOS[c.medio_pago] || "")} /> {c.medio_pago}</span>, c.referencia || "—", fecha(c.created_at), c.observaciones || "—",
             <a key="p" className="fz-btn sm" style={{ textDecoration: "none" }} target="_blank" href={`/finanzas/imprimir/cobro/${c.id}`}>Imprimir</a>].map((x, j, a) => (j === a.length - 1 ? <span key="ac">{x} <button className="fz-btn sm sec" onClick={() => anular(c.id)}>Anular</button></span> : x)))} /></div>

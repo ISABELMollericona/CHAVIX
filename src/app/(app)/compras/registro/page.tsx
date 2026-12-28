@@ -196,7 +196,7 @@ export default function Registro() {
       {notif && <div className="cz-notif" style={{ position: "fixed", top: 20, right: 20, padding: "12px 20px", borderRadius: 8, fontWeight: 600, zIndex: 9999, background: notif.ok ? "#d4edda" : "#f8d7da", color: notif.ok ? "#155724" : "#721c24" }}>{notif.m}</div>}
       <div className="cz-reg-main" style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, overflow: "hidden" }}>
         <div className="cz-top" style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", background: "var(--primary, #1a7f8e)", color: "#fff", padding: "6px 15px", gap: 12 }}>
-          <label style={{ fontSize: "0.85rem", cursor: "pointer" }}>{panel ? "Ocultar panel" : "Mostrar panel"} <input type="checkbox" checked={panel} onChange={(e) => setPanel(e.target.checked)} /></label>
+          <label style={{ fontSize: "0.85rem", cursor: "pointer" }}>{panel ? "Ocultar panel" : "Mostrar panel"} <input type="checkbox" role="switch" checked={panel} onChange={(e) => setPanel(e.target.checked)} /></label>
           <div style={{ position: "relative" }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setMenu(false); }}>
             <button type="button" title="Opciones" onClick={(e) => { e.currentTarget.focus(); setMenu(!menu); }} style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", fontSize: "1.3rem", fontWeight: "bold" }}>⋯</button>
             {menu && <div style={{ position: "absolute", top: "100%", right: 0, background: "#fff", border: "1px solid #ddd", borderRadius: 6, boxShadow: "0 4px 16px rgba(0,0,0,.15)", minWidth: 170, zIndex: 100 }}>

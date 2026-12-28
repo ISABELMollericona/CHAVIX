@@ -1,4 +1,5 @@
 "use client";
+import BotonesExportar from "@/components/comunes/BotonesExportar";
 import { useEffect, useState } from "react";
 import { api, btn, input, notificar, Pagina } from "../../inventario/ui";
 
@@ -30,6 +31,7 @@ export default function Page() {
         <button style={btn("#546e7a")} onClick={guardar}>Guardar número</button>
         <button style={btn("#25d366")} disabled={!texto} onClick={enviar}>Enviar por WhatsApp</button>
       </div>
+      {texto && <div style={{ maxWidth: 640 }}><BotonesExportar datos={() => ({ titulo: "Resumen diario", cabeceras: ["Resumen"], filas: texto.split("\n").filter((l) => l.trim()).map((l) => [l.replace(/\*/g, "")]) })} /></div>}
       <pre style={{ background: "#fff", color: "#222", border: "1px solid #ddd", borderRadius: 8, padding: 16, whiteSpace: "pre-wrap", fontFamily: "inherit", maxWidth: 640 }}>{texto || "Cargando…"}</pre>
     </Pagina>
   );

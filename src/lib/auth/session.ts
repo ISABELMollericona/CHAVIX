@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { secretoSesion } from "./secreto";
 
 export const COOKIE_SESION = "chavix_session";
 const DURACION_NORMAL = 60 * 60 * 8; // 8 h
@@ -8,8 +9,8 @@ const DURACION_RECORDAR = 60 * 60 * 24 * 30; // 30 días ("Recordarme")
 export type PayloadSesion = { uid: number; rol: number | null; nombre: string };
 
 function clave() {
-  const s = process.env.AUTH_SECRET;
-  if (!s) throw new Error("AUTH_SECRET no está definido");
+  const s = secretoSesion();
+  if (!s) throw new Error("Falta DATABASE_URL (o AUTH_SECRET)");
   return new TextEncoder().encode(s);
 }
 

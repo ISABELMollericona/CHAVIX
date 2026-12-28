@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import PrintFormatSelector from "@/components/comunes/PrintFormatSelector";
 import ProductoEditarModal from "@/components/comunes/ProductoEditarModal";
-import { api, btn, input, notificar, Pagina, useApi } from "./ui";
+import { api, btn, input, notificar, Pagina, useApi, enviarUnaVez } from "./ui";
+import BotonesExportar from "@/components/comunes/BotonesExportar";
 import { boton, imprimirLista, MenuContextual, MenuOpciones } from "./util";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -39,7 +40,6 @@ export default function Documento({ tipo }: { tipo: "INGRESO" | "SALIDA" }) {
   const [menu, setMenu] = useState<{ x: number; y: number; id: number } | null>(null);
   const [editar, setEditar] = useState<number | null>(null);
   const barras = useRef<HTMLInputElement>(null);
-  const autoDoc = useRef(""); // número automático de una salida registrada a medias
 
   const prods = useApi<Prod[]>("/api/productos", (j) => j.productosData.filter((r: any[]) => ["ACTIVO", "1"].includes(String(r[24]).toUpperCase())).map((r: any[]) => ({
     id: r[0], codigo: String(r[1] ?? ""), nombre: String(r[2] ?? ""), marca: String(r[10] ?? ""), barras: String(r[14] ?? ""), compra: Number(r[18] || 0), venta: Number(r[20] || 0), existencia: Number(r[27] || 0) })), []);
@@ -83,7 +83,7 @@ export default function Documento({ tipo }: { tipo: "INGRESO" | "SALIDA" }) {
     if (!p) return notificar("No se encontró un producto con ese código.", true);
     agregar(p); e.currentTarget.value = "";
   }
-  function nuevo() { autoDoc.current = ""; setLineas([]); setLectura(false); setMotivo(ingreso ? "ajuste" : "Venta"); setFecha(iso()); setNro(""); setGlosa(""); }
+  function nuevo() { setLineas([]); setLectura(false); setMotivo(ingreso ? "ajuste" : "Venta"); setFecha(iso()); setNro(""); setGlosa(""); }
 
   // El servidor no descarta «automático»: hay que indicar de qué lote sale.
   const exigeLote = !ingreso && ["descarte", "merma"].includes(TIPOS_SALIDA[motivo]);
@@ -100,27 +100,16 @@ export default function Documento({ tipo }: { tipo: "INGRESO" | "SALIDA" }) {
     try {
       if (ingreso) {
         // Todo el documento va en una sola petición: se registra completo o no se registra.
-        await api("/api/movimientos-inventario/ingreso", "POST", lineas.map((l) => ({ id_producto: l.id, cantidad: Number(l.cantidad), motivo, numero_lote: l.vence ? l.lote || nro.trim() : null,
+        await enviarUnaVez("/api/movimientos-inventario/ingreso", lineas.map((l) => ({ id_producto: l.id, cantidad: Number(l.cantidad), motivo, numero_lote: l.vence ? l.lote || nro.trim() : null,
           fecha_vencimiento: l.vence || null, fecha: fecha || null, observacion: glosa || null, documento_referencia: nro.trim() || null })));
         notificar(lineas.length === 1 ? "Se guardó 1 producto correctamente" : `Se guardaron los ${lineas.length} productos correctamente`);
         nuevo();
       } else {
-        // El número automático NO se escribe en «Nro. Documento»: al reintentar contaría como autorización de un controlado.
-        const doc = nro.trim() || autoDoc.current || `SA-${iso().replace(/-/g, "")}-${String(Math.floor(Math.random() * 100000)).padStart(5, "0")}`;
-        let hechas = 0;
-        for (const l of lineas) {
-          try {
-            await api("/api/movimientos-inventario/salida", "POST", { id_producto: l.id, cantidad: Number(l.cantidad), motivo: TIPOS_SALIDA[motivo], tipo_documento: motivo, documento_referencia: doc,
-              documento_autorizacion: nro.trim() || null, fecha: fecha || null, observacion: glosa || null, id_lote: l.idLote && l.idLote !== "SIN" ? Number(l.idLote) : null, sin_lote: l.idLote === "SIN" });
-          } catch (e) {
-            // Las ya registradas salen de la tabla para que reintentar no las descuente dos veces.
-            setLineas(lineas.slice(hechas));
-            if (hechas) autoDoc.current = doc; // el reintento sigue en el mismo documento
-            throw new Error(`${l.nombre}: ${(e as Error).message}${hechas ? `\nSe registraron ${hechas} productos antes del error (documento ${doc}).` : ""}`);
-          }
-          hechas++;
-        }
-        notificar(`Salida ${doc} registrada con ${hechas} productos`);
+        // Todo el documento va en una sola petición: se registra completo o no se registra.
+        // El número automático lo pone el servidor; «Nro. Documento» además autoriza los controlados.
+        const j = await enviarUnaVez("/api/movimientos-inventario/salida", lineas.map((l) => ({ id_producto: l.id, cantidad: Number(l.cantidad), motivo: TIPOS_SALIDA[motivo], tipo_documento: motivo,
+          documento_referencia: nro.trim() || null, documento_autorizacion: nro.trim() || null, fecha: fecha || null, observacion: glosa || null, id_lote: l.idLote && l.idLote !== "SIN" ? Number(l.idLote) : null, sin_lote: l.idLote === "SIN" })));
+        notificar(`Salida ${(j.data ?? j).documento} registrada con ${lineas.length} productos`);
         nuevo();
       }
     } catch (e) { notificar((e as Error).message, true); }
@@ -175,7 +164,7 @@ export default function Documento({ tipo }: { tipo: "INGRESO" | "SALIDA" }) {
           </div>
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
             <input ref={barras} placeholder="Código de barras... (F9)" style={{ ...campo, flex: 1 }} onKeyDown={porCodigo} />
-            <label style={{ whiteSpace: "nowrap" }}><input type="checkbox" checked={!panel} onChange={(e) => setPanel(!e.target.checked)} /> Ocultar panel</label>
+            <label style={{ whiteSpace: "nowrap" }}><input type="checkbox" role="switch" checked={!panel} onChange={(e) => setPanel(!e.target.checked)} /> Ocultar panel</label>
             <MenuOpciones opciones={[{ texto: "Nuevo registro", accion: nuevo }, { texto: "Guardar", accion: () => void guardar() }]} />
           </div>
           {lectura && <div style={{ background: "#fff3cd", border: "1px solid #ffc107", borderRadius: 5, padding: "6px 12px" }}>Documento registrado (solo lectura). Pulse «Nuevo» para registrar otro; las correcciones se hacen con un ajuste.</div>}
@@ -231,6 +220,9 @@ export default function Documento({ tipo }: { tipo: "INGRESO" | "SALIDA" }) {
               <input placeholder="Buscar" style={campo} value={busca} onChange={(e) => setBusca(e.target.value)} />
             </div>
             {hist.error && <div style={{ color: "#c62828" }}>{hist.error}</div>}
+            <BotonesExportar datos={() => ({ titulo: ingreso ? "Ingresos de inventario" : "Salidas de inventario", resumen: { "Desde": rango[0] || "Todo", "Hasta": rango[1] || "Hoy", ...(busca ? { "Búsqueda": busca } : {}) },
+              cabeceras: ["Tipo Documento", "Fecha", "Glosa", ...(ingreso ? ["Cantidad"] : [])],
+              filas: filasHist.map((m) => [m.tipo_documento || (ingreso ? nombreMotivo(String(m.motivo)) : ({ otro: "Baja", vencimiento: "Vencimiento", merma: "Merma" } as Record<string, string>)[String(m.motivo)] || m.motivo), m.fecha_documento ? `${m.fecha_documento} ${local(m.created_at).slice(11)}` : local(m.created_at), m.observacion ?? "", ...(ingreso ? [m.cantidad] : [])]) })} />
             <div style={{ fontSize: "0.78rem", color: "#888", marginBottom: 4 }}>Doble clic para abrir el documento.</div>
             <div style={{ overflow: "auto", maxHeight: "55vh" }}><table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
               <thead><tr>{["Tipo Documento", "Fecha", "Glosa", ...(ingreso ? ["Cantidad"] : [])].map((t) => <th key={t} style={celda}>{t}</th>)}</tr></thead>

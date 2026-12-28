@@ -1,4 +1,5 @@
 "use client";
+import BotonesExportar from "@/components/comunes/BotonesExportar";
 import JTabla from "@/components/comunes/JTabla";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useState } from "react";
@@ -25,6 +26,10 @@ function Inner() {
         <div className="fz-fld"><label>Desde</label><input type="date" value={f.desde} onChange={(e) => setF({ ...f, desde: e.target.value })} /></div>
         <div className="fz-fld"><label>Hasta</label><input type="date" value={f.hasta} onChange={(e) => setF({ ...f, hasta: e.target.value })} /></div>
         <button className="fz-btn" onClick={() => cargar(f)}><i className="fas fa-search" /> Consultar</button></div>
+      {d && <BotonesExportar datos={() => ({ titulo: "Resumen financiero", resumen: { "Desde": f.desde, "Hasta": f.hasta, "Ingresos": bs(d.ingresos), "Egresos": bs(d.egresos), "Utilidad": bs(d.utilidad), "Saldo Caja": bs(caja?.saldo) }, secciones: [
+        { titulo: "Saldos contables", cabeceras: ["Cuenta", "Código", "Saldo (Bs)"], filas: (d.saldos || []).map((s: any) => [s.nombre, s.codigo, bs(s.saldo)]) },
+        { titulo: "Flujo de caja diario", cabeceras: ["Fecha", "Ingresos", "Egresos", "Neto"], filas: (d.flujo_diario || []).map((x: any) => [x.fecha, bs(x.ingresos), bs(x.egresos), bs(x.neto)]) },
+        { titulo: "Estado de resultados", cabeceras: ["Grupo", "Código", "Cuenta", "Saldo (Bs)"], filas: [...([["INGRESO", "Ingresos"], ["COSTO", "Costos"], ["GASTO", "Gastos"]] as const).flatMap(([k, t]) => (er[k]?.items || []).map((i: any) => [t, i.codigo, i.nombre, bs(i.saldo)])), ["", "", "Utilidad neta", bs(er.utilidad_neta)]] }] })} />}
       <div className="fz-kpis">{[["Ingresos", d?.ingresos], ["Egresos", d?.egresos], ["Utilidad", d?.utilidad], ["Saldo Caja", caja?.saldo]].map(([t, v]) =>
         <div className="fz-kpi" key={String(t)}><div className="t">{t}</div><div className="v">{bs(v)}</div></div>)}</div>
       <div className="fz-card"><div className="fz-card-head"><span><i className="fas fa-building-columns" /> Saldos Contables</span></div>

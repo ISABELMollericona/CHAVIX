@@ -28,6 +28,7 @@
             <option value="todos">Todos</option><option value="sin_stock">Sin stock</option><option value="stock_bajo">Stock bajo (≤5)</option>
         </select>
         <input type="text" id="riBuscar" class="form-control form-control-sm" placeholder="Buscar producto..." style="max-width:220px" oninput="riCargar()">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto"><button type="button" onclick="riExportar('excel')" style="background:#2e7d32; color:#fff; border:none; padding:6px 14px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-file-excel" aria-hidden="true"></i> Exportar Excel</button> <button type="button" onclick="riExportar('pdf')" style="background:#6c757d; color:#fff; border:none; padding:6px 14px; border-radius:4px; cursor:pointer; font-size:0.88rem; font-weight:600;"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Exportar PDF</button></div>
     </div>
     <div class="row g-2 mb-2 ri-kpis">
         <div class="col-md-2"><div class="ri-card"><small>Total Productos</small><h3 id="riTotalProd">0</h3></div></div>
@@ -44,7 +45,14 @@
 <script>
 const fmt=n=>'Bs '+Number(n||0).toLocaleString('es-BO',{minimumFractionDigits:2,maximumFractionDigits:2});
 function Q(s){return document.querySelector(s)}
-let riSheet=null;
+let riSheet=null, riFilas=null;
+function riExportar(formato){
+    if(!riFilas){alert('Todavía se está cargando.');return}
+    const f=Q('#riFiltro'),b=Q('#riBuscar').value.trim();
+    const resumen={'Filtro':f.options[f.selectedIndex].text,'Total productos':Q('#riTotalProd').textContent,'Total unidades':Q('#riTotalItems').textContent,'Valor inventario':Q('#riValorInv').textContent,'Valor venta':Q('#riValorVenta').textContent};
+    if(b)resumen['Búsqueda']=b;
+    chavixExportar[formato]({titulo:'Reporte de inventario',cabeceras:['#','Producto','Código','P. compra','P. venta','Stock'],filas:riFilas,resumen:resumen});
+}
 async function riCargar(){
     const p=new URLSearchParams({filtro:Q('#riFiltro').value,buscar:Q('#riBuscar').value});
     const[res,list]=await Promise.all([fetch('/api/reportes/inventario/resumen?'+p).then(r=>r.json()),fetch('/api/reportes/inventario/listado?'+p).then(r=>r.json())]);
@@ -52,6 +60,7 @@ async function riCargar(){
     Q('#riValorInv').textContent=fmt(res.valor_inventario);Q('#riValorVenta').textContent=fmt(res.valor_venta);
     Q('#riSinStock').textContent=res.sin_stock;Q('#riStockBajo').textContent=res.stock_bajo;
     CHAVIXTable.destroy('#jspread-inventario');
+    riFilas=(list.productos||[]).filter(p=>{const b=Q('#riBuscar').value.trim().toLowerCase();return !b||[p.nombre,p.codigo,p.codigo_barras].some(v=>String(v||'').toLowerCase().includes(b))}).map((p,i)=>[i+1,p.nombre,p.codigo||p.codigo_barras||'-',fmt(p.precio_compra),fmt(p.precio_venta),p.stock]);
     riSheet=CHAVIXTable.create('#jspread-inventario',{columns:[{title:'#',width:40,type:'text'},{title:'PRODUCTO',width:200,type:'text'},{title:'CÓDIGO',width:110,type:'text'},{title:'P.COMPRA',width:95,type:'text',align:'right'},{title:'P.VENTA',width:95,type:'text',align:'right'},{title:'STOCK',width:70,type:'text',align:'center'}],data:(list.productos||[]).filter(p=>{const b=Q('#riBuscar').value.trim().toLowerCase();return !b||[p.nombre,p.codigo,p.codigo_barras].some(v=>String(v||'').toLowerCase().includes(b))}).map((p,i)=>[i+1,p.nombre,p.codigo||p.codigo_barras||'-',fmt(p.precio_compra),fmt(p.precio_venta),p.stock]),editable:false,search:false,tableHeight:'100%'});
 }
 document.addEventListener('DOMContentLoaded',()=>{ riCargar(); });

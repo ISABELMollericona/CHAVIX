@@ -136,7 +136,7 @@ export function Inspector() {
         <select className="st-campo" value={estado} onChange={(e) => setEstado(e.target.value)}><option value="">Todos los estados</option><option value="ENVIADA">Enviada</option><option value="PENDIENTE">Pendiente</option><option value="EN_PAQUETE">En Paquete</option><option value="RECHAZADA">Rechazada</option><option value="VALIDADA">Validada</option><option value="OBSERVADA">Observada</option><option value="ANULADA">Anulada</option><option value="REVERTIDA">Revertida</option><option value="ERROR">Con Error</option></select>
         <input className="st-campo" placeholder="CUF o ID de factura" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
       </div>
-      <Tabla cols={["ID", "Factura", "CUF", "Estado", "Recepción", "Envío", "Intentos", "Error", ""]}
+      <Tabla informe={{ titulo: "Monitor de envíos SIAT" }} cols={["ID", "Factura", "CUF", "Estado", "Recepción", "Envío", "Intentos", "Error", ""]}
         rows={(d?.facturas ?? []).map((f: any) => [f.id, f.id_factura, String(f.cuf ?? "").slice(0, 20) + "…", <Estado key="e" v={f.estado_siat} />, f.numero_recepcion ?? "", fecha(f.fecha_envio_siat), f.intentos_envio ?? 0, String(f.mensaje_error ?? "").slice(0, 80),
           <button type="button" key="v" className="st-btn chico" onClick={() => abrir(Number(f.id))}><Icono i="eye" />Ver</button>])} />
       {d?.facturas?.length === 0 && <div>No hay envíos con ese filtro.</div>}
@@ -193,8 +193,8 @@ export function Masiva() {
         <button type="button" className="st-btn claro chico" style={{ marginLeft: "auto" }} onClick={cargar}><Icono i="rotate-right" />Refrescar</button>
       </div>
       <Msg m={aviso.t} err={aviso.e} />
-      {tab === "pend" ? (pend.length ? <Tabla cols={["ID", "Factura", "CUF", "Sector", "PV", "Estado"]} rows={pend.map((r) => [r.id, r.id_factura, String(r.cuf ?? "").slice(0, 16) + "…", r.codigo_documento_sector ?? 1, r.codigo_punto_venta ?? 0, <Estado key="e" v={r.estado_general} />])} /> : <div>Sin facturas pendientes.</div>)
-        : <Tabla cols={["ID", "Facturas", "Estado", "Recepción", "Creado", ""]} rows={lotes.map((r) => [r.id, r.cantidad_facturas, <Estado key="e" v={r.estado_paquete} />, r.codigo_recepcion ?? "", fecha(r.created_at),
+      {tab === "pend" ? (pend.length ? <Tabla informe={{ titulo: "Emisión masiva - facturas pendientes" }} cols={["ID", "Factura", "CUF", "Sector", "PV", "Estado"]} rows={pend.map((r) => [r.id, r.id_factura, String(r.cuf ?? "").slice(0, 16) + "…", r.codigo_documento_sector ?? 1, r.codigo_punto_venta ?? 0, <Estado key="e" v={r.estado_general} />])} /> : <div>Sin facturas pendientes.</div>)
+        : <Tabla informe={{ titulo: "Emisión masiva - envíos" }} cols={["ID", "Facturas", "Estado", "Recepción", "Creado", ""]} rows={lotes.map((r) => [r.id, r.cantidad_facturas, <Estado key="e" v={r.estado_paquete} />, r.codigo_recepcion ?? "", fecha(r.created_at),
           <span key="a"><button type="button" className="st-btn chico" onClick={() => ver(Number(r.id))}><Icono i="terminal" />Ver</button>{" "}
             {r.codigo_recepcion && r.estado_paquete !== "validado" && <button className="st-btn chico ambar" onClick={() => validar(Number(r.id))}>Validar</button>}</span>])} />}
       {envio && (

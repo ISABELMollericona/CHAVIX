@@ -1,4 +1,5 @@
 "use client";
+import type { InformeTabla } from "@/components/comunes/JTabla";
 import JTabla from "@/components/comunes/JTabla";
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
@@ -7,8 +8,19 @@ export const btn = (bg: string): CSSProperties => ({ background: bg, color: "#ff
 export const input: CSSProperties = { width: "100%", padding: 8, border: "1px solid #ccc", borderRadius: 5, fontSize: "1rem", boxSizing: "border-box" };
 const wrap: CSSProperties = { padding: 20, fontFamily: "'Segoe UI', Arial, sans-serif", display: "flex", flexDirection: "column", gap: 12, minHeight: "calc(100vh - 60px)" };
 
-export async function api<T = any>(url: string, method = "GET", body?: unknown): Promise<T> { // eslint-disable-line @typescript-eslint/no-explicit-any
-  const r = await fetch(url, { method, headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
+// Marca de cada envío que no llegó a confirmarse: si se vuelve a guardar lo mismo, el servidor lo reconoce.
+const marcas = new Map<string, string>();
+export async function enviarUnaVez<T = any>(url: string, body: unknown): Promise<T> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const firma = url + JSON.stringify(body);
+  const marca = marcas.get(firma) ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+  marcas.set(firma, marca);
+  const respuesta = await api<T>(url, "POST", body, { "x-envio": marca });
+  marcas.delete(firma);
+  return respuesta;
+}
+
+export async function api<T = any>(url: string, method = "GET", body?: unknown, extra: Record<string, string> = {}): Promise<T> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const r = await fetch(url, { method, headers: body ? { "Content-Type": "application/json", ...extra } : extra, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.success === false) {
     const errs = j.errors ? Object.values(j.errors as Record<string, string[]>).flat().join("\n") : "";
@@ -36,11 +48,14 @@ export function Campo({ label, req, children }: { label: string; req?: boolean; 
 export type Col<T> = { titulo: string; w?: number; ver: (r: T) => ReactNode; align?: "center" | "right" };
 
 /** Tabla con buscador (equivale a la tabla jspreadsheet de las vistas originales). */
-export function Tabla<T extends { id?: number }>({ cols, filas, sel, onSel, onDbl, onMenu, buscar = true, extra }: {
-  cols: Col<T>[]; filas: T[]; sel?: number | null; onSel?: (id: number) => void; onDbl?: (f: T) => void; onMenu?: (f: T, x: number, y: number) => void; buscar?: boolean; extra?: ReactNode;
+export function Tabla<T extends { id?: number }>({ cols, filas, sel, onSel, onDbl, onMenu, buscar = true, extra, informe, visibles }: {
+  cols: Col<T>[]; filas: T[]; sel?: number | null; onSel?: (id: number) => void; onDbl?: (f: T) => void; onMenu?: (f: T, x: number, y: number) => void; buscar?: boolean; extra?: ReactNode; informe?: InformeTabla;
+  /** Recibe las filas que quedan tras buscar, para exportar solo lo que se ve. */
+  visibles?: { current: T[] };
 }) {
   const [q, setQ] = useState("");
   const vis = useMemo(() => (q ? filas.filter((f) => cols.some((c) => String(c.ver(f) ?? "").toLowerCase().includes(q.toLowerCase()))) : filas), [q, filas, cols]);
+  if (visibles) visibles.current = vis;
   return (
     <>
       {buscar && (
@@ -60,7 +75,7 @@ export function Tabla<T extends { id?: number }>({ cols, filas, sel, onSel, onDb
         if (!vis[i]) return;
         e.preventDefault(); if (vis[i].id) onSel?.(vis[i].id!); onMenu(vis[i], e.clientX, e.clientY);
       }}>
-        <JTabla cols={cols.map((c) => ({ titulo: c.titulo, w: c.w, align: c.align }))} rows={vis.map((f) => cols.map((c) => c.ver(f)))}
+        <JTabla informe={informe} cols={cols.map((c) => ({ titulo: c.titulo, w: c.w, align: c.align }))} rows={vis.map((f) => cols.map((c) => c.ver(f)))}
           onRow={(i) => { const id = vis[i]?.id; if (id) onSel?.(id); }} onDbl={(i) => onDbl?.(vis[i])} />
       </div>
     </>

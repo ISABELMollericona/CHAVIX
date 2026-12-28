@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import ProductoEditarModal from "@/components/comunes/ProductoEditarModal";
 import PrintFormatSelector from "@/components/comunes/PrintFormatSelector";
 import { api, btn, Campo, confirmar, Estado, input, Modal, notificar, Pagina, Tabla, useApi, type Col } from "./ui";
@@ -104,7 +104,7 @@ export function Lotes() {
         {boton("#6c757d", "Limpiar", () => { setFlt(VACIO); setEstado(""); })}
       </div>
       {error && <div style={{ color: "#c62828" }}>{error}</div>}
-      <Tabla cols={cols} filas={vis} buscar={false} sel={sel} onSel={setSel} onMenu={(l, x, y) => setMenu({ id: l.id_producto, x, y })} />
+      <Tabla informe={{ titulo: "Control de lotes" }} cols={cols} filas={vis} buscar={false} sel={sel} onSel={setSel} onMenu={(l, x, y) => setMenu({ id: l.id_producto, x, y })} />
       <div style={{ display: "flex", gap: 10 }}>{boton("#6c757d", "Ajustar cantidad", ajustar)}<a style={{ ...btn("#2e7d32"), textDecoration: "none" }} href="/api/lotes/export/csv" download>Exportar CSV</a></div>
       {descarte && <Modal titulo="Descartar Lote" onClose={() => setDescarte(null)}>
         <p>¿Descartar lote <b>{descarte.numero_lote}</b>?</p>
@@ -137,7 +137,7 @@ export function Movimientos() {
         <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} style={{ ...input, width: 150 }} /><input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} style={{ ...input, width: 150 }} />
       </div>
       {error && <div style={{ color: "#c62828" }}>{error}</div>}
-      <Tabla cols={cols} filas={datos} />
+      <Tabla cols={cols} filas={datos} informe={{ titulo: "Movimientos de inventario", resumen: { "Tipo": t || "Todos", "Desde": desde || "Todo", "Hasta": hasta || "Hoy" } }} />
     </Pagina>
   );
 }
@@ -153,6 +153,7 @@ export function Traspasos() {
   const prods = useApi<any[]>(`/api/traspasos/productos?q=${encodeURIComponent(q)}`, (j) => j, []);
   const [enviando, setEnviando] = useState(false);
   const [formato, setFormato] = useState(false);
+  const visibles = useRef<any[]>([]);
   const detalle = (t: any) => t.detalles.map((d: any) => `${d.producto} x${d.cantidad}${d.numero_lote ? " (" + d.numero_lote + ")" : ""}`).join(", ");
   const accion = async (pregunta: string, url: string) => { if (await confirmar(pregunta)) void aviso(() => api(url, "POST"), () => { void cargar(); void prods.cargar(); }); };
   const cols: Col<any>[] = [
@@ -199,8 +200,8 @@ export function Traspasos() {
         {boton("var(--primary, #0d6efd)", "Recargar", () => void cargar())}{boton("#6c757d", "Imprimir", () => (datos.length ? setFormato(true) : notificar("No hay traspasos para imprimir.", true)))}
       </div>
       {error && <div style={{ color: "#c62828" }}>{error}</div>}
-      <Tabla cols={cols} filas={datos} />
-      <PrintFormatSelector abierto={formato} onCerrar={() => setFormato(false)} onElegir={(f) => imprimirLista("Traspasos", ["#", "Origen", "Destino", "Estado", "Enviado", "Productos"], datos.map((t) => [t.id, t.origen_nombre, t.destino_nombre, t.estado, hora(t.fecha_envio), detalle(t)]), f === "thermal")} />
+      <Tabla visibles={visibles} cols={cols} filas={datos} informe={{ titulo: "Traspasos", soloExcel: true }} />
+      <PrintFormatSelector abierto={formato} onCerrar={() => setFormato(false)} onElegir={(f) => imprimirLista("Traspasos", ["#", "Origen", "Destino", "Estado", "Enviado", "Productos"], visibles.current.map((t) => [t.id, t.origen_nombre, t.destino_nombre, t.estado, hora(t.fecha_envio), detalle(t)]), f === "thermal")} />
     </Pagina>
   );
 }
@@ -240,7 +241,7 @@ export function Alertas() {
           {boton("#e67700", "Generar alertas", () => void aviso(() => api("/api/alertas-inventario/generar", "POST"), () => void cargar()))}
         </div>
         {error && <div style={{ color: "#c62828" }}>{error}</div>}
-        <Tabla key="stock" cols={cols} filas={datos} onMenu={menuProd} />
+        <Tabla key="stock" informe={{ titulo: "Alertas de stock bajo", resumen: { "Estado": estado } }} cols={cols} filas={datos} onMenu={menuProd} />
       </> : <>
         <div style={{ display: "flex", gap: 24 }}><span>Próximos a Vencer: <b>{venc.datos.total_proximos ?? 0}</b></span><span>Vencidos Ya: <b style={{ color: "#c62828" }}>{venc.datos.total_vencidos ?? 0}</b></span></div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -249,7 +250,7 @@ export function Alertas() {
           {boton("var(--primary, #0d6efd)", "Actualizar", () => void venc.cargar())}
         </div>
         {venc.error && <div style={{ color: "#c62828" }}>{venc.error}</div>}
-        <Tabla key="lotes" cols={colsL} filas={[...(venc.datos.vencidos ?? []), ...(venc.datos.data ?? [])]} onMenu={menuProd} />
+        <Tabla key="lotes" informe={{ titulo: "Lotes por vencer" }} cols={colsL} filas={[...(venc.datos.vencidos ?? []), ...(venc.datos.data ?? [])]} onMenu={menuProd} />
       </>}
       {dlg && <Dialogo dlg={dlg} onClose={() => setDlg(null)} onHecho={() => void cargar()} />}
       <MenuContextual en={menu} onCerrar={() => setMenu(null)} opciones={[{ texto: "Editar Producto", accion: () => setEditar(menu!.id) }]} />
@@ -274,7 +275,7 @@ export function Abc() {
       <div style={{ display: "flex", gap: 24 }}>{(["clase_a", "clase_b", "clase_c"] as const).map((k) => <span key={k}><b>{k.slice(-1).toUpperCase()}</b>: {st.datos[k]?.cantidad ?? 0} productos · {st.datos[k]?.porcentaje_ventas ?? 0}% ventas</span>)}</div>
       <select value={cl} onChange={(e) => setCl(e.target.value)} style={{ ...input, width: 160 }}><option value="">Todas</option><option>A</option><option>B</option><option>C</option></select>
       {error && <div style={{ color: "#c62828" }}>{error}</div>}
-      <Tabla cols={cols} filas={datos} />
+      <Tabla cols={cols} filas={datos} informe={{ titulo: "Clasificación ABC", resumen: { "Clase": cl || "Todas" } }} />
       <div style={{ display: "flex", gap: 10 }}><button style={btn("#e67700")} onClick={() => aviso(() => api("/api/clasificacion-abc/generar", "POST", { dias_periodo: 90 }).then((j) => ({ message: `Análisis ABC generado con ${j.productos_clasificados} productos clasificados` })), () => { void cargar(); void st.cargar(); })}>Generar análisis (90 días)</button><a style={{ ...btn("#2e7d32"), textDecoration: "none" }} href={`/api/clasificacion-abc/export/excel?clasificacion=${cl}`}>Exportar CSV</a></div>
     </Pagina>
   );
@@ -316,7 +317,7 @@ export function Reorden() {
         {boton("#6c757d", "Limpiar", () => setEstado("PENDIENTE"))}
       </div>
       {error && <div style={{ color: "#c62828" }}>{error}</div>}
-      <Tabla cols={cols} filas={datos} />
+      <Tabla cols={cols} filas={datos} informe={{ titulo: "Sugerencias de reorden", resumen: { "Estado": estado } }} />
       {aceptar && <Modal titulo="Aceptar Sugerencia" onClose={() => setAceptar(null)}><form onSubmit={enviarAceptar}>
         <p><strong>Producto:</strong> {aceptar.nombre}</p>
         <Campo label="Cantidad" req><input type="number" min={1} autoFocus required style={input} value={aceptar.cantidad} onChange={(e) => setAceptar({ ...aceptar, cantidad: e.target.value })} /></Campo>

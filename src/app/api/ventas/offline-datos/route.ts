@@ -1,4 +1,7 @@
 import { con } from "@/lib/ventas/api";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { clientes } from "@/db/schema";
 import { productosPos } from "@/lib/ventas/pos";
 
 export const maxDuration = 60;
@@ -12,5 +15,6 @@ export const GET = con("ventas_facturacion", "crear", async (a) => {
     // Solo lo vigente: el servidor rechaza vender lotes vencidos.
     existencia: Math.min(p.existencia, (p.lotes as { cantidad_disponible: number; dias_vencimiento: number }[]).filter((l) => l.dias_vencimiento >= 0).reduce((s, l) => s + l.cantidad_disponible, 0)),
   }));
-  return { success: true, usuario: { id: a.usuario.id, nombre: a.usuario.nombre }, sucursal_id, productos };
+  const lista = await db.select({ id: clientes.id, tipo_documento: clientes.tipoDocumento, nit_ci: clientes.nitCi, nombre: clientes.nombre, correo: clientes.correo, complemento: clientes.complemento }).from(clientes).where(eq(clientes.estado, "ACTIVO"));
+  return { success: true, clientes: lista, usuario: { id: a.usuario.id, nombre: a.usuario.nombre }, sucursal_id, productos };
 });

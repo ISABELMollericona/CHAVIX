@@ -1,6 +1,9 @@
 import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
+import Script from "next/script";
 import ShellScripts from "@/components/legacy/ShellScripts";
+import { FilaActiva } from "@/components/FilaActiva";
+import { ListaConBuscador } from "@/components/ListaConBuscador";
 import AlertaCufd from "@/components/comunes/AlertaCufd";
 import SelectorEncabezado from "@/components/comunes/SelectorEncabezado";
 import { sucursalesDelUsuario } from "@/lib/nucleo/sucursal-activa";
@@ -12,6 +15,7 @@ import { renderPlantilla } from "@/lib/nucleo/plantilla";
 import { obtenerConfig } from "@/lib/nucleo/configuraciones";
 import { ASIDE, HEADER, TITULOS } from "@/legacy/nucleo/layout";
 import SHELL_CSS from "@/legacy/nucleo/shell-css";
+import { duenoActual } from "@/lib/programador/acceso";
 
 const CSS = [
   "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap",
@@ -23,6 +27,7 @@ const CSS = [
 
 function titulo(pathname: string) {
   const seg = pathname.replace(/^\/+/, "").split("/");
+  if (pathname === "/programador") return "Guía del programador";
   if (pathname.startsWith("/seguridad/en-linea")) return "Usuarios en línea";
   if (seg[0] === "modulo" && seg[1] && TITULOS.modulos[seg[1] as keyof typeof TITULOS.modulos]) return TITULOS.modulos[seg[1] as keyof typeof TITULOS.modulos];
   if (seg[0] && TITULOS.directas[seg[0] as keyof typeof TITULOS.directas]) return TITULOS.directas[seg[0] as keyof typeof TITULOS.directas];
@@ -36,7 +41,12 @@ async function Shell({ children }: { children: ReactNode }) {
   const base = await contextoPlantilla();
   const ctx = { ...base, pathname: rutaOriginal(base.pathname ?? ""), flags: { ADMIN: usuario.esAdmin } };
   const rep = { __TITULO__: titulo(ctx.pathname ?? ""), __INICIAL__: usuario.nombre.charAt(0).toUpperCase(), __NOMBRE__: usuario.nombre };
-  const aside = reescribirHrefs(renderPlantilla(ASIDE, ctx));
+  let aside = reescribirHrefs(renderPlantilla(ASIDE, ctx));
+  // Solo el dueño (PROGRAMADOR_USUARIO) ve este enlace; la página y sus peticiones lo vuelven a comprobar.
+  if (await duenoActual()) {
+    const enlace = `<a href="/programador" class="sidebar-nav-item${ctx.pathname === "/programador" ? " active" : ""}"><span class="sidebar-icon"><i class="fas fa-code"></i></span><span class="sidebar-label">Guía del programador</span></a>`;
+    aside = aside.replace(/(<div class="sidebar-logout-area">)/, `<div style="padding:4px 0">${enlace}</div>$1`);
+  }
   const sucs = await sucursalesDelUsuario();
   const header = renderPlantilla(HEADER, { ...ctx, reemplazos: rep }).replace(/(class="CHAVIX-header-right"[^>]*>)/, '$1<div id="chavix-sucursal-slot"></div>');
   const [nombre, nit, direccion, telefono] = await Promise.all([obtenerConfig("empresa_nombre", "CHAVIX"), obtenerConfig("empresa_nit", ""), obtenerConfig("empresa_direccion", ""), obtenerConfig("empresa_telefono", "")]);
@@ -54,6 +64,10 @@ async function Shell({ children }: { children: ReactNode }) {
       {/* Varias pantallas heredadas leen este meta; sin él fallaban con TypeError. */}
       <meta name="csrf-token" content="" />
       <script dangerouslySetInnerHTML={{ __html: tema + globales }} />
+      {/* Trabajo sin internet: motor de envío de ventas pendientes y aviso de conexión. */}
+      <Script src="/offline/sync.js" strategy="afterInteractive" />
+      <Script src="/js/chavix-conexion.js" strategy="afterInteractive" />
+      <Script src="/offline/pos.js" strategy="afterInteractive" />
       <div className="sidebar-overlay" id="sidebarOverlay" />
       <div id="CHAVIX-toast-container" style={{ position: "fixed", top: 64, right: 16, zIndex: 99999, display: "flex", flexDirection: "column", gap: 8, pointerEvents: "none", maxWidth: 380, width: "100%" }} />
       <div className="CHAVIX-layout">
@@ -65,6 +79,8 @@ async function Shell({ children }: { children: ReactNode }) {
           <div className="CHAVIX-content">
             <ShellScripts />
             <Presencia />
+            <FilaActiva />
+            <ListaConBuscador />
             {children}
           </div>
         </div>

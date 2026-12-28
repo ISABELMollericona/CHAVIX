@@ -6,6 +6,7 @@ import { dbTx, type Tx } from "@/db/tx";
 import { ajusteTx, devolucionTx, StockException } from "@/lib/inventario/stock";
 import { cantidadDisponibleDevolver } from "@/lib/ventas/devoluciones";
 import { siguienteContador, VentaError } from "@/lib/ventas/comun";
+import { lotesDeNota, lotesParaDevolver } from "@/lib/ventas/lotes-devolucion";
 import { emitirNota } from "./notas";
 import { anular, revertir } from "./anulacion";
 import { sql } from "./db";
@@ -30,16 +31,22 @@ async function moverStock(tx: Tx, nota: NotaStock, lineas: Movido[], operacion: 
   for (const l of [...lineas].sort((a, b) => a.idProducto - b.idProducto)) {
     const [df] = await tx.select({ lote: detalleFactura.idLote }).from(detalleFactura)
       .where(and(eq(detalleFactura.idFactura, nota.idFactura), eq(detalleFactura.idProducto, l.idProducto))).orderBy(detalleFactura.id).limit(1);
-    const o = { idUsuario: nota.idUsuario, sucursalId: f?.suc ?? 1, idLote: df?.lote ?? null, documentoReferencia: `NOTA#${nota.id}`, permitirInactivo: true };
-    if (operacion === "sumar") {
-      await devolucionTx(tx, l.idProducto, l.cantidad, { ...o, subtipo: "NOTA_CREDITO", motivo: "nota de crédito", observacion: "Devolución por nota de crédito" });
-    } else {
-      const motivo = "anulación de nota de crédito";
-      try { await ajusteTx(tx, l.idProducto, -l.cantidad, motivo, o); }
-      catch (e) {
-        // el lote ya no alcanza (se volvió a vender): se descuenta del resto de la misma sucursal
-        if (!(e instanceof StockException) || !o.idLote) throw e;
-        await ajusteTx(tx, l.idProducto, -l.cantidad, motivo, { ...o, idLote: null });
+    const base = { idUsuario: nota.idUsuario, sucursalId: f?.suc ?? 1, documentoReferencia: `NOTA#${nota.id}`, permitirInactivo: true };
+    const porciones = operacion === "sumar"
+      ? await lotesParaDevolver(tx, nota.idFactura, l.idProducto, l.cantidad, df?.lote ?? null)
+      : await lotesDeNota(tx, nota.id, l.idProducto, l.cantidad, df?.lote ?? null);
+    for (const p of porciones) {
+      const o = { ...base, idLote: p.idLote };
+      if (operacion === "sumar") {
+        await devolucionTx(tx, l.idProducto, p.cantidad, { ...o, subtipo: "NOTA_CREDITO", motivo: "nota de crédito", observacion: "Devolución por nota de crédito" });
+      } else {
+        const motivo = "anulación de nota de crédito";
+        try { await ajusteTx(tx, l.idProducto, -p.cantidad, motivo, o); }
+        catch (e) {
+          // el lote ya no alcanza (se volvió a vender): se descuenta del resto de la misma sucursal
+          if (!(e instanceof StockException) || !o.idLote) throw e;
+          await ajusteTx(tx, l.idProducto, -p.cantidad, motivo, { ...o, idLote: null });
+        }
       }
     }
   }

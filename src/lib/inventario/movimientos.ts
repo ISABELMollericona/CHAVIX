@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { registrarAuditoria } from "@/lib/audit";
 import { HttpError, requerir, type UsuarioSesion } from "./acceso";
 import { cantidadDisponibleDevolver } from "@/lib/ventas/devoluciones";
+import { lotesParaDevolver } from "@/lib/ventas/lotes-devolucion";
 import { descarteTx, devolucionTx, enTransaccion, ingresoTx, resumenStock, salidaTx, StockException, type ResultadoMov } from "./stock";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -74,7 +75,7 @@ export async function registrarIngreso(u: UsuarioSesion, body: Record<string, un
 }
 
 // ── Salidas ──────────────────────────────────────────────────────────────────
-export async function registrarSalida(u: UsuarioSesion, b: Record<string, unknown>, req: Request) {
+async function prepararSalida(u: UsuarioSesion, b: Record<string, unknown>) {
   const pid = Number(b.id_producto);
   if (!pid) throw new HttpError(422, "El campo id producto es obligatorio.");
   if (!/^\d+$/.test(String(b.cantidad ?? "")) || Number(b.cantidad) < 1) throw new HttpError(422, "La cantidad debe ser un entero mayor o igual a 1.");
@@ -87,22 +88,70 @@ export async function registrarSalida(u: UsuarioSesion, b: Record<string, unknow
   const [prod] = rows(await db.execute(sql`SELECT id, "Medicamento_controlado" AS ctrl FROM productos WHERE id = ${pid}`));
   if (!prod) throw new HttpError(422, "El producto seleccionado no existe.");
   if (prod.ctrl && !b.documento_autorizacion) throw new HttpError(422, "⚠️ Medicamento CONTROLADO: Se requiere documento de autorización (receta médica)");
-  if (!idLote && b.sin_lote) {
+  const soloSinLote = !idLote && !!b.sin_lote;
+  if (soloSinLote) {
     const sl = (await resumenStock(pid, u.sucursalId)).sin_lote;
     if (sl < cantidad) throw new HttpError(422, `❌ Stock SIN LOTE insuficiente. Disponible: ${sl}, solicitado: ${cantidad}`);
   }
 
   const op = { idUsuario: u.id, sucursalId: u.sucursalId, idLote, motivo, subtipo: "SALIDA_MANUAL", documentoReferencia: s(b.documento_referencia, 255), observacion: s(b.observacion, 500), tipoDocumento: s(b.tipo_documento, 255), fechaDocumento: fechaDoc(b.fecha) };
-  let r: ResultadoMov;
-  try {
-    r = await enTransaccion((tx) => ["descarte", "merma"].includes(motivo)
-      ? descarteTx(tx, pid, cantidad, motivo === "merma" ? "merma" : /venc/i.test(String(b.tipo_documento ?? "")) ? "vencimiento" : "otro", op)
-      : salidaTx(tx, pid, cantidad, op));
-  } catch (e) { if (e instanceof StockException) throw new HttpError(422, "❌ " + e.message); throw e; }
-  await registrarAuditoria({ idUsuario: u.id, modulo: "inventario_salidas", tabla: "movimientos_inventario", registroId: r.id_movimiento, accion: "SALIDA", despues: r, req });
+  return { pid, cantidad, motivo, soloSinLote, tipoDoc: String(b.tipo_documento ?? ""), op };
+}
+
+async function aplicarSalida(tx: Parameters<Parameters<typeof enTransaccion>[0]>[0], l: Awaited<ReturnType<typeof prepararSalida>>) {
+  const r = await (["descarte", "merma"].includes(l.motivo)
+    ? descarteTx(tx, l.pid, l.cantidad, l.motivo === "merma" ? "merma" : /venc/i.test(l.tipoDoc) ? "vencimiento" : "otro", l.op)
+    : salidaTx(tx, l.pid, l.cantidad, l.op));
+  // La consulta previa es sin bloqueo: si otro se llevó el SIN LOTE entretanto, no se toma de un lote.
+  if (l.soloSinLote && r.porciones.some((p) => p.id_lote !== null)) throw new StockException("Stock SIN LOTE insuficiente.");
+  return r;
+}
+
+const respuestaSalida = (r: ResultadoMov) => {
   const unLote = r.porciones.length === 1 && r.porciones[0].id_lote ? r.porciones[0] : null;
+  return { success: true, movimiento_id: r.id_movimiento, lote_usado: unLote ? { id_lote: unLote.id_lote, numero_lote: unLote.numero_lote } : null, porciones: r.porciones, stock_nuevo: r.stock_posterior, es_edicion: false, mensaje: "Salida registrada correctamente" };
+};
+
+/** Un producto, o un documento completo (array): se registran todas las líneas o ninguna. */
+export async function registrarSalida(u: UsuarioSesion, body: Record<string, unknown> | Record<string, unknown>[], req: Request) {
+  const data = Array.isArray(body) ? body : [body];
+  if (!data.length || data.length > 200) throw new HttpError(422, "Debe enviar entre 1 y 200 productos.");
+  const prefijo = (i: number) => (Array.isArray(body) ? `Error en producto ${i + 1}: ` : "");
+
+  const lineas: Awaited<ReturnType<typeof prepararSalida>>[] = [];
+  for (const [i, p] of data.entries()) {
+    try { lineas.push(await prepararSalida(u, p ?? {})); }
+    catch (e) { if (e instanceof HttpError && e.status === 422) throw new HttpError(422, prefijo(i) + e.message); throw e; }
+  }
+
+  // Orden por producto: mismo orden de bloqueo que ventas e ingresos.
+  const orden = lineas.map((_, i) => i).sort((a, b) => lineas[a].pid - lineas[b].pid || a - b);
+  let documento: string | null = null;
+  let lista: ResultadoMov[];
+  try {
+    lista = await enTransaccion(async (tx) => {
+      const res: ResultadoMov[] = [];
+      for (const i of orden) {
+        try { res[i] = await aplicarSalida(tx, lineas[i]); }
+        catch (e) {
+          if (e instanceof StockException) throw new StockException(prefijo(i) + e.message, e.status, e.contexto);
+          throw e;
+        }
+      }
+      // Sin número escrito, el documento toma el de su primer movimiento: no puede repetirse.
+      if (Array.isArray(body)) {
+        documento = lineas[0].op.documentoReferencia ?? `SA-${new Date(Date.now() - 4 * 3600_000).toISOString().slice(0, 10).replace(/-/g, "")}-${res[0].id_movimiento}`;
+        await tx.execute(sql`UPDATE movimientos_inventario SET documento_referencia = ${documento} WHERE id IN (${sql.join(res.map((r) => sql`${r.id_movimiento}`), sql`, `)})`);
+      }
+      return res;
+    });
+  } catch (e) { if (e instanceof StockException) throw new HttpError(422, "❌ " + e.message); throw e; }
+
+  for (const r of lista) {
+    await registrarAuditoria({ idUsuario: u.id, modulo: "inventario_salidas", tabla: "movimientos_inventario", registroId: r.id_movimiento, accion: "SALIDA", despues: r, req });
+  }
   return {
-    data: { success: true, movimiento_id: r.id_movimiento, lote_usado: unLote ? { id_lote: unLote.id_lote, numero_lote: unLote.numero_lote } : null, porciones: r.porciones, stock_nuevo: r.stock_posterior, es_edicion: false, mensaje: "Salida registrada correctamente" },
+    data: Array.isArray(body) ? { success: true, documento: documento!, movimientos: lista.map((r) => r.id_movimiento), detalles: lista.map(respuestaSalida) } : respuestaSalida(lista[0]),
     message: "Salida registrada correctamente",
   };
 }
@@ -133,10 +182,16 @@ export async function registrarDevolucionCliente(u: UsuarioSesion, b: Record<str
     await tx.execute(sql`INSERT INTO devoluciones_ventas (id_factura, id_producto, cantidad, cantidad_aprobada, motivo, observacion, estado,
         id_usuario_registra, id_usuario_autoriza, sucursal_id, fecha_autorizacion, fecha_completacion)
       VALUES (${f.id}, ${pid}, ${cantidad}, ${cantidad}, ${motivo}, ${s(b.observacion, 500)}, 'FINALIZADA', ${u.id}, ${u.id}, ${sucursalId}, now(), now())`);
-    return devolucionTx(tx, pid, cantidad, {
-      idUsuario: u.id, sucursalId, idLote: det?.id_lote ?? null, subtipo: "DEVOLUCION_CLIENTE", motivo: "devolucion cliente", permitirInactivo: true,
-      documentoReferencia: f.numero_factura ?? `VENTA-${f.id}`, observacion: [b.motivo_devolucion, b.observacion].filter(Boolean).join(" | ") || null,
-    });
+    // Cada lote recupera lo que salió de él; el primer movimiento es el que se informa.
+    let primero: ResultadoMov | undefined;
+    for (const p of await lotesParaDevolver(tx, f.id, pid, cantidad, det?.id_lote ?? null)) {
+      const mov = await devolucionTx(tx, pid, p.cantidad, {
+        idUsuario: u.id, sucursalId, idLote: p.idLote, subtipo: "DEVOLUCION_CLIENTE", motivo: "devolucion cliente", permitirInactivo: true,
+        documentoReferencia: f.numero_factura ?? `VENTA-${f.id}`, observacion: [b.motivo_devolucion, b.observacion].filter(Boolean).join(" | ") || null,
+      });
+      primero ??= mov;
+    }
+    return primero!;
   });
   await registrarAuditoria({ idUsuario: u.id, modulo: "inventario_movimientos", tabla: "movimientos_inventario", registroId: r.id_movimiento, accion: "DEVOLUCION_CLIENTE", despues: r, req });
   return { movimiento_id: r.id_movimiento, mensaje: `Devolución registrada: ${cantidad} unidades` };

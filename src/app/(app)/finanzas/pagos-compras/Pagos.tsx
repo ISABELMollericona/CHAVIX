@@ -47,7 +47,14 @@ function Inner() {
         <div style={{ display: "flex", gap: 8 }}><input className="fz-in" placeholder="Buscar..." value={buscar} onChange={(e) => setBuscar(e.target.value)} onKeyDown={(e) => e.key === "Enter" && cargar()} />
           <button className="fz-btn" onClick={() => { setForm({ ...VACIO, fecha: hoy() }); setConcepto(null); setOpen(true); }}><i className="fas fa-plus-circle" /> Nuevo Pago</button></div></div>
       <div className="fz-card"><div className="fz-card-head"><span><i className="fas fa-list" /> Pagos Registrados</span><span>{rows === null ? "Calculando totales…" : <>Total Bs: {fmt(tot.bs)} · Total $us: {fmt(tot.sus)}</>}</span></div>
-        <div style={{ overflowX: "auto" }}><JTabla clave="finanzas_pagos" vacio={rows === null ? "CARGANDO..." : "SIN REGISTROS"} cols={[{ titulo: "#", w: 50 }, { titulo: "Fecha", w: 100 }, { titulo: "Nro. Doc.", w: 110 }, { titulo: "Pagar a" }, { titulo: "Concepto" }, { titulo: "Glosa" }, { titulo: "Responsable" }, { titulo: "Total Bs", w: 100, align: "right" }, { titulo: "Total $us", w: 100, align: "right" }, { titulo: "", w: 160 }]}
+        <div style={{ overflowX: "auto" }}><JTabla informe={{ titulo: "Pagos y compras", resumen: { "Total Bs": fmt(tot.bs), "Total $us": fmt(tot.sus), ...(buscar ? { "Búsqueda": buscar } : {}) }, todas: async () => {
+          const filas: React.ReactNode[][] = [];
+          for (let p = 1, u = 1; p <= u; p++) {
+            const d = await api(`/api/finanzas/pagos/compras?page=${p}&buscar=` + encodeURIComponent(buscar)); u = d.pagos?.last_page || 1;
+            for (const x of d.pagos?.data || []) filas.push([filas.length + 1, x.fecha, x.nro_documento || "", x.pagar_a, x.concepto?.nombre || x.concepto_texto || "", x.glosa || "", x.responsable || "", fmt(x.total_bs), fmt(x.total_sus)]);
+          }
+          return filas;
+        } }} clave="finanzas_pagos" vacio={rows === null ? "CARGANDO..." : "SIN REGISTROS"} cols={[{ titulo: "#", w: 50 }, { titulo: "Fecha", w: 100 }, { titulo: "Nro. Doc.", w: 110 }, { titulo: "Pagar a" }, { titulo: "Concepto" }, { titulo: "Glosa" }, { titulo: "Responsable" }, { titulo: "Total Bs", w: 100, align: "right" }, { titulo: "Total $us", w: 100, align: "right" }, { titulo: "", w: 160 }]}
           rows={(rows ?? []).map((p, i) => [i + 1, p.fecha, p.nro_documento || "—", p.pagar_a, p.concepto?.nombre || p.concepto_texto ? <span key="c" className="fz-badge">{p.concepto?.nombre || p.concepto_texto}</span> : "—", p.glosa || "—", p.responsable || "—", <b key="b">{fmt(p.total_bs)}</b>, fmt(p.total_sus),
             <span key="ac"><a className="fz-btn sm" style={{ textDecoration: "none" }} target="_blank" href={`/finanzas/imprimir/pago/${p.id}`}>Imprimir</a> <button className="fz-btn sm sec" onClick={() => anular(p.id)}>Anular</button></span>])} /></div>
         {pag.ultima > 1 && <div style={{ display: "flex", gap: 10, justifyContent: "center", alignItems: "center", padding: 10 }}>

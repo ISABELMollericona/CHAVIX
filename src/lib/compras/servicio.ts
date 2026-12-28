@@ -17,6 +17,9 @@ export type DatosCompra = {
 const LARGOS: [keyof DatosCompra, number, string][] = [["nit_proveedor", 50, "NIT Proveedor"], ["razon_social", 200, "Razón Social"], ["nro_factura", 50, "Nro. de Factura"],
   ["codigo_autorizacion", 100, "Código de Autorización"], ["nro_dui_dim", 50, "Nro. DUI/DIM"], ["nro_doc_proveedor", 50, "Nro. Doc. Proveedor"], ["glosa", 500, "Glosa"], ["codigo_control", 50, "Código de Control"]];
 
+// Date.parse acepta «2027-02-31» y la corre a marzo: se comprueba que el día exista.
+const fechaReal = (v: string) => { const t = Date.parse(v.slice(0, 10)); return !isNaN(t) && new Date(t).toISOString().slice(0, 10) === v.slice(0, 10); };
+
 export function validar(d: DatosCompra): string | null {
   if (!d.fecha_factura || isNaN(Date.parse(d.fecha_factura))) return "La fecha de factura es obligatoria.";
   for (const [k, max, n] of LARGOS) if (String(d[k] ?? "").length > max) return `${n}: máximo ${max} caracteres.`;
@@ -28,7 +31,7 @@ export function validar(d: DatosCompra): string | null {
     if (!Number.isInteger(Number(a.cantidad)) || Number(a.cantidad) < 1) return n + "la cantidad debe ser un número entero mayor que 0.";
     if (isNaN(Number(a.precioUnit)) || Number(a.precioUnit) < 0) return n + "el precio unitario no puede ser negativo.";
     if (!String(a.numero_lote ?? "").trim()) return n + "falta el número de lote.";
-    if (!a.vencimiento || isNaN(Date.parse(a.vencimiento))) return n + "falta la fecha de vencimiento del lote.";
+    if (!a.vencimiento || !fechaReal(a.vencimiento)) return n + "falta la fecha de vencimiento del lote.";
   }
   return null;
 }
@@ -78,6 +81,7 @@ export async function crearCompra(d: DatosCompra, u: { id: number; nombre: strin
     const cab = cabecera(d, prov);
     if (await esDobleEnvio(tx, d, cab, u.id, sucursalId))
       throw new CompraError("Esta compra ya se registró hace unos segundos. Revise el listado antes de volver a guardarla.", 409);
+    await exigirFacturaNueva(tx, cab);
     const [c] = await tx.insert(compras).values({ ...cab, estado: "ACTIVO", estadoEnvio: "Pendiente", idUsuario: u.id, sucursalId, responsableCompra: u.nombre }).returning();
     const det: { id: number }[] = [];
     for (const a of d.articulos) {
@@ -108,12 +112,26 @@ export async function crearCompra(d: DatosCompra, u: { id: number; nombre: strin
   return r;
 }
 
+// Misma regla que ORBIX: la factura de un proveedor entra una sola vez. «0» y «s/n» no identifican nada,
+// y dos códigos de autorización distintos son facturas distintas.
+async function exigirFacturaNueva(tx: Tx, cab: ReturnType<typeof cabecera>, exceptoId = 0) {
+  const numero = String(cab.nroFactura ?? "").trim().toLowerCase();
+  if (["", "0", "-", "s/n", "sn"].includes(numero)) return;
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"factura:" + numero}))`);
+  const nit = cab.nitProveedor && cab.nitProveedor !== "0" ? cab.nitProveedor : null;
+  const auto = cab.codigoAutorizacion || null;
+  const [previa] = (await tx.execute(sql`SELECT id FROM compras WHERE id <> ${exceptoId} AND estado = 'ACTIVO' AND lower(trim(nro_factura)) = ${numero}
+    AND (id_proveedor = ${cab.idProveedor} OR lower(razon_social) = lower(NULLIF(${cab.razonSocial ?? ""}, '')) OR nit_proveedor = ${nit})
+    AND (${auto}::text IS NULL OR COALESCE(codigo_autorizacion, '') IN ('', ${auto}::text)) LIMIT 1`)).rows as { id: number }[];
+  if (previa) throw new CompraError(`La factura N° ${cab.nroFactura} de ese proveedor ya está registrada (compra #${previa.id}).`, 409);
+}
+
 const huellaLinea = (id: number, cant: number, precio: number, lote: string, venc: string) => [id, cant, f2(precio), lote.trim(), venc.slice(0, 10)].join("|");
 
 /** Misma cabecera y mismas líneas que una compra activa creada por este usuario en los últimos 15 segundos. */
 async function esDobleEnvio(tx: Tx, d: DatosCompra, cab: ReturnType<typeof cabecera>, idUsuario: number, sucursalId: number) {
   const previas = (await tx.execute(sql`SELECT id FROM compras WHERE id_usuario = ${idUsuario} AND sucursal_id = ${sucursalId} AND estado = 'ACTIVO'
-    AND created_at > clock_timestamp() - interval '15 seconds' AND total_pagar = ${cab.totalPagar}
+    AND created_at > now() - interval '15 seconds' AND total_pagar = ${cab.totalPagar}
     AND COALESCE(nro_factura, '') = ${cab.nroFactura ?? ""} AND COALESCE(razon_social, '') = ${cab.razonSocial ?? ""}`)).rows as { id: number }[];
   const pedido = d.articulos.map((a) => huellaLinea(Number(a.id), Number(a.cantidad), Number(a.precioUnit), a.numero_lote, a.vencimiento)).sort().join(";");
   for (const p of previas) {
@@ -149,6 +167,7 @@ export async function actualizarCompra(id: number, d: DatosCompra, u: { id: numb
     const cc = c as { estado: string; estadoEnvio: string; createdAt: Date | string };
     reglasEdicion({ ...cc, createdAt: cc.createdAt ? new Date(cc.createdAt) : null }, "editar");
     const prov = await resolverProveedor(tx, d, true);
+    await exigirFacturaNueva(tx, cabecera(d, prov), id);
     const antes = await tx.select({ d: detalleCompras, nombre: sql<string>`(SELECT COALESCE(p."Nombre_comercial", p."Nombre_generico") FROM productos p WHERE p.id = ${detalleCompras.idProducto})` })
       .from(detalleCompras).where(and(eq(detalleCompras.idCompra, id), eq(detalleCompras.activo, true)));
     const viejas = new Map<string, { cant: number; idProducto: number; idLote: number | null; nombre: string; lote: string }>();

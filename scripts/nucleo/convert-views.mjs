@@ -72,6 +72,8 @@ function extraer(blade, { standalone = false } = {}) {
 const PARCHES = [
   // En Next la ruta de "Solucionar todo" es /api/siat/solucionador/todo (en Laravel era /api/siat/contingencias/solucionar-todo).
   ["inicio", "/api/siat/contingencias/solucionar-todo", "/api/siat/solucionador/todo"],
+  // El año del pie de Inicio es el actual (lo reemplaza modulo/[modulo]/page.tsx en cada petición).
+  ["inicio", '<i class="far fa-copyright"></i> 2025', '<i class="far fa-copyright"></i> __ANIO__'],
 ];
 function parchear(k, v) {
   for (const [vista, de, a] of PARCHES) {

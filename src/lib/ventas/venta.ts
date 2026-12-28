@@ -1,4 +1,4 @@
-import { sql, eq, inArray } from "drizzle-orm";
+import { sql, eq, and, or, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { dbTx } from "@/db/tx";
 import { clientes, facturas, detalleFactura, cajaSesiones, productos, ventasTransacciones } from "@/db/schema";
@@ -77,6 +77,30 @@ export function formaPagoDe(m: { ef: number; qr: number; ta: number; tr: number;
 
 export type ResultadoVenta = { factura_id: number; numero_factura: string | null; tipo_documento: "nota_venta" | "factura"; total: number; siat?: ResultadoEmisionSiat };
 
+/** Una reserva "en_proceso" más vieja que esto es de una función que murió (maxDuration de /api/ventas/emitir: 90 s). */
+const RESERVA_ABANDONADA_SEG = 150;
+/** Solo su mismo usuario puede reclamar una reserva abandonada: la venta se registra en su caja. */
+const abandonada = (idUsuario: number) => sql<boolean>`(${ventasTransacciones.estado} = 'en_proceso' AND ${ventasTransacciones.idUsuario} = ${idUsuario} AND ${ventasTransacciones.createdAt} < now()::timestamp - make_interval(secs => ${RESERVA_ABANDONADA_SEG}))`;
+
+async function leerReserva(transactionId: string, idUsuario: number) {
+  const [r] = await db.select({
+    estado: ventasTransacciones.estado, idUsuario: ventasTransacciones.idUsuario, idFactura: ventasTransacciones.idFactura, abandonada: abandonada(idUsuario),
+  }).from(ventasTransacciones).where(eq(ventasTransacciones.transactionId, transactionId));
+  return r;
+}
+
+/** 409 de transacción repetida. Los datos de la venta solo se devuelven a quien la registró. */
+async function errorDuplicada(transactionId: string, idUsuario: number) {
+  const r = await leerReserva(transactionId, idUsuario);
+  if (r?.estado !== "procesada") return new VentaError("Esta transacción se está procesando. Espere un momento y vuelva a intentar.", 409, "DUPLICATE_TRANSACTION", { estado: "en_proceso" });
+  let datos = {};
+  if (r.idUsuario === idUsuario && r.idFactura) {
+    const [f] = await db.select({ numero: facturas.numeroFactura }).from(facturas).where(eq(facturas.id, r.idFactura));
+    datos = { factura_id: r.idFactura, numero_factura: f?.numero ?? null };
+  }
+  return new VentaError("Esta transacción ya fue procesada", 409, "DUPLICATE_TRANSACTION", { estado: "procesada", ...datos });
+}
+
 /**
  * Port de FacturasController::emitirFactura (parte local): deduplicación, validaciones, caja abierta, factura,
  * detalle, descuento de stock (StockService → salidaTx) y totales de caja, todo en UNA transacción.
@@ -84,19 +108,31 @@ export type ResultadoVenta = { factura_id: number; numero_factura: string | null
  */
 export async function registrarVenta(e: EntradaVenta, u: { id: number; puedeDescuentoEspecial: boolean }, req?: Request): Promise<ResultadoVenta> {
   if (!e.transaction_id || String(e.transaction_id).length > 64) throw new VentaError("transaction_id requerido (máx. 64).");
+  // Antes que cualquier validación: reenviar una venta ya registrada debe responder "duplicada", aunque entretanto cambiara un precio.
+  const previa = await leerReserva(e.transaction_id, u.id);
+  if (previa && previa.estado !== "anulada" && !previa.abandonada) throw await errorDuplicada(e.transaction_id, u.id);
   if (!Array.isArray(e.productos) || !e.productos.length) throw new VentaError("La venta no tiene productos.");
   if (n(e.total) <= 0) throw new VentaError("No se puede emitir una factura con monto Bs 0. La normativa SIAT solo permite monto 0 cuando el medio de pago es Gift Card, el cual no está habilitado en este sistema.", 422, "ZERO_AMOUNT");
   if (e.codigo_excepcion != null && ![0, 1].includes(Number(e.codigo_excepcion))) throw new VentaError("codigo_excepcion inválido.");
   await validarPrecios(e, u.puedeDescuentoEspecial);
 
-  // Una reserva "anulada" (la venta se revirtió) se puede reutilizar; en proceso o procesada, no.
+  // Se puede tomar una reserva nueva, "anulada" (la venta se revirtió) o abandonada. `created_at` queda como marca de
+  // quién la tiene: la transacción de la venta solo sigue si la marca es la suya, así nunca se registra dos veces.
   const reserva = await db.insert(ventasTransacciones).values({ transactionId: e.transaction_id, idUsuario: u.id })
-    .onConflictDoUpdate({ target: ventasTransacciones.transactionId, set: { estado: "en_proceso", idUsuario: u.id }, setWhere: eq(ventasTransacciones.estado, "anulada") }).returning({ id: ventasTransacciones.transactionId });
-  if (!reserva.length) throw new VentaError("Esta transacción ya fue procesada", 409, "DUPLICATE_TRANSACTION");
+    .onConflictDoUpdate({
+      target: ventasTransacciones.transactionId, set: { estado: "en_proceso", idUsuario: u.id, idFactura: null, createdAt: sql`now()` },
+      setWhere: or(eq(ventasTransacciones.estado, "anulada"), abandonada(u.id)),
+    }).returning({ marca: sql<string>`${ventasTransacciones.createdAt}::text` });
+  if (!reserva.length) throw await errorDuplicada(e.transaction_id, u.id);
+  const mia = and(eq(ventasTransacciones.transactionId, e.transaction_id), eq(ventasTransacciones.estado, "en_proceso"), sql`${ventasTransacciones.createdAt} = ${reserva[0].marca}::timestamp`);
 
-  const suc = await sucursalActual();
   try {
+    const suc = await sucursalActual();
     const out = await dbTx().transaction(async (tx) => {
+      // Primero se bloquea la reserva hasta el commit: quien quiera reclamarla espera y la encuentra "procesada".
+      const propia = await tx.select({ id: ventasTransacciones.transactionId }).from(ventasTransacciones).where(mia).for("update");
+      if (!propia.length) throw await errorDuplicada(e.transaction_id, u.id);
+
       // Cliente (el 1 es CONSUMIDOR FINAL)
       const idCliente = n(e.id_cliente, 1) || 1;
       if (idCliente === 1) await tx.execute(sql`INSERT INTO clientes (id, tipo_documento, nit_ci, nombre, estado) VALUES (1, 'CI', '1', 'CONSUMIDOR FINAL', 'ACTIVO') ON CONFLICT DO NOTHING`);
@@ -183,7 +219,17 @@ export async function registrarVenta(e: EntradaVenta, u: { id: number; puedeDesc
         catch (err) {
           // Lote insuficiente/no encontrado: SIN LOTE y luego FEFO (equivale al fallback FEFO del original).
           // Un lote vencido elegido a mano no se sustituye en silencio: se rechaza la venta.
+          // El cajero eligió un lote: si ya no alcanza no se cambia por otro, se le avisa (solo las ventas hechas sin internet,
+          // que ya se entregaron, toman stock de otro lote al sincronizar).
           if (!p.id_lote || (err instanceof Error && err.message.includes("vencido"))) throw err;
+          if (!(esNota && e.fecha_venta_offline)) {
+            const r = (await tx.execute(sql`SELECT l.numero_lote, l.cantidad_actual, pr."Nombre_comercial" AS nombre FROM lotes_medicamentos l JOIN productos pr ON pr.id = l.id_producto WHERE l.id = ${p.id_lote}`)) as unknown as { rows: { numero_lote: string; cantidad_actual: number; nombre: string }[] };
+            const l = r.rows[0];
+            if (l && Number(l.cantidad_actual) < cant && err instanceof Error) {
+              err.message = `El stock del lote ${l.numero_lote} de ${l.nombre} no es suficiente: quedan ${Number(l.cantidad_actual)} y pides ${cant}.`;
+            }
+            throw err;
+          }
           res = await salidaTx(tx, n(p.id), cant, { ...base, idLote: null });
         }
         const idLote = res.porciones.find((x) => x.id_lote)?.id_lote ?? null;
@@ -210,7 +256,7 @@ export async function registrarVenta(e: EntradaVenta, u: { id: number; puedeDesc
     });
 
     await auditar({ req, idUsuario: u.id, modulo: "ventas_facturacion", tabla: "facturas", registroId: out.id, operacion: "EMITIR_FACTURA", accion: "CREATE",
-      despues: { total: out.total, descuento_global: e.descuento_valor ?? 0, items: e.productos.length, transaction_id: e.transaction_id } });
+      despues: { total: out.total, descuento_global: e.descuento_valor ?? 0, items: e.productos.length, transaction_id: e.transaction_id, fecha_venta_offline: e.fecha_venta_offline ?? undefined } });
 
     await contabilizarVenta({ facturaId: out.id, total: out.total, cliente: out.cliente, idUsuario: u.id, sucursalId: suc });
 
@@ -222,8 +268,9 @@ export async function registrarVenta(e: EntradaVenta, u: { id: number; puedeDesc
     if (!numero) numero = (await db.select({ nf: facturas.numeroFactura }).from(facturas).where(eq(facturas.id, out.id)))[0]?.nf ?? null;
     return { factura_id: out.id, numero_factura: numero, tipo_documento: out.esNota ? "nota_venta" : "factura", total: out.total, siat };
   } catch (err) {
-    // la venta se revirtió: se inactiva la reserva para permitir reintentar con el mismo id
-    await db.update(ventasTransacciones).set({ estado: "anulada" }).where(eq(ventasTransacciones.transactionId, e.transaction_id)).catch(() => {});
+    // Si la venta se revirtió, se libera la reserva para reintentar con el mismo id. Solo la propia y aún "en_proceso":
+    // un fallo posterior al commit la deja "procesada" y el reintento no vuelve a registrar la venta.
+    await db.update(ventasTransacciones).set({ estado: "anulada" }).where(mia).catch(() => {});
     throw err;
   }
 }

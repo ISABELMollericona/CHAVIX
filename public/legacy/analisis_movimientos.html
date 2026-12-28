@@ -195,7 +195,8 @@
         <h2 style="margin: 0; color: var(--text-primary, #2c3e50);">Análisis de Movimientos de Inventario</h2>
         <div style="display: flex; gap: 8px;">
             <button class="btn btn-primary" onclick="generarFiltros()">Actualizar</button>
-            <button class="btn btn-success" onclick="exportarExcel()">Exportar</button>
+            <button class="btn btn-success" onclick="exportarMovimientos('excel')">Exportar Excel</button>
+            <button class="btn btn-secondary" onclick="exportarMovimientos('pdf')">Exportar PDF</button>
         </div>
     </div>
 
@@ -399,7 +400,7 @@
         cargarMovimientos();
     }
 
-    async function exportarExcel() {
+    async function exportarMovimientos(formato) {
         // El endpoint export/excel responde JSON; antes se navegaba a él y se mostraba el JSON.
         // Se consume el JSON y se genera un .xlsx real con exportarXLSX (menu.blade.php).
         // Exporta todo lo filtrado, no solo la página visible.
@@ -435,7 +436,11 @@
                     m.lote?.fecha_vencimiento || m.fecha_vencimiento_lote || ''
                 ]);
             });
-            exportarXLSX(filas, 'movimientos_inventario_' + new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10), 'Movimientos');
+            const resumen = { 'Desde': fd || 'Todo', 'Hasta': fh || 'Hoy', 'Tipo': tp ? document.getElementById('tipoMovimiento').selectedOptions[0].text : 'Todos' };
+            if (bq.trim()) resumen['Búsqueda'] = bq.trim();
+            // En la hoja no caben las 12 columnas: van las principales (el Excel las lleva todas).
+            const col = formato === 'pdf' ? [0, 1, 2, 3, 4, 5, 6, 7, 9, 10] : filas[0].map((_, i) => i);
+            chavixExportar[formato]({ titulo: 'Movimientos de inventario', resumen: resumen, cabeceras: col.map(i => filas[0][i]), filas: filas.slice(1).map(f => col.map(i => f[i])) });
         } catch (error) {
             console.error('Error exportando:', error);
             alert('Error al exportar: ' + error.message);

@@ -47,7 +47,9 @@ export default async function ModuloPage({ params }: { params: Promise<{ modulo:
     flags: {
       suEditar: usuario.esAdmin || can("sucursales", "editar"), suAdmin: usuario.esAdmin, multi: await multisucursalHabilitado(),
     },
-    reemplazos: { __USER_NAME__: usuario.nombre },
+    reemplazos: { __USER_NAME__: usuario.nombre,
+      // Hora de Bolivia: el servidor corre en UTC y adelantaría el año la noche del 31 de diciembre.
+      __ANIO__: new Intl.DateTimeFormat("en-US", { timeZone: "America/La_Paz", year: "numeric" }).format(new Date()) },
   });
   return (
     <>

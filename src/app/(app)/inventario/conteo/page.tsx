@@ -1,4 +1,5 @@
 "use client";
+import BotonesExportar from "@/components/comunes/BotonesExportar";
 import { useEffect, useRef, useState } from "react";
 import { api, btn, confirmar, input, notificar, Pagina } from "../ui";
 
@@ -65,6 +66,7 @@ export default function Page() {
   if (!actual) return (
     <Pagina>
       <h2>Conteo físico de inventario</h2>
+      <BotonesExportar datos={() => ({ titulo: "Conteos físicos de inventario", cabeceras: ["N.º", "Fecha", "Usuario", "Líneas", "Diferencias", "Estado"], filas: lista.map((c) => [c.id, c.fecha, c.usuario, c.lineas, c.diferencias, c.estado]) })} />
       {puede && <div><button style={btn("#0d6efd")} disabled={ocupado} onClick={() => intentar(async () => { const r = await enviar({ accion: "crear" }); await abrir(r.id); })}>Nuevo conteo</button></div>}
       <div style={{ overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -122,6 +124,8 @@ export default function Page() {
           ))}
         </>
       )}
+      <BotonesExportar datos={() => ({ titulo: `Conteo físico N.º ${actual.conteo.id}`, resumen: { "Estado": actual.conteo.estado, "Líneas contadas": actual.lineas.length, "Con diferencia": conDiferencia.length, "Valor de la diferencia (Bs)": valor.toFixed(2) },
+        cabeceras: ["Producto", "Lote", "Sistema", "Contado", "Diferencia"], filas: actual.lineas.map((l) => [l.producto, l.lote, l.sistema, l.contado, l.diferencia]) })} />
       <div><b>{actual.lineas.length}</b> línea(s) contadas · <b>{conDiferencia.length}</b> con diferencia · valor de la diferencia: <b style={{ color: color(valor) }}>Bs {valor.toFixed(2)}</b></div>
       <div style={{ overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>

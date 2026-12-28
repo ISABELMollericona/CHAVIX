@@ -1,4 +1,5 @@
 "use client";
+import { exportarInforme } from "@/components/comunes/BotonesExportar";
 import JTabla from "@/components/comunes/JTabla";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useState } from "react";
@@ -54,20 +55,17 @@ function Inner() {
     X.writeFile(libro, "caja-chica.xlsx");
   }
 
-  async function reporte() {
+  async function reporte(formato: "excel" | "pdf" = "pdf") {
     const d = await api(`/api/finanzas/caja-chica/reporte?fecha_desde=${f.desde}&fecha_hasta=${f.hasta}`);
     if (d.success === false) return alerta("Error generando reporte: " + msgErr(d), "danger");
-    const vista = (window as any).chavixVista;
-    if (!vista?.lista) return alerta("La vista previa todavía se está cargando, intente de nuevo", "warning");
     const porEstado = (d.resumen_por_estado || []).map((r: any) => [r.estado, r.cantidad, fmt(r.solicitado), fmt(r.gastado)]);
     const porUsuario = (d.resumen_por_usuario || []).map((r: any) => [r.name, r.solicitudes, fmt(r.total_solicitado), fmt(r.total_gastado)]);
     const periodo = f.desde || f.hasta ? (f.desde || "...") + " al " + (f.hasta || "...") : "Mes en curso";
-    vista.lista({
-      formato: "letter", titulo: "Reporte de Caja Chica",
-      cabeceras: ["Estado", "Solicitudes", "Solicitado", "Gastado"], filas: porEstado.map((r: unknown[]) => r.map(String)),
-      secciones: [{ titulo: "Resumen por usuario", cabeceras: ["Usuario", "Solicitudes", "Solicitado", "Gastado"], filas: porUsuario.map((r: unknown[]) => r.map(String)) }],
+    void exportarInforme(formato, () => ({
+      titulo: "Reporte de Caja Chica",
+      secciones: [{ titulo: "Resumen por estado", cabeceras: ["Estado", "Solicitudes", "Solicitado", "Gastado"], filas: porEstado }, { titulo: "Resumen por usuario", cabeceras: ["Usuario", "Solicitudes", "Solicitado", "Gastado"], filas: porUsuario }],
       resumen: { "Período": periodo, "Montos": "Bs" },
-    });
+    }));
   }
 
   const sn = (k: string) => (e: any) => setNuevo({ ...nuevo, [k]: e.target.value });
@@ -89,9 +87,10 @@ function Inner() {
         <div className="fz-fld"><label>Buscar</label><input placeholder="Beneficiario, concepto..." value={buscar} onChange={(e) => setBuscar(e.target.value)} /></div>
         <button className="fz-btn sec" onClick={() => { setBuscar(""); setF(filtrosIniciales()); }}><i className="fas fa-redo" /> Limpiar</button>
         <button className="fz-btn sec" onClick={exportar}><i className="fas fa-download" /> Exportar</button>
-        <button className="fz-btn" onClick={reporte}><i className="fas fa-chart-bar" /> Reporte</button></div>
+        <button className="fz-btn" onClick={() => reporte()}><i className="fas fa-chart-bar" /> Reporte</button>
+        <button className="fz-btn sec" onClick={() => reporte("excel")}><i className="fas fa-file-excel" /> Reporte Excel</button></div>
         <div className="fz-card-head"><span><i className="fas fa-list" /> Solicitudes Registradas</span><span>{filas.length}</span></div>
-        <div style={{ overflowX: "auto" }}><JTabla clave="finanzas_caja_chica" cols={[{ titulo: "Comprobante", w: 120 }, { titulo: "Usuario" }, { titulo: "Beneficiario" }, { titulo: "Concepto" }, { titulo: "Fondo", w: 100, align: "right" }, { titulo: "Gasto", w: 100, align: "right" }, { titulo: "Estado", w: 110 }, { titulo: "Acciones", w: 280 }]}
+        <div style={{ overflowX: "auto" }}><JTabla informe={{ titulo: "Caja chica - solicitudes", soloPdf: true, resumen: { "Desde": f.desde || "Todo", "Hasta": f.hasta || "Hoy", "Estado": f.estado || "Todos" } }} clave="finanzas_caja_chica" cols={[{ titulo: "Comprobante", w: 120 }, { titulo: "Usuario" }, { titulo: "Beneficiario" }, { titulo: "Concepto" }, { titulo: "Fondo", w: 100, align: "right" }, { titulo: "Gasto", w: 100, align: "right" }, { titulo: "Estado", w: 110 }, { titulo: "Acciones", w: 280 }]}
           rows={filas.map((c) => [c.numero_comprobante || "—", c.usuario?.nombre || "—", c.beneficiario, c.concepto, "Bs. " + fmt(c.monto_fondo), "Bs. " + fmt(c.monto_gasto || 0), <Badge key="e" v={c.estado} />,
             <>{c.estado === "PENDIENTE" && <><button className="fz-btn ok sm" onClick={() => setAccion({ tipo: "aprobar", c, v: "", obs: "" })}>Aprobar</button><button className="fz-btn bad sm" onClick={() => setAccion({ tipo: "rechazar", c, v: "", obs: "" })}>Rechazar</button></>}
               {c.estado === "APROBADO" && <button className="fz-btn sm" onClick={() => setAccion({ tipo: "gasto", c, v: "", obs: "" })}>Registrar gasto</button>}

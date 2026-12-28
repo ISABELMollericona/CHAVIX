@@ -71,7 +71,7 @@ function desglose(ctx: Ctx) {
 async function cargarLotes(tx: Tx, idProducto: number, suc: number): Promise<Lote[]> {
   return rows(await tx.execute(sql`
     SELECT id, numero_lote, fecha_vencimiento::text AS fecha_vencimiento, cantidad_actual, cantidad_recibida,
-           costo_unitario::text AS costo_unitario, estado
+           costo_unitario::text AS costo_unitario, upper(estado) AS estado
     FROM lotes_medicamentos WHERE id_producto = ${idProducto} AND sucursal_id = ${suc} ORDER BY id FOR UPDATE`)) as Lote[];
 }
 

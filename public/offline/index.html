@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CHAVIX · Venta sin internet</title>
+<title>CHAVIX · Ventas por enviar</title>
 <style>
   *{box-sizing:border-box} body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:#f4f6f8;color:#1a2836}
   header{background:#1a2836;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
@@ -18,19 +18,26 @@
   button.gris{background:#546e7a} button.rojo{background:#c62828} button.verde{background:#2e7d32} button:disabled{opacity:.5}
   .fila{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #eee}
   .fila>span{flex:1;min-width:0} .fila small{color:#777;display:block}
+  #resultados>.fila.activa,#carrito>.fila.activa,#pendientes>.fila.activa{background:#d6e7ff;box-shadow:inset 0 0 0 2px #0d6efd} .fila.activa small{color:#1a2836}
   .total{font-size:1.4rem;font-weight:700;text-align:right;margin:10px 0}
-  #aviso{margin:12px 12px 0;padding:10px;border-radius:6px;background:#fff3cd;display:none}
+  #aviso,#envio{margin:12px 12px 0;padding:10px;border-radius:6px;display:none;gap:8px;align-items:center;flex-wrap:wrap}
+  #aviso{background:#fff3cd} #envio{background:#ffe0b2;border:2px solid #e65100;font-weight:600}
+  #aviso>span,#envio>span{flex:1;min-width:220px}
+  a.boton{padding:8px;border-radius:5px;background:#0d6efd;color:#fff;font-weight:600;text-decoration:none}
+  main{grid-template-columns:1fr} main>section:first-child,#carrito,.total,.fila:has(#pago),p:has(small),section>h2:first-of-type{display:none}
 </style>
 </head>
 <body>
 <header>
-  <h1>Venta sin internet</h1>
+  <h1>Ventas por enviar</h1>
+  <span id="cajero"></span>
   <span id="estado"></span>
   <button class="gris" id="actualizar">Actualizar productos</button>
   <button class="verde" id="enviar">Enviar pendientes</button>
-  <a href="/modulo/inicio">Volver al sistema</a>
+  <a href="/modulo/ventas_facturacion">Volver a Facturación</a>
 </header>
 <div id="aviso" role="status"></div>
+<div id="envio" role="alert"></div>
 <main>
   <section>
     <h2>Productos <small id="copia"></small></h2>
@@ -51,6 +58,7 @@
     <div id="pendientes"></div>
   </section>
 </main>
+<script src="/offline/sync.js"></script>
 <script src="/offline/venta.js"></script>
 </body>
 </html>

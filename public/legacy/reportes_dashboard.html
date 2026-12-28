@@ -819,15 +819,10 @@
         if (!tablas.length || tablas.every(t => !t.filas.length)) { alert('El reporte no tiene datos para exportar en el período seleccionado.'); return; }
 
         if (formato === 'pdf') {
-            // El Estado de Resultados tiene dos tablas con la misma cabecera: van juntas.
-            const t = { cab: tablas[0].cab, filas: tablas.flatMap(x => x.filas) };
-            chavixVista.lista({
-                formato: 'letter',
-                titulo: titulo,
-                cabeceras: t.cab,
-                filas: t.filas,
-                resumen: { 'Período': (document.getElementById('fechaInicial').value || '') + ' al ' + (document.getElementById('fechaFinal').value || '') }
-            });
+            // Las tablas con la misma cabecera (Estado de Resultados) van juntas; las distintas, cada una aparte.
+            const grupos = [];
+            tablas.forEach(t => { const u = grupos[grupos.length - 1]; if (u && u.cabeceras.join() === t.cab.join()) u.filas.push(...t.filas); else grupos.push({ titulo: '', cabeceras: t.cab, filas: [...t.filas] }); });
+            chavixExportar.pdf({ titulo: titulo, resumen: { 'Período': (document.getElementById('fechaInicial').value || '') + ' al ' + (document.getElementById('fechaFinal').value || '') }, secciones: grupos });
             return;
         }
 

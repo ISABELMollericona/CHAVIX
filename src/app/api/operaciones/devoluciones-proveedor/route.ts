@@ -1,5 +1,6 @@
 import * as d from "@/lib/operaciones/devolucion-proveedor";
 import { cuerpo, manejar, ok } from "@/lib/inventario/http";
+import { unaVez } from "@/lib/inventario/envio";
 
 export async function GET(req: Request) {
   try {
@@ -11,6 +12,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const b = await cuerpo(req);
-    return ok(b.accion === "resolver" ? await d.resolver(b, req) : await d.crear(b, req));
+    if (b.accion === "resolver") return ok(await d.resolver(b, req));
+    return await unaVez(req, async () => ok(await d.crear(b, req)));
   } catch (e) { return manejar(e); }
 }

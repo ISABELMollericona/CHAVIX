@@ -5,13 +5,23 @@ import type { Conexion, UsuarioEnLinea } from "@/lib/nucleo/presencia";
 const hace = (s: number) => (s < 60 ? "hace instantes" : s < 3600 ? `hace ${Math.floor(s / 60)} min` : `hace ${Math.floor(s / 3600)} h`);
 const estado = (c: Conexion) => (c.inactivoHace >= 180 ? { cls: "inactivo", txt: `Inactivo ${hace(c.inactivoHace)}` } : c.oculto ? { cls: "inactivo", txt: "En otra ventana" } : { cls: "activo", txt: "Activo" });
 
-const CSS = `.ul-wrap{max-width:1180px;margin:0 auto;padding:8px 6px 40px}.ul-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
-.ul-top h3{margin:0;font-size:1.25rem}.ul-chip{display:inline-block;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:700;background:#e6f7ec;color:#1a7a3f}
-.ul-card{background:#fff;border:1px solid #d9e0ea;border-radius:10px;overflow-x:auto;color:#1f2937}
-.ul-tbl{width:100%;min-width:760px;border-collapse:collapse;font-size:13px}.ul-tbl th{background:#f3f6fa;text-align:left;padding:8px 10px;border-bottom:1px solid #d9e0ea}
-.ul-tbl td{padding:8px 10px;border-bottom:1px solid #eef1f5;vertical-align:top}.ul-sub{font-size:11.5px;color:#6b7686}
-.ul-est{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12px;white-space:nowrap}.ul-est::before{content:"";width:9px;height:9px;border-radius:50%;background:#f59e0b}
-.ul-est.activo::before{background:#22c55e}.ul-vacio{padding:28px;text-align:center;color:#6b7686}.ul-err{margin-bottom:10px;padding:8px 12px;border-radius:6px;background:#fdecea;color:#922b21;font-size:13px}`;
+const CSS = `.ul-wrap{max-width:1180px;margin:0 auto;padding:16px 12px 40px;color:#1f2937}
+.ul-top{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-bottom:18px;padding:18px 22px;border-radius:18px;background:linear-gradient(120deg,var(--primary-hover,#0f766e),var(--primary,#14b8a6));color:#fff;box-shadow:0 10px 24px rgba(15,23,42,.16)}
+.ul-titulo{display:flex;align-items:center;gap:14px}.ul-icono{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.18);font-size:20px}
+.ul-top h3{margin:0;font-size:1.3rem;color:#fff}.ul-top p{margin:2px 0 0;font-size:12.5px;opacity:.85}
+.ul-cifras{display:flex;gap:10px}.ul-cifra{min-width:96px;padding:8px 14px;border-radius:12px;background:rgba(255,255,255,.16);text-align:center;font-size:11.5px}.ul-cifra b{display:block;font-size:22px;line-height:1.2}
+.ul-lista{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr))}
+.ul-card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:16px;box-shadow:0 4px 14px rgba(15,23,42,.06);border-top:4px solid #22c55e}
+.ul-card.inactivo{border-top-color:#f59e0b}
+.ul-quien{display:flex;align-items:center;gap:12px}.ul-avatar{position:relative;flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#f1f5f9;color:var(--primary-hover,#0f766e);font-weight:800;font-size:16px}
+.ul-avatar::after{content:"";position:absolute;right:0;bottom:0;width:13px;height:13px;border:2px solid #fff;border-radius:50%;background:#22c55e}.ul-card.inactivo .ul-avatar::after{background:#f59e0b}
+.ul-nombre{flex:1;min-width:0;font-size:15px;font-weight:700;overflow-wrap:anywhere}.ul-sub{display:block;font-size:12px;font-weight:400;color:#64748b}
+.ul-est{flex:none;padding:4px 10px;border-radius:999px;font-weight:700;font-size:11.5px;background:#dcfce7;color:#166534}.ul-card.inactivo .ul-est{background:#fef3c7;color:#92400e}
+.ul-ahora{margin:14px 0;padding:11px 13px;border-radius:12px;background:#f8fafc;font-weight:700;font-size:14px}
+.ul-dato{display:flex;gap:11px;align-items:flex-start;margin-top:10px;font-size:13px}.ul-dato i{width:18px;margin-top:3px;text-align:center;color:var(--primary,#0d9488)}.ul-dato>div{min-width:0;overflow-wrap:anywhere}
+.ul-vacio{padding:40px;text-align:center;color:#64748b;background:#fff;border:1px dashed #cbd5e1;border-radius:16px}.ul-err{margin-bottom:12px;padding:10px 14px;border-radius:10px;background:#fdecea;color:#922b21;font-size:13px}`;
+
+const iniciales = (nombre: string) => nombre.trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
 
 export default function Panel({ yo }: { yo: number }) {
   const [usuarios, setUsuarios] = useState<UsuarioEnLinea[] | null>(null);
@@ -32,34 +42,46 @@ export default function Panel({ yo }: { yo: number }) {
     return () => { clearTimeout(inicio); clearInterval(reloj); };
   }, [cargar]);
 
+  const filas = (usuarios ?? []).flatMap((u) => u.conexiones.map((c, i) => ({ u, c, i, e: estado(c) })));
+  const activos = filas.filter((f) => f.e.cls === "activo").length;
+
   return (
     <div className="ul-wrap">
       <style>{CSS}</style>
       <div className="ul-top">
-        <h3><i className="fas fa-signal" aria-hidden="true" /> Usuarios en línea</h3>
-        <span className="ul-chip">{usuarios ? `${usuarios.length} conectado${usuarios.length === 1 ? "" : "s"}` : "Cargando…"}</span>
+        <div className="ul-titulo">
+          <span className="ul-icono"><i className="fas fa-signal" aria-hidden="true" /></span>
+          <div><h3>Usuarios en línea</h3><p>Quién está conectado y qué está haciendo. Se actualiza solo.</p></div>
+        </div>
+        <div className="ul-cifras">
+          <div className="ul-cifra"><b>{usuarios ? usuarios.length : "…"}</b>Conectados</div>
+          <div className="ul-cifra"><b>{usuarios ? activos : "…"}</b>Equipos activos</div>
+        </div>
       </div>
       {error && <div className="ul-err">{error}</div>}
-      <div className="ul-card">
-        {usuarios && usuarios.length === 0 ? <div className="ul-vacio">No hay usuarios conectados.</div> : (
-          <table className="ul-tbl">
-            <thead><tr><th>Usuario</th><th>Estado</th><th>Qué está haciendo</th><th>Equipo</th><th>Última operación registrada</th></tr></thead>
-            <tbody>
-              {(usuarios ?? []).flatMap((u) => u.conexiones.map((c, i) => {
-                const e = estado(c);
-                return (
-                  <tr key={`${u.id}-${i}`}>
-                    <td><b>{u.nombre}</b>{u.id === yo && <span className="ul-sub"> (usted)</span>}<div className="ul-sub">{u.rol ?? "Sin rol"}</div></td>
-                    <td><span className={`ul-est ${e.cls}`}>{e.txt}</span></td>
-                    <td><b>{c.pantalla}</b>{c.detalle && <div>{c.detalle}</div>}<div className="ul-sub">Actualizado {hace(c.vistoHace)}</div></td>
-                    <td>{c.origen === "movil" ? "Celular (app)" : "Web"}<div className="ul-sub">{[c.navegador, c.ip].filter(Boolean).join(" · ")}</div></td>
-                    <td>{i === 0 && u.ultima ? <>{u.ultima.accion.replace(/_/g, " ")}<div className="ul-sub">{u.ultima.modulo} · {hace(u.ultima.hace)}</div></> : <span className="ul-sub">—</span>}</td>
-                  </tr>
-                );
-              }))}
-            </tbody>
-          </table>
-        )}
+      {usuarios && usuarios.length === 0 && <div className="ul-vacio">No hay usuarios conectados.</div>}
+      {!usuarios && !error && <div className="ul-vacio">Cargando…</div>}
+      <div className="ul-lista">
+        {filas.map(({ u, c, i, e }) => (
+          <article key={`${u.id}-${i}`} className={`ul-card ${e.cls}`}>
+            <div className="ul-quien">
+              <span className="ul-avatar" aria-hidden="true">{iniciales(u.nombre)}</span>
+              <div className="ul-nombre">{u.nombre}{u.id === yo && " (usted)"}<span className="ul-sub">{u.rol ?? "Sin rol"}</span></div>
+              <span className="ul-est">{e.txt}</span>
+            </div>
+            <div className="ul-ahora">{c.pantalla}{c.detalle && <span className="ul-sub">{c.detalle}</span>}<span className="ul-sub">Actualizado {hace(c.vistoHace)}</span></div>
+            <div className="ul-dato">
+              <i className={`fas ${c.origen === "movil" ? "fa-mobile-alt" : "fa-desktop"}`} aria-hidden="true" />
+              <div>{c.origen === "movil" ? "Celular (app)" : "Web"}<span className="ul-sub">{[c.navegador, c.ip].filter(Boolean).join(" · ")}</span></div>
+            </div>
+            {i === 0 && u.ultima && (
+              <div className="ul-dato">
+                <i className="fas fa-history" aria-hidden="true" />
+                <div>{u.ultima.accion.replace(/_/g, " ")}<span className="ul-sub">Última operación · {u.ultima.modulo} · {hace(u.ultima.hace)}</span></div>
+              </div>
+            )}
+          </article>
+        ))}
       </div>
     </div>
   );

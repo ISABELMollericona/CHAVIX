@@ -59,7 +59,14 @@ function Inner() {
         <div className="fz-fld"><label>Fecha Inicio</label><input type="date" value={f.ini} onChange={(e) => filtrar({ ini: e.target.value })} /></div>
         <div className="fz-fld"><label>Fecha Fin</label><input type="date" value={f.fin} onChange={(e) => filtrar({ fin: e.target.value })} /></div>
         <div className="fz-fld"><label>Tipo</label><select value={f.tipo} onChange={(e) => filtrar({ tipo: e.target.value })}><option value="">Todos</option><option value="DEPOSITO">Depósitos</option><option value="RETIRO">Retiros</option></select></div></div></div>
-      <div className="fz-card"><div className="fz-card-head">Movimientos Bancarios</div><div style={{ overflowX: "auto" }}><JTabla clave="finanzas_conciliacion" vacio="SIN MOVIMIENTOS" cols={[{ titulo: "Fecha", w: 110 }, { titulo: "Tipo", w: 110 }, { titulo: "Número Transacción", w: 150 }, { titulo: "Descripción" }, { titulo: "Monto", w: 100, align: "right" }, { titulo: "Documento", w: 110 }, { titulo: "Estado", w: 110 }, { titulo: "Acciones", w: 200 }]}
+      <div className="fz-card"><div className="fz-card-head">Movimientos Bancarios</div><div style={{ overflowX: "auto" }}><JTabla informe={{ titulo: "Conciliación bancaria", resumen: { "Desde": f.ini, "Hasta": f.fin, "Tipo": f.tipo || "Todos" }, todas: async () => {
+        const filas: React.ReactNode[][] = [];
+        for (let p = 1, u = 1; p <= u; p++) {
+          const d = await api(`/api/conciliacion-bancaria?fecha_inicio=${f.ini}&fecha_fin=${f.fin}&tipo=${f.tipo}&page=${p}`); u = d.movimientos?.last_page || 1;
+          for (const m of d.movimientos?.data || []) { const c = m.conciliaciones?.[0]; filas.push([m.fecha_movimiento, m.tipo, m.numero_transaccion, m.descripcion, fmt(m.monto), c ? (c.id_factura ? "Fact#" + c.id_factura : c.id_compra ? "Comp#" + c.id_compra : "") : "", c?.estado || "PENDIENTE"]); }
+        }
+        return filas;
+      } }} clave="finanzas_conciliacion" vacio="SIN MOVIMIENTOS" cols={[{ titulo: "Fecha", w: 110 }, { titulo: "Tipo", w: 110 }, { titulo: "Número Transacción", w: 150 }, { titulo: "Descripción" }, { titulo: "Monto", w: 100, align: "right" }, { titulo: "Documento", w: 110 }, { titulo: "Estado", w: 110 }, { titulo: "Acciones", w: 200 }]}
           rows={movs.map((m) => { const c = m.conciliaciones?.[0]; return [m.fecha_movimiento, m.tipo, m.numero_transaccion, m.descripcion, fmt(m.monto),
             c ? (c.id_factura ? "Fact#" + c.id_factura : c.id_compra ? "Comp#" + c.id_compra : "—") : "—", <Badge key="e" v={c?.estado || "PENDIENTE"} />,
             <>{c && <a className="fz-btn sec sm" style={{ textDecoration: "none", marginRight: 4 }} target="_blank" href={`/finanzas/imprimir/conciliacion/${c.id}`}>Imprimir</a>}<button className="fz-btn sm" onClick={() => setVinc({ m, tipo: c?.id_factura ? "factura" : c?.id_compra ? "compra" : m.tipo === "DEPOSITO" ? "factura" : "compra", doc: String(c?.id_factura || c?.id_compra || "") })}>Vincular</button></>]; })} /></div>

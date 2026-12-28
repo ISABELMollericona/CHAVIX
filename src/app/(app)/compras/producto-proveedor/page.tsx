@@ -29,7 +29,7 @@ export default function ProductoProveedor() {
     <div className="cz-wrap" style={{ padding: 15, display: "flex", flexDirection: "column", height: "100%", fontFamily: "'Segoe UI',Arial,sans-serif" }}>
       <RespCompras />
       <input placeholder="Buscar producto o proveedor" value={q} onChange={(e) => setQ(e.target.value)} style={{ ...box, marginBottom: 10 }} />
-      <Tabla cols={["PRODUCTO", "PROVEEDOR", "CÓD. PROVEEDOR", "PRECIO COMPRA", "CANT. MÍN.", "DÍAS ENTREGA", "PRINCIPAL", "ACTIVO"]} sel={sel} onRow={setSel}
+      <Tabla informe={{ titulo: "Productos por proveedor", resumen: q ? { "Búsqueda": q } : undefined }} cols={["PRODUCTO", "PROVEEDOR", "CÓD. PROVEEDOR", "PRECIO COMPRA", "CANT. MÍN.", "DÍAS ENTREGA", "PRINCIPAL", "ACTIVO"]} sel={sel} onRow={setSel}
         onDbl={(i) => { const x = vis[i]; setF({ id: x.id, id_producto: x.id_producto, id_proveedor: x.id_proveedor, codigo_proveedor: x.codigo_proveedor ?? "", precio_compra: String(x.precio_compra), cantidad_minima_pedido: String(x.cantidad_minima_pedido), dias_entrega: String(x.dias_entrega), es_principal: x.es_principal, activo: x.activo }); }}
         rows={vis.map((x) => [x.producto, x.proveedor, x.codigo_proveedor ?? "", money(x.precio_compra), x.cantidad_minima_pedido, x.dias_entrega, x.es_principal ? "Sí" : "No", x.activo ? "Sí" : "No"])} />
       <div className="cz-bar" style={{ marginTop: 14, display: "flex", gap: 10 }}>

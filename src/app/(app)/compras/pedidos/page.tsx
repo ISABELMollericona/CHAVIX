@@ -30,6 +30,17 @@ function Menu({ titulo, color, children }: { titulo: string; color: string; chil
 }
 const item: React.CSSProperties = { display: "block", width: "100%", textAlign: "left", padding: "10px 16px", color: "#333", textDecoration: "none", fontSize: "0.93rem", background: "none", border: "none", borderBottom: "1px solid #f0f0f0", cursor: "pointer" };
 
+// Líneas entre filas y columnas, y cada lista con su propio desplazamiento (antes crecía sin fin en pantallas chicas).
+const CSS_PEDIDOS = `
+.cz-pedidos .ped-lista{flex:none!important;height:44vh;min-height:220px;max-height:none!important;overflow:auto!important}
+.cz-pedidos .ped-arts{flex:none!important;min-height:120px;max-height:44vh!important;overflow:auto!important}
+.cz-pedidos .ped-lista::-webkit-scrollbar,.cz-pedidos .ped-arts::-webkit-scrollbar{width:10px;height:10px}
+.cz-pedidos .ped-lista::-webkit-scrollbar-thumb,.cz-pedidos .ped-arts::-webkit-scrollbar-thumb{background:var(--primary,#1a7f8e);border-radius:8px}
+.cz-pedidos table td{border-bottom:1px solid #cbd8da!important;border-right:1px solid #dde7e8}
+.cz-pedidos table th{border-right:1px solid rgba(255,255,255,.35)}
+.cz-pedidos table tbody tr:nth-child(even){background:#eef6f6}
+`;
+
 export default function Pedidos() {
   const [arts, setArts] = React.useState<Art[]>([]);
   const [prov, setProv] = React.useState(""); const [desc, setDesc] = React.useState(0);
@@ -115,6 +126,7 @@ export default function Pedidos() {
   return (
     <div className="cz-wrap cz-pedidos" style={{ display: "flex", flexDirection: "column", height: "100%", background: "#fff", fontFamily: "'Segoe UI', Arial, sans-serif" }}>
       <RespCompras />
+      <style>{CSS_PEDIDOS}</style>
       {b.aviso}
       <div style={{ flex: 1, minHeight: 260, display: "flex", flexDirection: "column", borderBottom: "2px solid var(--primary, #1a7f8e)" }}>
         <div className="cz-bar" style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", borderBottom: "1px solid #eee" }}>
@@ -156,14 +168,13 @@ export default function Pedidos() {
         </div>
         <div className="ped-arts" style={{ flex: 1, overflow: "auto", minHeight: 0 }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead><tr>{["Nombre Comercial", "Marca", "Cantidad Total", "Precio Unit.", "Precio Total", "P.Unit Venta", "Existencia", "Existencia Total", "☐", "Quitar"].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
+            <thead><tr>{["Nombre Comercial", "Marca", "Cantidad Total", "Precio Unit.", "Precio Total", "P.Unit Venta", "Existencia", "Existencia Total", "Quitar"].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
             <tbody>{arts.map((a, i) => (
               <tr key={a.id}>
                 <td style={td}>{a.nombre}</td><td style={td}>{a.marca}</td>
                 <td style={td}><Num valor={a.cantidad} onOk={(n) => cambiarCantidad(i, n)} /></td>
                 <td style={td}><Num valor={a.precioUnit} step="0.01" onOk={(n) => upd(i, { precioUnit: Math.max(0, n || 0) })} /></td>
                 <td style={num}>{money(a.cantidad * a.precioUnit)}</td><td style={num}>{money(a.precioVenta)}</td><td style={num}>{a.existencia}</td><td style={num}>{a.existenciaTotal}</td>
-                <td style={{ ...td, textAlign: "center" }}><input type="checkbox" checked={!!a.checked} onChange={(e) => upd(i, { checked: e.target.checked })} /></td>
                 <td style={{ ...td, textAlign: "center" }}><button aria-label="Quitar" onClick={() => setArts(arts.filter((_, j) => j !== i))} style={{ background: "none", border: "none", cursor: "pointer" }}>🗑️</button></td>
               </tr>))}</tbody>
           </table>

@@ -4,13 +4,16 @@ import { controlarLicencia, licenciaActiva } from "@/lib/licencia";
 
 // Puerta de autenticación (equivale al middleware `auth`). Los permisos finos (`permiso:modulo,accion`)
 // se exigen en cada route handler / página con src/lib/auth/guard.ts, que relee rol y permisos de la BD.
-const PUBLICAS = ["/login", "/api/auth/login", "/api/auth/logout"];
+// "Primer usuario" solo funciona mientras la base no tiene ningún usuario.
+const PUBLICAS = ["/login", "/api/auth/login", "/api/auth/logout", "/primer-usuario", "/api/primer-usuario"];
 
 // Sin licencia de equipo todavía se puede pedirla; la API móvil y el cron no pasan por ella.
 const sinLicencia = (p: string) => p === "/licencia" || p === "/api/licencia" || p.startsWith("/api/movil/") || p.startsWith("/api/cron/");
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  // Comprobación de conexión: responde sin sesión ni licencia y sin tocar la base de datos.
+  if (pathname === "/api/salud") return NextResponse.next();
   if (pathname === "/licencia" || pathname === "/api/licencia") return NextResponse.next();
   if (!licenciaActiva() || sinLicencia(pathname)) return autenticar(req);
 

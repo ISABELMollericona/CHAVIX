@@ -1,10 +1,11 @@
+import { secretoSesion } from "@/lib/auth/secreto";
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { codigosVerificacion } from "@/db/schema";
 import { enviarCorreo, smtpConfigurado } from "@/lib/mail/enviar";
 
-const h = (cod: string, sal: string, p: string, k: string) => createHmac("sha256", sal + (process.env.AUTH_SECRET ?? "")).update(`${cod}|${p}|${k}`).digest("hex");
+const h = (cod: string, sal: string, p: string, k: string) => createHmac("sha256", sal + secretoSesion()).update(`${cod}|${p}|${k}`).digest("hex");
 const VIGENCIA = 10, ESPERA = 60, MAX_ENVIOS = 3, MAX_INTENTOS = 5, VENTANA = 15 * 60000;
 
 async function correo(a: string, asunto: string, html: string) {

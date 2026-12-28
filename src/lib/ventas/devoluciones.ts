@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { dbTx, type Tx } from "@/db/tx";
 import { devolucionesVentas, facturas, detalleFactura, productos, usuarios, clientes, notasCreditoDebito, detalleNotasCreditoDebito } from "@/db/schema";
 import { devolucionTx } from "@/lib/inventario/stock";
+import { lotesParaDevolver } from "./lotes-devolucion";
 import { VentaError, n, r2, siguienteContador, configValor } from "./comun";
 
 type Rows<T> = { rows: T[] };
@@ -123,11 +124,13 @@ export async function autorizar(id: number, d: { cantidad_aprobada: number; obse
       });
       idNota = nota.id;
     }
-    // Stock: ingreso EXACTAMENTE al lote original de la venta
-    if (det) await devolucionTx(tx, dev.idProducto, d.cantidad_aprobada, {
-      idUsuario: u.id, sucursalId: dev.sucursalId, idLote: det.idLote ?? null, subtipo: "DEVOLUCION", motivo: dev.motivo.slice(0, 50),
-      documentoReferencia: "DEV-" + dev.id, observacion: "Devolución del cliente", costoUnitario: prod?.precioCompra ?? null,
-    });
+    // Stock: ingreso a los mismos lotes de los que salió la venta
+    if (det) for (const p of await lotesParaDevolver(tx, dev.idFactura, dev.idProducto, d.cantidad_aprobada, det.idLote ?? null)) {
+      await devolucionTx(tx, dev.idProducto, p.cantidad, {
+        idUsuario: u.id, sucursalId: dev.sucursalId, idLote: p.idLote, subtipo: "DEVOLUCION", motivo: dev.motivo.slice(0, 50),
+        documentoReferencia: "DEV-" + dev.id, observacion: "Devolución del cliente", costoUnitario: prod?.precioCompra ?? null,
+      });
+    }
     const ahora = new Date();
     await tx.update(devolucionesVentas).set({
       estado: "FINALIZADA", cantidadAprobada: d.cantidad_aprobada, idUsuarioAutoriza: u.id, fechaAutorizacion: ahora, fechaCompletacion: ahora,

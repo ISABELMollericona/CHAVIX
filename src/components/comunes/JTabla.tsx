@@ -2,6 +2,7 @@
 // Tabla jspreadsheet (jexcel v4) para React, vía window.CHAVIXTable (public/js/jspreadsheet-helper.js).
 // Las celdas aceptan ReactNode: se convierten a HTML y los onClick se re-enlazan por delegación de eventos.
 import React, { useEffect, useRef } from "react";
+import BotonesExportar, { type Informe } from "./BotonesExportar";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type JCol = { titulo: string; w?: number; align?: "left" | "center" | "right" };
@@ -9,6 +10,32 @@ export type JCol = { titulo: string; w?: number; align?: "left" | "center" | "ri
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const kebab = (k: string) => k.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase());
 const VOID = new Set(["input", "br", "img", "hr"]);
+
+/** Texto plano de una celda (lo que se lee en pantalla), para exportar. */
+export function textoDe(n: React.ReactNode): string {
+  if (n === null || n === undefined || typeof n === "boolean") return "";
+  if (typeof n === "string" || typeof n === "number") return String(n);
+  if (Array.isArray(n)) return n.map(textoDe).join("");
+  if (!React.isValidElement(n)) return "";
+  const el = n as React.ReactElement<any>;
+  if (typeof el.type === "function") {
+    try { return textoDe((el.type as any)(el.props)); } catch { return ""; }
+  }
+  if (el.type === "br") return " ";
+  return textoDe(el.props?.children);
+}
+
+/** Opciones de exportación de una tabla. `todas` trae todos los registros cuando la pantalla va por páginas o recorta textos. */
+export type InformeTabla = {
+  titulo: string; resumen?: Informe["resumen"]; soloExcel?: boolean; soloPdf?: boolean;
+  todas?: () => React.ReactNode[][] | Promise<React.ReactNode[][]>;
+};
+
+/** Cabeceras y filas en texto, sin las columnas de botones. */
+export function aInforme(titulo: string, titulos: string[], rows: React.ReactNode[][]) {
+  const usar = titulos.map((t, i) => (t && !/^acciones$/i.test(t) ? i : -1)).filter((i) => i >= 0);
+  return { titulo, cabeceras: usar.map((i) => titulos[i]), filas: rows.map((r) => usar.map((i) => textoDe(r[i]).replace(/^—$/, ""))) };
+}
 
 function aHtml(n: React.ReactNode, reg: (f: () => void) => number): string {
   if (n === null || n === undefined || typeof n === "boolean") return "";
@@ -32,9 +59,9 @@ function aHtml(n: React.ReactNode, reg: (f: () => void) => number): string {
   return VOID.has(tag) ? `<${tag}${attrs}>` : `<${tag}${attrs}>${aHtml(p.children, reg)}</${tag}>`;
 }
 
-export default function JTabla({ cols, rows, onRow, onDbl, buscar = false, clave, alto = 400, vacio = "SIN REGISTROS" }: {
+export default function JTabla({ cols, rows, onRow, onDbl, buscar = false, clave, alto = 400, vacio = "SIN REGISTROS", informe }: {
   cols: JCol[]; rows: React.ReactNode[][]; onRow?: (i: number) => void; onDbl?: (i: number) => void;
-  buscar?: boolean; clave?: string; alto?: number; vacio?: string;
+  buscar?: boolean; clave?: string; alto?: number; vacio?: string; informe?: InformeTabla;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const cb = useRef({ onRow, onDbl });
@@ -61,7 +88,7 @@ export default function JTabla({ cols, rows, onRow, onDbl, buscar = false, clave
         columns: [{ type: "hidden", title: "#" }, ...cols.map((c) => ({ title: c.titulo.toUpperCase(), type: "html", width: c.w ?? 150, align: c.align ?? "left", readOnly: true }))],
         persistColumnWidthsKey: clave || undefined,
         tableHeight: alto + "px",
-        search: buscar,
+        search: false, // el buscador de la librería no se usa: cada pantalla pone el suyo
         emptyText: vacio,
         onSelection: (_i: unknown, _x1: number, y1: number) => { const i = filaDe(y1); if (i >= 0) cb.current.onRow?.(i); },
       });
@@ -101,5 +128,9 @@ export default function JTabla({ cols, rows, onRow, onDbl, buscar = false, clave
 
   // jexcel deja en el contenedor su listener de "focus" aunque se destruya la tabla; al reutilizarlo, las
   // instancias viejas seleccionaban la primera fila. Por eso cada tabla nueva estrena un elemento.
-  return <div style={{ flex: 1, minHeight: Math.min(alto, 300) }}><div key={`${firma}|${buscar}|${clave}|${alto}`} ref={ref} className="jx-tabla" /></div>;
+  return <div style={{ flex: 1, minHeight: Math.min(alto, 300) }}>
+    {informe && <BotonesExportar soloExcel={informe.soloExcel} soloPdf={informe.soloPdf}
+      datos={async () => ({ ...aInforme(informe.titulo, cols.map((c) => c.titulo), informe.todas ? await informe.todas() : rows), resumen: informe.resumen })} />}
+    <div key={`${firma}|${buscar}|${clave}|${alto}`} ref={ref} className="jx-tabla" />
+  </div>;
 }

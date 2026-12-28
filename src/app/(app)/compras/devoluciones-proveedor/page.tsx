@@ -1,6 +1,7 @@
 "use client";
+import BotonesExportar from "@/components/comunes/BotonesExportar";
 import { useEffect, useState } from "react";
-import { api, btn, Campo, confirmar, input, Modal, notificar, Pagina } from "../../inventario/ui";
+import { api, enviarUnaVez, btn, Campo, confirmar, input, Modal, notificar, Pagina } from "../../inventario/ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const th: React.CSSProperties = { textAlign: "left", padding: 8, borderBottom: "2px solid #ccc", whiteSpace: "nowrap" };
@@ -34,7 +35,7 @@ export default function Page() {
   const guardar = async () => {
     if (!(await confirmar("El stock de estos lotes saldrá ahora. ¿Registrar la devolución?"))) return;
     await intentar(async () => {
-      notificar((await api(URL_API, "POST", { ...form, lineas })).message);
+      notificar((await enviarUnaVez(URL_API, { ...form, lineas })).message);
       setNueva(false); setLineas([]); setLotes([]); setQ(""); setForm({ id_proveedor: "", motivo: "VENCIDO", observacion: "" });
       await cargar();
     });
@@ -53,6 +54,8 @@ export default function Page() {
     <Pagina>
       <h2>Devoluciones a proveedor</h2>
       {d.puede_crear && <div><button style={btn("#0d6efd")} onClick={() => setNueva(true)}>Nueva devolución</button></div>}
+      <BotonesExportar datos={() => ({ titulo: "Devoluciones a proveedor", cabeceras: ["N.º", "Fecha", "Proveedor", "Motivo", "Productos", "Total Bs", "Estado"],
+        filas: d.data.map((x: any) => [x.id, x.fecha, x.proveedor, MOTIVOS[x.motivo], (x.lineas ?? []).map((l: any) => `${l.cantidad} x ${l.producto} (lote ${l.lote})`).join("; "), x.total.toFixed(2), ESTADOS[x.estado]]) })} />
       <div style={{ overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead><tr>{["N.º", "Fecha", "Proveedor", "Motivo", "Productos", "Total Bs", "Estado", ""].map((t, i) => <th key={i} style={th}>{t}</th>)}</tr></thead>

@@ -1322,3 +1322,18 @@ a {
 
 /* Campos a 16px solo en iOS (evita el zoom al enfocar); en el resto, 13px como en Laravel. */
 @supports (-webkit-touch-callout: none) { :root { --letra-campo: 16px; } }
+
+
+/* Interruptor: todo checkbox con role="switch" se ve como botón deslizante, no como casilla. */
+input[type="checkbox"][role="switch"] {
+  appearance: none; -webkit-appearance: none; flex: none; position: relative; box-sizing: border-box; vertical-align: middle;
+  width: 40px !important; height: 22px !important; min-height: 0; margin: 0 0 0 6px; padding: 0; cursor: pointer;
+  border: 1px solid rgba(255,255,255,.85); border-radius: 999px; background: #aab6c2; transition: background .2s;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.12);
+}
+input[type="checkbox"][role="switch"]::before {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); transition: transform .2s;
+}
+input[type="checkbox"][role="switch"]:checked { background: #16a34a; }
+input[type="checkbox"][role="switch"]:checked::before { transform: translateX(18px); }

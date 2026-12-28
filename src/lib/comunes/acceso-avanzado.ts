@@ -1,3 +1,4 @@
+import { secretoSesion } from "@/lib/auth/secreto";
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "crypto";
 import { eq } from "drizzle-orm";
 import { enviarCorreo } from "@/lib/mail/enviar";
@@ -14,7 +15,7 @@ const cfg = {
 const ahora = () => Math.floor(Date.now() / 1000);
 export const huella = (ua: string | null) => createHash("sha256").update(ua ?? "").digest("hex").slice(0, 16);
 const hash = (codigo: string, sal: string, uid: number) =>
-  createHmac("sha256", sal + (process.env.AUTH_SECRET ?? "")).update(`${codigo}|${uid}`).digest("hex");
+  createHmac("sha256", sal + secretoSesion()).update(`${codigo}|${uid}`).digest("hex");
 
 export function destinoEnmascarado() {
   const [u, d = ""] = cfg.correo.split("@");

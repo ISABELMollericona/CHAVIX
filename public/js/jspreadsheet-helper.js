@@ -118,7 +118,7 @@ window.CHAVIXTable = (function () {
             columnSorting: true,
             parseFormulas: (opts.parseFormulas !== false), // false: un texto que empieza con "=" se muestra tal cual
             editable: (opts.editable === true),
-            search: (opts.search !== false),
+            search: false, /* el buscador de la librería no se usa: cada pantalla pone el suyo */
             pagination: opts.pagination ? (opts.pageSize || 20) : false,
             text: {
                 noRecordsFound: opts.emptyText || 'SIN DATOS',

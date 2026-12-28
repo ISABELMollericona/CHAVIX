@@ -1,4 +1,5 @@
 "use client";
+import type { InformeTabla } from "@/components/comunes/JTabla";
 import React from "react";
 import JTabla from "@/components/comunes/JTabla";
 
@@ -115,9 +116,9 @@ export function RespCompras() {
   return <style dangerouslySetInnerHTML={{ __html: CSS_RESP_COMPRAS }} />;
 }
 
-export function Tabla({ cols, rows, onRow, onDbl }: { cols: string[]; rows: React.ReactNode[][]; onRow?: (i: number) => void; sel?: number | null; onDbl?: (i: number) => void }) {
+export function Tabla({ cols, rows, onRow, onDbl, informe }: { informe?: InformeTabla; cols: string[]; rows: React.ReactNode[][]; onRow?: (i: number) => void; sel?: number | null; onDbl?: (i: number) => void }) {
   // Tabla jspreadsheet (selección de fila, doble clic, flechas, orden por columna).
-  return <JTabla cols={cols.map((c) => ({ titulo: c }))} rows={rows} onRow={onRow} onDbl={onDbl} />;
+  return <JTabla informe={informe} cols={cols.map((c) => ({ titulo: c }))} rows={rows} onRow={onRow} onDbl={onDbl} />;
 }
 
 /** Autoguardado en localStorage (7 días), igual que _autoSaveBadge/_autoSaveBanner del original. */

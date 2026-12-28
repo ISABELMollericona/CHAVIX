@@ -1,4 +1,5 @@
 "use client";
+import { exportarInforme } from "@/components/comunes/BotonesExportar";
 import React from "react";
 import { api, btn, box, Tabla, useBorrador, RespCompras } from "../ui";
 
@@ -47,7 +48,7 @@ export default function Proveedores() {
   const exportar = () => {
     const X = (window as any).XLSX; // eslint-disable-line @typescript-eslint/no-explicit-any
     if (!X) return alert("La librería de Excel todavía se está cargando. Intente de nuevo.");
-    const ws = X.utils.aoa_to_sheet([["tipo_documento", "numero_documento", "nombre_fiscal", "telefono", "email", "direccion", "contacto", "estado"], ...lista.map((p) => [p.tipo_documento, p.numero_documento, p.nombre_fiscal, p.telefono, p.email, p.direccion, p.contacto, p.estado].map((x) => String(x ?? "")))]);
+    const ws = X.utils.aoa_to_sheet([["tipo_documento", "numero_documento", "nombre_fiscal", "telefono", "email", "direccion", "contacto", "estado"], ...vis.map((p) => [p.tipo_documento, p.numero_documento, p.nombre_fiscal, p.telefono, p.email, p.direccion, p.contacto, p.estado].map((x) => String(x ?? "")))]);
     const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, "Proveedores"); X.writeFile(wb, "proveedores.xlsx");
   };
   const importar = () => {
@@ -85,8 +86,9 @@ export default function Proveedores() {
           <div className="cz-menu" style={{ position: "absolute", right: 0, top: 36, background: "#fff", border: "1px solid #ddd", borderRadius: 6, boxShadow: "0 4px 16px rgba(0,0,0,.13)", zIndex: 100, minWidth: 190 }}>
             {([["importar", "Importar", importar], ["exportar", "Exportar", exportar]] as const).map(([k, t, fn]) => (
               <div key={k} onMouseEnter={() => setSub(k)} onMouseLeave={() => setSub(null)}>
-                <div onClick={() => setSub(sub === k ? null : k)} style={{ padding: "9px 18px", cursor: "pointer", color: P_, display: "flex", justifyContent: "space-between" }}><span>{t}</span><span style={{ color: "#aaa" }}>▸</span></div>
+                <div onClick={() => setSub(k)} style={{ padding: "9px 18px", cursor: "pointer", color: P_, display: "flex", justifyContent: "space-between" }}><span>{t}</span><span style={{ color: "#aaa" }}>▸</span></div>
                 {sub === k && <div onClick={() => { setMenu(false); setSub(null); fn(); }} style={{ padding: "9px 32px", cursor: "pointer", background: "#f7f7f7" }}>Excel</div>}
+                {sub === k && k === "exportar" && <div onClick={() => { setMenu(false); setSub(null); void exportarInforme("pdf", () => ({ titulo: "Proveedores", cabeceras: ["Tipo documento", "Número", "Nombre fiscal", "Teléfono", "Correo", "Dirección", "Estado"], filas: vis.map((p) => [p.tipo_documento, p.numero_documento, p.nombre_fiscal, p.telefono, p.email, p.direccion, p.estado || "ACTIVO"]) })); }} style={{ padding: "9px 32px", cursor: "pointer", background: "#f7f7f7" }}>PDF</div>}
               </div>
             ))}
             <div onClick={() => { setMenu(false); cargar(); }} style={{ padding: "9px 18px", cursor: "pointer", color: P_, display: "flex", justifyContent: "space-between" }}><span>Actualizar</span><span style={{ color: "#aaa", fontSize: "0.85rem" }}>F5</span></div>

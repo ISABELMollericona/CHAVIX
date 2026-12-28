@@ -104,7 +104,8 @@ function Inner() {
         <input className="fz-in" style={{ flex: 1 }} placeholder="Buscar..." value={txt} onChange={(e) => { setTxt(e.target.value); setSel(null); }} />
       </div>
       <div className="fz-tablewrap">
-        <JTabla clave="finanzas_flujo_caja" alto={420} vacio={cargando ? "CARGANDO..." : "SIN REGISTROS PARA EL PERÍODO SELECCIONADO"} onRow={(i) => setSel(filas[i])}
+        <JTabla informe={{ titulo: "Flujo de caja", soloExcel: true, resumen: { "Período": f.desde + " al " + f.hasta, "Ingresos": "Bs " + fmt(res.total_ingreso), "Salidas": "Bs " + fmt(res.total_salida), "Saldo": "Bs " + fmt(res.saldo), "Saldo actual": "Bs " + fmt(res.saldo_actual) },
+          todas: () => filas.map((m: any) => [m.fecha, m.tipo_documento, m.nro_documento, m.nro_factura, m.deudor_acreedor, m.glosa, m.metodo_pago, fmt(m.ingreso), fmt(m.salida), m.responsable, m.estado]) }} clave="finanzas_flujo_caja" alto={420} vacio={cargando ? "CARGANDO..." : "SIN REGISTROS PARA EL PERÍODO SELECCIONADO"} onRow={(i) => setSel(filas[i])}
           cols={[{ titulo: "Fecha", w: 100 }, { titulo: "Tipo Documento", w: 110 }, { titulo: "Nro. Documento", w: 110 }, { titulo: "Nro. Factura", w: 100 }, { titulo: "Deudor/Acreedor", w: 170 }, { titulo: "Glosa", w: 150 }, { titulo: "Método Pago", w: 90 }, { titulo: "Ingreso", w: 90, align: "right" }, { titulo: "Salida", w: 90, align: "right" }, { titulo: "Responsable de Cobro/Pago", w: 130 }, { titulo: "Estado", w: 90 }]}
           rows={cargando ? [] : filas.map((m: any) => [m.fecha || "—", m.tipo_documento || "—", m.nro_documento ?? "—", m.nro_factura ?? "—", trunc(m.deudor_acreedor, 22), trunc(m.glosa, 20), trunc(m.metodo_pago, 8), <b key="i">{fmt(m.ingreso)}</b>, <b key="s">{fmt(m.salida)}</b>, trunc(m.responsable, 14), m.estado || "—"])} />
       </div>

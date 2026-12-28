@@ -1,3 +1,4 @@
+import { secretoSesion } from "@/lib/auth/secreto";
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
 import { and, eq, gt, sql } from "drizzle-orm";
@@ -136,7 +137,7 @@ export function destinoEnmascarado(d = destino()) {
   return !u ? "" : u.slice(0, 2) + "*".repeat(Math.max(3, u.length - 2)) + "@" + (dom ?? "");
 }
 const hashCodigo = (codigo: string, sal: string, prop: string, clave: string) =>
-  createHmac("sha256", sal + (process.env.AUTH_SECRET ?? "")).update(`${codigo}|${prop}|${clave}`).digest("hex");
+  createHmac("sha256", sal + secretoSesion()).update(`${codigo}|${prop}|${clave}`).digest("hex");
 
 export async function enviarCodigo(prop: string, clave: string, titulo: string, detalleHtml: string, ip = ""): Promise<{ ok: boolean; mensaje: string; espera?: number }> {
   const dest = destino();

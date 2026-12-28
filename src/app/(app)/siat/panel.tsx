@@ -105,23 +105,23 @@ export default function PanelSiat() {
         </>
       )}
 
-      {tab === "pendientes" && <Tabla cols={["ID", "ID factura", "CUF", "Sector", "Estado"]} rows={rows.map((r) => [r.id, r.idFactura ?? r.id_factura, String(r.cuf ?? "").slice(0, 16) + "…", r.codigoDocumentoSector ?? "", <Estado key="e" v={r.estadoGeneral} />])} />}
+      {tab === "pendientes" && <Tabla informe={{ titulo: "SIAT - facturas pendientes" }} cols={["ID", "ID factura", "CUF", "Sector", "Estado"]} rows={rows.map((r) => [r.id, r.idFactura ?? r.id_factura, String(r.cuf ?? "").slice(0, 16) + "…", r.codigoDocumentoSector ?? "", <Estado key="e" v={r.estadoGeneral} />])} />}
 
       {tab === "eventos" && (
         <>
           <div><button type="button" className="st-btn" onClick={() => abrir("evento")}><Icono i="plus" />Registrar evento</button></div>
-          <Tabla cols={["ID", "Código", "Descripción", "Inicio", "Fin", "PV", "Estado", ""]} rows={rows.map((r) => [r.id, r.codigoEvento, r.descripcion, fechaBo(r.fechaInicioEvento), fechaBo(r.fechaFinEvento), r.codigoPuntoVenta ?? "—", <Estado key="e" v={r.estadoEvento} />,
+          <Tabla informe={{ titulo: "SIAT - eventos de contingencia" }} cols={["ID", "Código", "Descripción", "Inicio", "Fin", "PV", "Estado", ""]} rows={rows.map((r) => [r.id, r.codigoEvento, r.descripcion, fechaBo(r.fechaInicioEvento), fechaBo(r.fechaFinEvento), r.codigoPuntoVenta ?? "—", <Estado key="e" v={r.estadoEvento} />,
             r.codigoRecepcion ? <button type="button" key="g" className="st-btn chico" onClick={() => abrirPaquete(r)}>Generar paquete</button> : ""])} />
         </>
       )}
 
-      {tab === "paquetes" && <Tabla cols={["ID", "Evento", "Facturas", "Estado", "Recepción", ""]} rows={rows.map((r) => [r.id, r.idEvento ?? (r.notas === "masiva" ? "Masiva" : "—"), r.cantidadFacturas, <Estado key="e" v={r.estadoPaquete} />, r.codigoRecepcion ?? "",
+      {tab === "paquetes" && <Tabla informe={{ titulo: "SIAT - paquetes" }} cols={["ID", "Evento", "Facturas", "Estado", "Recepción", ""]} rows={rows.map((r) => [r.id, r.idEvento ?? (r.notas === "masiva" ? "Masiva" : "—"), r.cantidadFacturas, <Estado key="e" v={r.estadoPaquete} />, r.codigoRecepcion ?? "",
         <span key="a" style={{ display: "inline-flex", gap: 4 }}>{r.estadoPaquete !== "validado" && <button type="button" className="st-btn chico" onClick={async () => await confirm(`¿Enviar el paquete #${r.id} al SIAT ahora?`) && accion(`/api/siat/contingencias/enviar-paquete/${r.id}`)}>Enviar</button>}
           <button type="button" className="st-btn chico ambar" onClick={async () => await confirm(`¿Validar la recepción del paquete #${r.id} en SIAT?`) && accion(`/api/siat/contingencias/enviar-paquete/${r.id}`, "PUT")}>Validar</button>
           <button type="button" className="st-btn chico claro" title="Ver XML de facturas" onClick={() => verXml(Number(r.id))}>XML</button>
           {r.estadoPaquete !== "validado" && <button type="button" className="st-btn chico rojo" onClick={async () => await confirm(`¿Inactivar el paquete #${r.id}?\nSolo se inactivan paquetes no validados por SIAT; sus facturas vuelven a quedar pendientes.`) && accion(`/api/siat/contingencias/paquete/${r.id}`, "PATCH")}>Inactivar</button>}</span>])} />}
 
-      {tab === "notas" && <Tabla cols={["Nro", "Tipo", "Fecha", "Factura", "Cliente", "Total", "SIAT", ""]} rows={rows.map((r) => [r.nro_nota, r.tipo, r.fecha_nota, r.factura_no, r.nombre_razon_social, money(r.total_devolucion), <Estado key="e" v={r.estado_siat} />,
+      {tab === "notas" && <Tabla informe={{ titulo: "SIAT - notas de crédito y débito" }} cols={["Nro", "Tipo", "Fecha", "Factura", "Cliente", "Total", "SIAT", ""]} rows={rows.map((r) => [r.nro_nota, r.tipo, r.fecha_nota, r.factura_no, r.nombre_razon_social, money(r.total_devolucion), <Estado key="e" v={r.estado_siat} />,
         <span key="a" style={{ display: "inline-flex", gap: 4 }}>{!["VALIDADA", "ANULADA", "REVERTIDA"].includes(estadoNota(r)) && <button type="button" className="st-btn chico ambar" onClick={async () => await confirm(`¿Enviar la nota #${r.nro_nota} al SIAT?`) && accion(`/api/notas-credito-debito/${r.id}/reintentar-siat`)}>Reintentar</button>}
           {r.cuf && !["ANULADA", "RECHAZADA"].includes(estadoNota(r)) && <button type="button" className="st-btn chico rojo" onClick={async () => await confirm("¿Anular la nota en SIAT?") && accion(`/api/notas-credito-debito/${r.id}/anular`, "POST", { codigo_motivo: 1 })}>Anular</button>}</span>])} />}
 

@@ -5,7 +5,7 @@
   if (window.__chavixConexion) return;
   window.__chavixConexion = true;
 
-  const PANTALLA = '/offline/index.html';
+  const PANTALLA = '/ventas/por-enviar';
   const VENTA = '/modulo/ventas_facturacion';
   const CADA_CATALOGO = 15 * 60 * 1000;
   const SIAT = '/api/siat/contingencias/procesar-pendientes';
@@ -110,7 +110,8 @@
     } else if (n) {
       color = '#1a2836';
       texto = porEnviar + (motivo === 'caja' ? ': abra una caja para enviarlas' : '');
-      botones.push(boton('Enviar ahora', sincronizar), boton('Ver ventas', () => ir(PANTALLA)));
+      botones.push(boton('Enviar ahora', sincronizar));
+      if (location.pathname !== PANTALLA) botones.push(boton('Ver ventas', () => ir(PANTALLA)));
     }
     barra.style.background = color;
     barra.replaceChildren(nodo('span', '', texto), ...botones);

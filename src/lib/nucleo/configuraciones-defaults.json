@@ -544,5 +544,19 @@
         "tipo": "numero",
         "grupo": "impresoras",
         "descripcion": "Puerto TCP de impresora (estándar: 9100)"
+    },
+    {
+        "clave": "vender_vencidos",
+        "valor": "0",
+        "tipo": "boolean",
+        "grupo": "ventas",
+        "descripcion": "Permite vender lotes vencidos, avisando en el carrito"
+    },
+    {
+        "clave": "actividad_economica",
+        "valor": "",
+        "tipo": "texto",
+        "grupo": "facturacion",
+        "descripcion": "Código de actividad económica para Impuestos"
     }
 ]

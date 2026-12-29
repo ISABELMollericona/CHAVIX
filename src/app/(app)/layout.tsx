@@ -28,6 +28,7 @@ const CSS = [
 function titulo(pathname: string) {
   const seg = pathname.replace(/^\/+/, "").split("/");
   if (pathname === "/programador") return "Guía del programador";
+  if (pathname === "/modulo/ventas_sininternet") return "Ventas — Por enviar";
   if (pathname.startsWith("/seguridad/en-linea")) return "Usuarios en línea";
   if (seg[0] === "modulo" && seg[1] && TITULOS.modulos[seg[1] as keyof typeof TITULOS.modulos]) return TITULOS.modulos[seg[1] as keyof typeof TITULOS.modulos];
   if (seg[0] && TITULOS.directas[seg[0] as keyof typeof TITULOS.directas]) return TITULOS.directas[seg[0] as keyof typeof TITULOS.directas];

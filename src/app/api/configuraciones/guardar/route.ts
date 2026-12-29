@@ -4,6 +4,7 @@ import { autorizar } from "@/lib/auth/guard";
 import { MASCARA_SECRETO, esClaveMultisucursal, esClaveSecreta, esClaveSiatCentral } from "@/lib/nucleo/config-reglas";
 import { establecerConfig, obtenerConfig } from "@/lib/nucleo/configuraciones";
 import { leerJson, validacion } from "@/lib/nucleo/http";
+import { MENSAJE_ACTIVIDAD, actividadValida } from "@/lib/nucleo/actividad";
 
 export async function POST(req: Request) {
   const a = await autorizar("configuraciones", "editar");
@@ -18,6 +19,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, message: "Sin cambios (el valor secreto no se modificó)." });
   if (esClaveMultisucursal(clave))
     return NextResponse.json({ success: false, message: "Esta clave la administra el modo multisucursal; no se puede editar como un campo suelto." }, { status: 422 });
+  if (clave === "actividad_economica" && !actividadValida(valor))
+    return NextResponse.json({ success: false, message: MENSAJE_ACTIVIDAD }, { status: 422 });
   const antes = await obtenerConfig(clave, "");
   if (esClaveSiatCentral(clave) && valor !== String(antes ?? ""))
     return NextResponse.json({ success: false, message: "Esta clave la administra la sección «Servicios SIAT (WSDL y QR)» de Configuraciones, que valida la coherencia entre ambiente y URLs. No se puede editar como un campo suelto." }, { status: 422 });

@@ -5,9 +5,10 @@
 const ESTATICO = 'chavix-estatico-v2';
 const DATOS = 'chavix-datos-v2';
 const VENTA = '/modulo/ventas_facturacion';
-const PENDIENTES = '/offline/index.html';
+const PENDIENTES = '/ventas/por-enviar';
+const RESPALDO = '/offline/index.html'; // página suelta, por si la pantalla del sistema no quedó guardada
 const CATALOGO = '/api/ventas/productos?solo_tienda=1';
-const PROPIOS = [PENDIENTES, '/offline/venta.js', '/offline/sync.js', '/offline/pos.js', '/js/chavix-conexion.js'];
+const PROPIOS = [RESPALDO, '/images/JOURNAL.png', '/offline/venta.js', '/offline/sync.js', '/offline/pos.js', '/js/chavix-conexion.js'];
 const EXTERNOS = ['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'bossanova.uk', 'jsuites.net', 'fonts.googleapis.com', 'fonts.gstatic.com', 'code.jquery.com', 'cdn.datatables.net', 'unpkg.com'];
 
 const sirve = r => r.type === 'opaque' || (r.ok && !r.redirected);
@@ -42,13 +43,14 @@ async function guardarArchivos(urls) {
   }));
 }
 
-// La pantalla de venta, lo que necesita y el catálogo, aunque todavía no se haya abierto en este equipo.
+// La pantalla de venta, la de pendientes, lo que necesitan y el catálogo, aunque todavía no se hayan abierto en este equipo.
 async function precargar(usados) {
   try {
-    const r = await fetch(VENTA, { cache: 'no-store', credentials: 'same-origin' });
-    if (sirve(r)) {
+    for (const pantalla of [VENTA, PENDIENTES]) {
+      const r = await fetch(pantalla, { cache: 'no-store', credentials: 'same-origin' });
+      if (!sirve(r)) continue;
       const html = await r.clone().text();
-      await meter(DATOS, absoluta(VENTA), r);
+      await meter(DATOS, absoluta(pantalla), r);
       const nombrados = Array.from(html.matchAll(/(https:\/\/[^"'\\\s<>)]+?\.(?:js|css)|\/(?:_next\/static|js|css|styles|offline|images)\/[^"'\\\s<>)]+)/g), m => m[1].replace(/&amp;/g, '&'));
       const trozos = Array.from(html.matchAll(/static\/(?:chunks|css|media)\/[^"'\\\s)<>]+/g), m => '/_next/' + m[0]);
       await guardarArchivos([...new Set([...PROPIOS, ...nombrados, ...trozos, ...(usados || [])])]);
@@ -158,7 +160,12 @@ self.addEventListener('fetch', e => {
       e.respondWith(fetch(req).then(r => { if (sirve(r)) e.waitUntil(meter(DATOS, absoluta(VENTA), r.clone())); return r; })
         .catch(async () => (await sacar(DATOS, absoluta(VENTA))) || sinCopia()));
     } else if (ruta === PENDIENTES) {
-      e.respondWith(redPrimero(e, ESTATICO, sinCopia));
+      e.respondWith(redPrimero(e, DATOS, async () => (await sacar(ESTATICO, absoluta(RESPALDO))) || sinCopia()));
+    } else if (ruta === RESPALDO) {
+      // Favoritos y enlaces antiguos: con la copia del sistema se abre esa; si no, la página suelta.
+      e.respondWith(fetch(req).catch(async () =>
+        (await sacar(DATOS, absoluta(PENDIENTES))) ? Response.redirect(absoluta(PENDIENTES), 302)
+          : (await sacar(ESTATICO, absoluta(RESPALDO))) || sinCopia()));
     } else if (req.destination === 'document') {
       // Cualquier otra pantalla sin internet lleva a Facturación, que es lo que sí funciona.
       e.respondWith(fetch(req).catch(async () =>

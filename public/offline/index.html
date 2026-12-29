@@ -8,7 +8,7 @@
   *{box-sizing:border-box} body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:#f4f6f8;color:#1a2836}
   header{background:#1a2836;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
   header h1{font-size:1.1rem;margin:0;flex:1} header a{color:#fff}
-  #estado{padding:4px 10px;border-radius:12px;font-size:.85rem;font-weight:600}
+  #estado{padding:4px 10px;border-radius:12px;font-size:.85rem;font-weight:600;color:#fff}
   main{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px}
   @media(max-width:800px){main{grid-template-columns:1fr}}
   section{background:#fff;border-radius:8px;padding:12px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
@@ -25,10 +25,35 @@
   #aviso>span,#envio>span{flex:1;min-width:220px}
   a.boton{padding:8px;border-radius:5px;background:#0d6efd;color:#fff;font-weight:600;text-decoration:none}
   main{grid-template-columns:1fr} main>section:first-child,#carrito,.total,.fila:has(#pago),p:has(small),section>h2:first-of-type{display:none}
+  /* Mismo menú lateral del sistema, en versión corta: esta copia suelta solo se ve cuando no hay internet. */
+  body{display:flex;min-height:100vh}
+  aside{width:250px;flex:none;background:#1a2836;color:#c9d6e2;padding:14px 0}
+  aside .marca{display:block;padding:0 18px 14px}
+  aside .marca img{max-width:150px;height:auto}
+  aside a{display:block;padding:11px 18px;color:#c9d6e2;text-decoration:none;font-weight:600}
+  aside a.activo{background:#4aa8a2;color:#fff}
+  .contenido{flex:1;min-width:0}
+  header{background:#fff;color:#1a2836;box-shadow:0 1px 4px rgba(0,0,0,.12)} header a{color:#0d6efd}
+  #menu{display:none;background:#1a2836}
+  .fila{flex-wrap:wrap} .fila>span{flex:1 1 200px}
+  @media(max-width:1023px){
+    aside{position:fixed;top:0;bottom:0;left:0;z-index:10;display:none;overflow:auto}
+    body.abierto aside{display:block;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
+    #menu{display:inline-block}
+  }
 </style>
 </head>
 <body>
+<aside id="lateral" aria-label="Menú">
+  <a class="marca" href="/modulo/inicio"><img src="/images/JOURNAL.png" alt="CHAVIX"></a>
+  <a href="/modulo/inicio">Inicio</a>
+  <a href="/modulo/ventas_facturacion">Facturación</a>
+  <a class="activo" href="/offline/index.html" aria-current="page">Ventas por enviar</a>
+  <a href="/modulo/ventas_cajayarqueo">Caja y Arqueo</a>
+</aside>
+<div class="contenido">
 <header>
+  <button id="menu" type="button" aria-label="Abrir menú" aria-controls="lateral" onclick="document.body.classList.toggle('abierto')">☰</button>
   <h1>Ventas por enviar</h1>
   <span id="cajero"></span>
   <span id="estado"></span>
@@ -58,6 +83,14 @@
     <div id="pendientes"></div>
   </section>
 </main>
+</div>
+<script>
+// En pantallas chicas, tocar fuera del menú lo cierra.
+document.addEventListener('click', function (e) { if (!e.target.closest('#lateral, #menu')) document.body.classList.remove('abierto'); });
+// Con internet se abre la pantalla del sistema, con su menú completo. Sin respuesta, se queda aquí.
+fetch('/api/salud', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+  .then(function (j) { if (j && j.ok) location.replace('/ventas/por-enviar'); }).catch(function () {});
+</script>
 <script src="/offline/sync.js"></script>
 <script src="/offline/venta.js"></script>
 </body>

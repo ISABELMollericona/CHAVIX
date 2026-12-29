@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { n, sucursalActual } from "./comun";
+import { obtenerConfig } from "@/lib/nucleo/configuraciones";
 
 type Rows<T> = { rows: T[] };
 
@@ -30,6 +31,7 @@ export async function productosPos(p: { search?: string | null; solo_tienda?: bo
       AND (${!!p.solo_tienda} = false OR p.mostrar_en_tienda = true)
       AND (${!!p.solo_activos} = false OR p.estado IN ('ACTIVO','1'))
     ORDER BY p."Nombre_comercial"`)) as unknown as Rows<Record<string, any>>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const venderVencidos = (await obtenerConfig("vender_vencidos", "0")) === "1";
   const data = r.rows.map((x) => {
     const lotes = (x.lotes as { cantidad_disponible: number; dias_vencimiento: number }[]) ?? [];
     const enLotes = lotes.reduce((a, l) => a + l.cantidad_disponible, 0);
@@ -37,7 +39,7 @@ export async function productosPos(p: { search?: string | null; solo_tienda?: bo
     // en Inventario → Stock sin lote. (El Laravel original lo mostraba como fila «SIN LOTE».)
     const todos = lotes;
     const prox = lotes[0] as { fecha_vencimiento?: string; dias_vencimiento?: number } | undefined;
-    return { ...x, precio_venta: x.precio_venta, existencia: Math.max(0, Math.min(x.existencia, enLotes)), vencimiento: prox?.fecha_vencimiento ?? "", dias_vencimiento: n(prox?.dias_vencimiento), lotes: todos };
+    return { ...x, precio_venta: x.precio_venta, existencia: Math.max(0, Math.min(x.existencia, enLotes)), vencimiento: prox?.fecha_vencimiento ?? "", dias_vencimiento: n(prox?.dias_vencimiento), lotes: todos, vender_vencidos: venderVencidos };
   });
   return { sucursal_id: suc, total_productos: data.length, data };
 }

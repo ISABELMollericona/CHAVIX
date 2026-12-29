@@ -1,5 +1,6 @@
 /** Notas crédito/débito → SIAT (port de NotaCreditoDebitoSiatService, sectores 24 y 47). */
 import { eq } from "drizzle-orm";
+import { actividadPropia } from "@/lib/nucleo/actividad";
 import { db } from "@/db";
 import { notasCreditoDebito, detalleNotasCreditoDebito, detalleFactura, facturas } from "@/db/schema";
 import { obtenerConfiguracionCompleta, filaConfig, renovarCufd } from "./credenciales";
@@ -96,7 +97,7 @@ async function emitirNotaInterno(idNota: number, o: { idUsuario?: number | null;
     const cantidad = num(d.cantidad, 1), precio = num(d.precioUnitario);
     return { descripcion: d.nombreComercial ?? "Producto", cantidad, precio, subTotal: d.subTotal != null ? num(d.subTotal) : cantidad * precio,
       codigoSin: String(p?.codigo_producto_sin ?? siatParams.codigoProductoSin()), codigoProducto: String(p?.codigo ?? p?.id ?? d.idProducto ?? ""),
-      um: String(p?.um_siat || siatParams.unidadMedida()), actividad: p?.codigo_actividad ?? actividad };
+      um: String(p?.um_siat || siatParams.unidadMedida()), actividad: actividadPropia(p?.codigo_actividad) ?? actividad };
   });
   const itemsOrig: DetNota[] = orig.map((d) => {
     const p = pm.get(Number(d.idProducto));
@@ -104,7 +105,7 @@ async function emitirNotaInterno(idNota: number, o: { idUsuario?: number | null;
     const nombre = String(p?.nombre ?? devol.find((v) => v.idProducto === d.idProducto)?.nombreComercial ?? "Producto");
     return { descripcion: nombre, cantidad, precio, subTotal: d.subtotal != null ? num(d.subtotal) : cantidad * precio,
       codigoSin: String(p?.codigo_producto_sin ?? siatParams.codigoProductoSin()), codigoProducto: String(p?.codigo ?? p?.id ?? d.idProducto ?? ""),
-      um: String(p?.um_siat || siatParams.unidadMedida()), actividad: p?.codigo_actividad ?? actividad };
+      um: String(p?.um_siat || siatParams.unidadMedida()), actividad: actividadPropia(p?.codigo_actividad) ?? actividad };
   });
   (itemsOrig.length ? itemsOrig : items).forEach((it) => (x += detalleItem(it, 1)));
   items.forEach((it) => (x += detalleItem(it, 2)));

@@ -31,6 +31,8 @@ export type Opciones = {
   idCompra?: number | null; permitirInactivo?: boolean; idLote?: number | null;
   lote?: { numero_lote: string; fecha_vencimiento: string; fecha_fabricacion?: string | null; costo_unitario?: number | string | null };
   estadoLoteVacio?: string;
+  /** Solo ventas, con «Vender productos vencidos» encendido. */
+  venderVencidos?: boolean;
   fechaDocumento?: string | null;
 };
 export type ResultadoMov = {
@@ -139,7 +141,7 @@ function sumarALote(ctx: Ctx, cantidad: number, d: NonNullable<Opciones["lote"]>
   };
 }
 
-function planSalida(ctx: Ctx, cantidad: number, idLote: number | null | undefined, incluirVencidos: boolean): Porcion[] {
+function planSalida(ctx: Ctx, cantidad: number, idLote: number | null | undefined, incluirVencidos: boolean, vencidosAlFinal = false): Porcion[] {
   if (idLote) {
     const l = loteDelProducto(ctx, Number(idLote));
     if (!incluirVencidos && vencido(l)) throw new StockException("El lote está vencido; solo puede descartarse.", 422, { lote: l.numero_lote, vencimiento: l.fecha_vencimiento });
@@ -152,7 +154,7 @@ function planSalida(ctx: Ctx, cantidad: number, idLote: number | null | undefine
   if (sin > 0) { const toma = Math.min(sin, pendiente); porciones.push(porcionSinLote(toma)); pendiente -= toma; }
   if (pendiente > 0) {
     const cand = ctx.lotes.filter((l) => conExistencia(l) && (incluirVencidos || !vencido(l)))
-      .sort((a, b) => (a.fecha_vencimiento < b.fecha_vencimiento ? -1 : a.fecha_vencimiento > b.fecha_vencimiento ? 1 : a.id - b.id));
+      .sort((a, b) => (vencidosAlFinal ? Number(vencido(a)) - Number(vencido(b)) : 0) || (a.fecha_vencimiento < b.fecha_vencimiento ? -1 : a.fecha_vencimiento > b.fecha_vencimiento ? 1 : a.id - b.id));
     for (const l of cand) {
       if (pendiente <= 0) break;
       const toma = Math.min(l.cantidad_actual, pendiente);
@@ -250,7 +252,7 @@ export async function ingresoTx(tx: Tx, idProducto: number, cantidad: unknown, o
 
 async function salidaBloqueada(tx: Tx, ctx: Ctx, s: number, c: number, o: Opciones) {
   exigirStockTotal(ctx, c);
-  const porciones = planSalida(ctx, c, o.idLote, false);
+  const porciones = planSalida(ctx, c, o.idLote, !!o.venderVencidos, true);
   return aplicar(tx, ctx, s, TIPO_SALIDA, c, porciones, { ...o, subtipo: o.subtipo ?? "SALIDA", motivo: o.motivo ?? "salida" });
 }
 

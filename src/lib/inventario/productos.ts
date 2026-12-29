@@ -149,7 +149,7 @@ function payload(b: Row, v: Awaited<ReturnType<typeof validar>>) {
     tiempoSinMovimiento: v.vals.sinMov, alertaCaducidadDias: v.vals.caducidad,
     codImpuestosNacionales: txt(b.cod_impuestos_nacionales || b.Cod_imp_nacionales) || "35270",
     productoImpuestos: txt(b.producto_impuestos) || "OTROS PRODUCTOS FARMACEUTICOS",
-    codigoActividad: txt(b.codigo_actividad) || "4772100",
+    codigoActividad: txt(b.codigo_actividad) || null, // sin código propio usa el de Configuraciones
     codigoProductoSin: b.codigo_producto_sin ? String(b.codigo_producto_sin) : null,
     idCategoria: v.idCat, idSubcategoria: v.idSub, idFormaFarmaceutica: b.id_forma_farmaceutica ? Number(b.id_forma_farmaceutica) : null,
     idMarca: v.idMarca, idLaboratorio: v.idLab, idUnidadMedida: b.id_unidad_medida ? Number(b.id_unidad_medida) : null,

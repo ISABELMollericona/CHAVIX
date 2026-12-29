@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { facturas, detalleFactura } from "@/db/schema";
 import { q, sql } from "./db";
 import { num, round } from "./numeros";
+import { actividadPropia } from "@/lib/nucleo/actividad";
 import type { FacturaXml, ConfigXml } from "./xml-factura";
 import type { FilaConfig } from "./credenciales";
 
@@ -34,7 +35,7 @@ export async function cargarFactura(id: number): Promise<{ f: FacturaRow; xml: F
       const p = pm.get(Number(d.idProducto));
       return {
         id: d.id, cantidad: num(d.cantidad, 1), precioUnitario: num(d.precioUnitario), descuentoValor: num(d.descuentoValor), idProducto: d.idProducto, numeroLote: d.numeroLote ?? null, fechaVencimiento: d.fechaVencimiento ?? null,
-        producto: p ? { id: p.id, codigo: p.codigo, nombreComercial: p.nombre, codigoActividad: p.codigo_actividad, codigoProductoSin: p.codigo_producto_sin, unidadCodigoSiat: p.codigo_siat } : null,
+        producto: p ? { id: p.id, codigo: p.codigo, nombreComercial: p.nombre, codigoActividad: actividadPropia(p.codigo_actividad), codigoProductoSin: p.codigo_producto_sin, unidadCodigoSiat: p.codigo_siat } : null,
       };
     }),
   };

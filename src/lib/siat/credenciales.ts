@@ -8,6 +8,8 @@ import { solicitarCuis, solicitarCufd } from "./operaciones-soap";
 import { textoMensajes } from "./soap";
 import { parseFechaSiat } from "./tiempo";
 import { registrarAuditoria } from "@/lib/audit";
+import { actividadConfigurada } from "@/lib/nucleo/actividad";
+import { siatParams } from "./config";
 
 export const MARGEN_TOLERANCIA_MIN = 30;
 export type FilaConfig = typeof siatConfig.$inferSelect;
@@ -23,7 +25,12 @@ export async function filaConfig(pv: number | null = null, sucursal: number | nu
   if (pv !== null) conds.push(eq(siatConfig.codigoPuntoVenta, String(pv)));
   if (sucursal !== null) conds.push(eq(siatConfig.codigoSucursal, String(sucursal)));
   const [f] = await db.select().from(siatConfig).where(and(...conds)).orderBy(desc(siatConfig.id)).limit(1);
-  return f ?? null;
+  return f ? conActividad(f) : null;
+}
+
+/** La actividad económica sale de Configuraciones; si está vacía, la que ya tenía el punto de venta. */
+async function conActividad(f: FilaConfig): Promise<FilaConfig> {
+  return { ...f, actividadEconomica: (await actividadConfigurada()) || f.actividadEconomica || siatParams.actividadEconomica() };
 }
 
 /** Fila de un punto de venta aunque no sea el seleccionado para facturar (`activo` marca solo ese), para renovar su CUIS/CUFD. */
@@ -32,7 +39,7 @@ export async function filaDelPuntoVenta(pv: number): Promise<FilaConfig | null> 
   const [f] = await db.select().from(siatConfig)
     .where(and(eq(siatConfig.codigoAmbiente, ambienteActivo()), eq(siatConfig.codigoPuntoVenta, String(pv))))
     .orderBy(desc(siatConfig.activo), desc(siatConfig.id)).limit(1);
-  return f ?? null;
+  return f ? conActividad(f) : null;
 }
 
 const vigente = (d: Date | null | undefined, margenMin = MARGEN_TOLERANCIA_MIN) =>

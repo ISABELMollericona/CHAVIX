@@ -30,7 +30,8 @@ const CSS = `
 .chx-err .err-hint{margin-top:18px;font-size:12px;color:#94a3b0}
 @media (max-width:480px){.chx-err .err-card{padding:28px 20px}.chx-err .err-actions{flex-direction:column}.chx-err .err-btn{justify-content:center}}`;
 
-export default function ErrorChavix({ codigo = 500, mensaje, onReintentar }: { codigo?: number; mensaje?: string; onReintentar?: () => void }) {
+// `dentro`: la tarjeta va en el área de contenido del sistema, con el menú lateral a la vista.
+export default function ErrorChavix({ codigo = 500, mensaje, onReintentar, dentro }: { codigo?: number; mensaje?: string; onReintentar?: () => void; dentro?: boolean }) {
   const [titulo, msgBase, icono] = TEXTOS[codigo] ??
     (codigo >= 500 ? TEXTOS[500] : ["No se pudo completar la solicitud", "Vuelve atrás e inténtalo nuevamente.", "fa-triangle-exclamation"]);
   const texto = codigo === 403 && mensaje ? mensaje : msgBase;
@@ -55,7 +56,7 @@ export default function ErrorChavix({ codigo = 500, mensaje, onReintentar }: { c
   }, []);
 
   return (
-    <div className="chx-err">
+    <div className="chx-err" style={dentro ? { minHeight: "70vh", background: "transparent" } : undefined}>
       <title>{`CHAVIX — ${codigo} ${titulo}`}</title>
       <style>{CSS}</style>
       <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" precedence="default" />

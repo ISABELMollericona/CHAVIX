@@ -210,10 +210,11 @@ export async function registrarVenta(e: EntradaVenta, u: { id: number; puedeDesc
       const numero = esNota ? "NV-" + String(f.id).padStart(6, "0") : null;
       if (numero) await tx.update(facturas).set({ numeroFactura: numero }).where(eq(facturas.id, f.id));
 
+      const venderVencidos = (await configValor(tx, "vender_vencidos", "0")) === "1";
       let sumaSub = 0;
       for (const p of e.productos) {
         const cant = Math.trunc(n(p.cantidad));
-        const base = { idUsuario: u.id, sucursalId: suc, motivo: "VENTA", subtipo: "Factura", documentoReferencia: numero ?? `VENTA-${f.id}`, observacion: `Venta - ${numero ?? f.id}` };
+        const base = { idUsuario: u.id, sucursalId: suc, motivo: "VENTA", subtipo: "Factura", documentoReferencia: numero ?? `VENTA-${f.id}`, observacion: `Venta - ${numero ?? f.id}`, venderVencidos };
         let res;
         try { res = await salidaTx(tx, n(p.id), cant, { ...base, idLote: p.id_lote ?? null }); }
         catch (err) {

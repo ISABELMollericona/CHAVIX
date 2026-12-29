@@ -6,7 +6,7 @@ import { notasCreditoDebito, detalleNotasCreditoDebito, detalleFactura, facturas
 import { obtenerConfiguracionCompleta, filaConfig, renovarCufd } from "./credenciales";
 import { generarCuf } from "./cuf";
 import { recepcionFactura } from "./operaciones-soap";
-import { resolverCliente } from "./reglas-cliente";
+import { bloqueDeNota } from "./reglas-cliente";
 import { fechaSiat } from "./tiempo";
 import { fmt, num } from "./numeros";
 import { siatParams } from "./config";
@@ -37,7 +37,10 @@ export async function emitirNota(idNota: number, o: { idUsuario?: number | null;
     return { success: false as const, error: `La nota ya está ${(nota.estadoSiat ?? "").toUpperCase() === "ANULADA" ? "anulada" : "validada"} en el SIAT; no se vuelve a enviar.` };
   if (enviando.has(idNota)) return { success: false as const, error: "La nota ya se está enviando al SIAT." };
   enviando.add(idNota);
-  try { return await emitirNotaInterno(idNota, o, nota); } finally { enviando.delete(idNota); }
+  // con el catch, «Reintentar» muestra el motivo en vez de un error interno
+  try { return await emitirNotaInterno(idNota, o, nota); }
+  catch (e) { console.error("Emisión de nota", idNota, e); return { success: false as const, error: (e as Error).message }; }
+  finally { enviando.delete(idNota); }
 }
 
 const enviando = new Set<number>();
@@ -60,9 +63,8 @@ async function emitirNotaInterno(idNota: number, o: { idUsuario?: number | null;
   const cuf = generarCuf({ nit: cfg.nit, fecha, sucursal: cfg.codigoSucursal, modalidad: cfg.codigoModalidad, tipoEmision: siatParams.tipoEmision(), tipoFactura: 3, tipoDocumentoSector: sector,
     numeroFactura: nroNota, puntoVenta: cfg.codigoPuntoVenta, codigoControlCufd: cfg.codigoControlCufd });
 
-  const [cli] = fac?.idCliente ? await q<any>(sql`SELECT tipo_documento, complemento FROM clientes WHERE id = ${fac.idCliente}`) : [];
-  const bloque = resolverCliente({ tipoDocumento: cli?.tipo_documento ?? fac?.clienteTipoDocumento ?? "CI", numeroDocumento: String(nota.nitCiCex ?? "").trim(), complemento: cli?.complemento,
-    nombreRazonSocial: nota.nombreRazonSocial, codigoEmision: siatParams.codigoEmision(), esConsumidorFinal: false });
+  const [cli] = fac?.idCliente ? await q<any>(sql`SELECT nombre, nit_ci, tipo_documento, complemento FROM clientes WHERE id = ${fac.idCliente}`) : [];
+  const bloque = bloqueDeNota(cli ?? null, { nit: nota.nitCiCex, nombre: nota.nombreRazonSocial }, { nitCi: fac?.clienteNitCi, tipoDocumento: fac?.clienteTipoDocumento }, siatParams.codigoEmision());
   const montoDevuelto = num(nota.totalDevolucion);
   const montoEfectivo = montoDevuelto > 0 ? Math.round(montoDevuelto * 0.13 * 100) / 100 : 0;
   const fechaStr = fechaSiat(fecha);

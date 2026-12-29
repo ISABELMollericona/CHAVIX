@@ -12,6 +12,8 @@ import { anular, revertir } from "./anulacion";
 import { sql } from "./db";
 import { num } from "./numeros";
 import { registrarAuditoria } from "@/lib/audit";
+import { sincronizarAsientoNota, sincronizarStockFactura } from "@/lib/ventas/efectos-factura";
+import { metodoDevolucion } from "@/lib/ventas/reglas-anulacion";
 
 type Art = { id_producto?: number | null; nombre_comercial?: string; forma_farmaceutica?: string; marca?: string; cantidad?: number; unidad_medida?: string; precio_unitario?: number; dto_porcentaje?: number; dto?: number; sub_total?: number; vencimiento?: string | null; existencia?: number };
 const MONEDAS = ["adicional", "dto_factura", "importe_factura", "dto_porcentaje_factura", "descuento_general", "monto_gift_card", "cantidad_factura", "saldo_factura", "total_factura",
@@ -61,6 +63,8 @@ export async function ajustarStockNota(idNota: number, idUsuario: number, operac
       const devs = await tx.select().from(dn).where(and(eq(dn.idNota, idNota), eq(dn.seccion, "DEVOLUCION")));
       const lineas = devs.filter((d) => d.idProducto && num(d.cantidad) > 0).map((d) => ({ idProducto: d.idProducto!, cantidad: num(d.cantidad) }));
       await moverStock(tx, { id: idNota, idFactura: nota.idFactura, idUsuario }, lineas, operacion);
+      // si la venta está anulada, su stock ya volvió entero: se compensa para no contarlo dos veces
+      await sincronizarStockFactura(tx, nota.idFactura, idUsuario);
     });
     return null;
   } catch (e) {
@@ -121,7 +125,7 @@ export async function guardarNota(data: Record<string, any>, u: { id: number; no
   }
   const valores: Record<string, unknown> = {
     tipo: data.tipo ?? "CREDITO", nitCiCex: data.nit_ci_cex ?? null, nombreRazonSocial: data.nombre_razon_social ?? null, fechaFactura: data.fecha_factura || null, facturaNo: data.factura_no ?? null,
-    fechaNota: data.fecha_nota ?? new Date().toISOString().slice(0, 10), notaNo: data.nota_no || null, glosaObservacion: data.glosa_observacion || null, idFactura, estado: "ACTIVO", idUsuario: u.id,
+    fechaNota: data.fecha_nota ?? new Date().toISOString().slice(0, 10), notaNo: data.nota_no || null, glosaObservacion: data.glosa_observacion || null, idFactura, estado: "ACTIVO", idUsuario: u.id, metodoDevolucion: metodoDevolucion(data.metodo_devolucion),
   };
   for (const k of MONEDAS) valores[camel(k)] = String(num(data[k]));
   // Factura bloqueada, saldo, numeración, documento y stock: todo en una transacción.
@@ -148,6 +152,7 @@ export async function guardarNota(data: Record<string, any>, u: { id: number; no
     if (e instanceof VentaError || e instanceof StockException) return { status: e.status, body: { success: false, message: e.message } };
     throw e;
   }
+  await sincronizarAsientoNota(nota.id, u.id);
   await registrarAuditoria({ idUsuario: u.id, modulo: "ventas_notacredito_debito", tabla: "notas_credito_debito", registroId: nota.id, accion: "CREAR", despues: { nro_nota: nota.nroNota, tipo: nota.tipo, total: nota.totalDevolucion }, req });
   let siatWarning: string | null = null, siatEnviado = false, res: Awaited<ReturnType<typeof emitirNota>> | null = null;
   try {
@@ -206,6 +211,7 @@ export async function actualizarNota(numero: string, data: Record<string, any>, 
       const cambios: Record<string, unknown> = { updatedAt: new Date() };
       for (const k of ["nit_ci_cex", "nombre_razon_social", "fecha_factura", "factura_no", "fecha_nota", "nota_no", "glosa_observacion"]) if (data[k] != null && data[k] !== "") cambios[camel(k)] = data[k];
       for (const k of ["importe_factura", "total_factura", "cantidad_factura", "importe_devolucion", "descuento_devolucion", "total_devolucion", "cantidad_devolucion"]) if (data[k] != null) cambios[camel(k)] = String(num(data[k]));
+      if (data.metodo_devolucion) cambios.metodoDevolucion = metodoDevolucion(data.metodo_devolucion);
       // la fecha de factura es opcional: si llega vacía se borra
       if ("fecha_factura" in data && !data.fecha_factura) cambios.fechaFactura = null;
       await tx.update(nt).set(cambios).where(eq(nt.id, nota.id));
@@ -214,6 +220,7 @@ export async function actualizarNota(numero: string, data: Record<string, any>, 
     if (e instanceof VentaError || e instanceof StockException) return { status: e.status, body: { success: false, message: e.message } };
     throw e;
   }
+  await sincronizarAsientoNota(actual.id, u.id);
   await registrarAuditoria({ idUsuario: u.id, modulo: "ventas_notacredito_debito", tabla: "notas_credito_debito", registroId: actual.id, accion: "ACTUALIZAR",
     antes: { total: actual.totalDevolucion }, despues: { total: data.total_devolucion }, req });
   return { status: 200, body: { success: true, nota_id: actual.id, nro_nota: actual.nroNota, message: "Nota actualizada correctamente." } };

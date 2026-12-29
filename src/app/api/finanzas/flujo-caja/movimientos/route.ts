@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { conAcceso, json, q, hoy, inicioMes, r2 } from "@/lib/finanzas/http";
+import { SQL_DEVOLUCION } from "@/lib/ventas/efectos-factura";
 
 export const GET = (req: Request) => conAcceso("finanzas", "ver", async () => {
   const p = q(req); const desde = p.get("fecha_desde") || inicioMes(), hasta = p.get("fecha_hasta") || hoy();
@@ -22,6 +23,20 @@ export const GET = (req: Request) => conAcceso("finanzas", "ver", async () => {
       FROM facturas f LEFT JOIN clientes c ON c.id = f.id_cliente LEFT JOIN usuarios u ON u.id = f.id_usuario
       WHERE f.estado <> 'ANULADA' AND ${contado(sql`f.forma_pago`)} AND (COALESCE(f.fecha_emision, f.fecha) - interval '4 hours')::date BETWEEN ${desde} AND ${hasta}
       ${metodo ? sql`AND f.forma_pago ILIKE ${"%" + metodo + "%"}` : sql``} ${resp ? sql`AND u.nombre ILIKE ${"%" + resp + "%"}` : sql``}`);
+    mov = mov.concat(r.rows as Record<string, unknown>[]);
+  }
+  // Devolución de una venta al contado: sale dinero. (Las ventas a crédito no entraron como venta.)
+  const fechaNota = sql`COALESCE(n.fecha_nota, (n.created_at - interval '4 hours')::date)`;
+  const medio = sql`CASE WHEN UPPER(COALESCE(n.metodo_devolucion,'')) = 'QR' THEN 'QR' ELSE 'EFECTIVO' END`;
+  const devolucion = sql`notas_credito_debito n JOIN facturas f ON f.id = n.id_factura LEFT JOIN usuarios u ON u.id = n.id_usuario
+      WHERE ${SQL_DEVOLUCION} AND ${contado(sql`f.forma_pago`)}`;
+  if (!concepto && (!tipo || tipo === "SALIDA")) {
+    const r = await db.execute(sql`SELECT n.id, to_char(${fechaNota},'YYYY-MM-DD') AS fecha, 'Devolución' AS tipo_documento, n.nro_nota AS nro_documento,
+        f.numero_factura AS nro_factura, COALESCE(n.nombre_razon_social,'') AS deudor_acreedor, 'DEVOLUCION - NOTA DE CREDITO ' || COALESCE(n.nro_nota, n.id) AS glosa,
+        ${medio} AS metodo_pago, 0.00 AS ingreso, n.total_devolucion AS salida, COALESCE(u.nombre,'-') AS responsable, 'ACTIVO' AS estado
+      FROM ${devolucion} AND ${fechaNota} BETWEEN ${desde} AND ${hasta}
+      ${metodo ? sql`AND ${medio} = ${metodo.toUpperCase()}` : sql``}
+      ${resp ? sql`AND u.nombre ILIKE ${"%" + resp + "%"}` : sql``}`);
     mov = mov.concat(r.rows as Record<string, unknown>[]);
   }
   if (!concepto && (!tipo || tipo === "COMPRA")) {
@@ -71,7 +86,8 @@ export const GET = (req: Request) => conAcceso("finanzas", "ver", async () => {
   const antMS = await sc(sql`SELECT COALESCE(SUM(monto),0) AS s FROM flujo_caja_movimientos WHERE estado='ACTIVO' AND tipo='SALIDA' AND fecha < ${desde}`);
   const antCob = await sc(sql`SELECT COALESCE(SUM(ci.monto),0) AS s FROM cobros_ingresos ci WHERE ${cobroNuevo} AND ${fechaCobro} < ${desde}`);
   const antPag = await sc(sql`SELECT COALESCE(SUM(total_bs),0) AS s FROM pagos_compras WHERE estado <> 'ANULADO' AND fecha < ${desde}`);
-  const saldoAnterior = antIng + antMI + antCob - (antSal + antMS + antPag);
+  const antDev = await sc(sql`SELECT COALESCE(SUM(n.total_devolucion),0) AS s FROM ${devolucion} AND ${fechaNota} < ${desde}`);
+  const saldoAnterior = antIng + antMI + antCob - (antSal + antMS + antPag + antDev);
   const totalIngreso = mov.reduce((s, m) => s + Number(m.ingreso), 0), totalSalida = mov.reduce((s, m) => s + Number(m.salida), 0);
   const saldo = totalIngreso - totalSalida;
   return json({ movimientos: mov, resumen: { saldo_anterior: r2(saldoAnterior), total_ingreso: r2(totalIngreso), total_salida: r2(totalSalida), saldo: r2(saldo), saldo_actual: r2(saldoAnterior + saldo) } });

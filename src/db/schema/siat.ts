@@ -415,6 +415,7 @@ export const notasCreditoDebito = pgTable("notas_credito_debito", {
   cantidadDevolucion: money("cantidad_devolucion"),
   saldoDevolucion: money("saldo_devolucion"),
   totalDevolucion: money("total_devolucion"),
+  metodoDevolucion: varchar("metodo_devolucion", { length: 10 }), // EFECTIVO|QR (vacío = efectivo)
   estado: varchar("estado", { length: 30 }).default("ACTIVO"),
   idFactura: integer("id_factura"),
   idUsuario: integer("id_usuario"),

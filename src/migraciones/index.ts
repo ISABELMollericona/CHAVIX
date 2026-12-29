@@ -47,6 +47,11 @@ export const MIGRACIONES: Migracion[] = [
       `CREATE TABLE IF NOT EXISTS envios_unicos (id varchar(80) PRIMARY KEY, hecho boolean NOT NULL DEFAULT false, creado timestamptz NOT NULL DEFAULT now())`,
     ],
   },
+  {
+    id: "0004_como_se_devuelve_el_dinero",
+    nombre: "Cómo se devuelve el dinero en las notas de crédito",
+    sentencias: [`ALTER TABLE notas_credito_debito ADD COLUMN IF NOT EXISTS metodo_devolucion varchar(10)`],
+  },
 ];
 
 /** Devuelve el motivo por el que una migración no se puede aplicar, o null. */

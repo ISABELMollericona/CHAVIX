@@ -80,6 +80,19 @@ export function bloqueDesdeFactura(cliente: ClienteFactura, codigoExcepcion: num
   });
 }
 
+/**
+ * Comprador de una nota crédito/débito: se identifica igual que en la factura original (el consumidor final no tiene
+ * tipo de documento guardado y antes la nota se rechazaba por eso).
+ */
+export function bloqueDeNota(cliente: ClienteFactura, nota: { nit?: string | null; nombre?: string | null }, copia: { nitCi?: string | null; tipoDocumento?: string | null }, codigoEmision: number): BloqueCliente {
+  const primero = (...v: (string | null | undefined)[]) => v.map((x) => String(x ?? "").trim()).find(Boolean) ?? "";
+  const documento = primero(nota.nit, cliente?.nit_ci, copia.nitCi), nombre = primero(nota.nombre, cliente?.nombre);
+  return resolverCliente({
+    tipoDocumento: primero(cliente?.tipo_documento, copia.tipoDocumento, "CI"), numeroDocumento: documento, complemento: cliente?.complemento,
+    nombreRazonSocial: nombre, codigoEmision, esConsumidorFinal: documento === "1" || nombre.toUpperCase() === "CONSUMIDOR FINAL",
+  });
+}
+
 export function validarBloque(b: Pick<BloqueCliente, "codigoTipoDocumentoIdentidad" | "numeroDocumento" | "complemento" | "codigoExcepcion">, codigoEmision: number): string[] {
   const e: string[] = [];
   const tipo = b.codigoTipoDocumentoIdentidad, doc = b.numeroDocumento.trim(), exc = b.codigoExcepcion;

@@ -3,6 +3,10 @@ import { db } from "@/db";
 import { dbTx } from "@/db/tx";
 import { cajaSesiones, facturas, clientes, usuarios } from "@/db/schema";
 import { VentaError, n, r2 } from "./comun";
+import { devolucionesDeSesiones, SIN_DEVOLUCIONES } from "./efectos-factura";
+
+/** Devuelto por notas de crédito en una sesión. En las abiertas se suma a los egresos; al cerrar queda guardado en total_egresos. */
+const devueltoEn = async (id: number) => (await devolucionesDeSesiones([id])).get(id) ?? SIN_DEVOLUCIONES;
 
 type Rows<T> = { rows: T[] };
 
@@ -19,14 +23,16 @@ export async function sesionActual(idUsuario: number) {
   if (!s) return null;
   const st = await statsSesion(s.id);
   const totalVentas = r2(st.total_ventas);
+  const devuelto = await devueltoEn(s.id);
+  const egresos = r2(n(s.totalEgresos) + devuelto.total);
   return {
-    ...s, total_ventas: totalVentas, cantidad_ventas: st.cantidad,
-    total_esperado: r2(n(s.montoApertura) + totalVentas + n(s.totalIngresos) - n(s.totalEgresos)),
-    efectivo_esperado: r2(n(s.efectivoApertura) + n(st.total_efectivo)),
-    banco_qr_esperado: r2(n(s.bancoQrApertura) + n(st.total_qr)),
+    ...s, total_devoluciones: devuelto.total, total_ventas: totalVentas, cantidad_ventas: st.cantidad,
+    total_esperado: r2(n(s.montoApertura) + totalVentas + n(s.totalIngresos) - egresos),
+    efectivo_esperado: r2(n(s.efectivoApertura) + n(st.total_efectivo) - devuelto.efectivo),
+    banco_qr_esperado: r2(n(s.bancoQrApertura) + n(st.total_qr) - devuelto.qr),
     // alias camelCase→snake para la UI
     id_usuario: s.idUsuario, monto_apertura: s.montoApertura, efectivo_apertura: s.efectivoApertura, banco_qr_apertura: s.bancoQrApertura,
-    total_ingresos: s.totalIngresos, total_egresos: s.totalEgresos, total_descuentos: s.totalDescuentos, estado: s.estado, fecha_apertura: s.fechaApertura,
+    total_ingresos: s.totalIngresos, total_egresos: egresos, total_descuentos: s.totalDescuentos, estado: s.estado, fecha_apertura: s.fechaApertura,
     created_at: s.fechaApertura, // la UI de Caja y Arqueo muestra "Desde" con created_at
   };
 }
@@ -60,16 +66,17 @@ export async function cerrarCaja(idUsuario: number, d: { monto_cierre: number; e
     const [s] = await tx.select().from(cajaSesiones).where(eq(cajaSesiones.id, fila.rows[0].id));
     const st = ((await tx.execute(sql`SELECT COUNT(*)::int AS cantidad, COALESCE(SUM(total),0)::float AS total FROM facturas WHERE id_caja_sesion = ${s.id} AND estado <> 'ANULADA'`)) as unknown as Rows<{ cantidad: number; total: number }>).rows[0];
     const ventas = r2(st.total);
-    const esperado = r2(n(s.montoApertura) + ventas + n(s.totalIngresos) - n(s.totalEgresos));
+    const egresos = r2(n(s.totalEgresos) + (await devueltoEn(s.id)).total);
+    const esperado = r2(n(s.montoApertura) + ventas + n(s.totalIngresos) - egresos);
     const diferencia = r2(n(d.monto_cierre) - esperado);
     await tx.update(cajaSesiones).set({
-      totalVentas: String(ventas), totalDescuentos: "0", cantidadVentas: st.cantidad, montoCierre: String(n(d.monto_cierre)),
+      totalVentas: String(ventas), totalEgresos: String(egresos), totalDescuentos: "0", cantidadVentas: st.cantidad, montoCierre: String(n(d.monto_cierre)),
       efectivoCierre: String(n(d.efectivo_cierre)), bancoQrCierre: String(n(d.banco_qr_cierre)), diferencia: String(diferencia),
       estado: "CERRADA", observacionCierre: d.observacion ?? "", fechaCierre: new Date(), updatedAt: new Date(),
     }).where(eq(cajaSesiones.id, s.id));
     return { id: s.id, antes: { estado: "ABIERTA" }, arqueo: {
       monto_apertura: s.montoApertura, total_ventas: ventas, cantidad_ventas: st.cantidad, total_ingresos: s.totalIngresos,
-      total_egresos: s.totalEgresos, total_esperado: esperado, monto_cierre: n(d.monto_cierre), diferencia } };
+      total_egresos: egresos, total_esperado: esperado, monto_cierre: n(d.monto_cierre), diferencia } };
   });
 }
 
@@ -87,6 +94,7 @@ export async function historial(f: { estado?: string | null; fecha_desde?: strin
     ? await db.select({ id: facturas.idCajaSesion, cantidad: sql<number>`count(*)::int`, total: sql<number>`coalesce(sum(${facturas.total}),0)::float` })
       .from(facturas).where(and(inArray(facturas.idCajaSesion, abiertas), ne(facturas.estado, "ANULADA"))).groupBy(facturas.idCajaSesion)
     : [];
+  const devueltos = await devolucionesDeSesiones(abiertas);
   const vivo = (s: { id: number; estado: string; totalVentas: string; cantidadVentas: number }) => {
     if (s.estado !== "ABIERTA") return { total_ventas: s.totalVentas, cantidad_ventas: s.cantidadVentas };
     const v = vivos.find((x) => x.id === s.id);
@@ -98,7 +106,7 @@ export async function historial(f: { estado?: string | null; fecha_desde?: strin
     estado: s.estado, created_at: s.createdAt, updated_at: s.updatedAt, ...vivo(s),
     observacion_cierre: s.observacionCierre, fecha_apertura: iso(s.fechaApertura), fecha_cierre: iso(s.fechaCierre),
     efectivo_apertura: s.efectivoApertura, banco_qr_apertura: s.bancoQrApertura, total_descuentos: s.totalDescuentos,
-    total_ingresos: s.totalIngresos, total_egresos: s.totalEgresos, diferencia: s.diferencia,
+    total_ingresos: s.totalIngresos, total_egresos: devueltos.has(s.id) ? r2(n(s.totalEgresos) + devueltos.get(s.id)!.total).toFixed(2) : s.totalEgresos, diferencia: s.diferencia,
   }));
 }
 
@@ -125,8 +133,11 @@ export async function detalleSesion(id: number) {
     contado: suma(ok.filter((v) => v.forma_pago === "CONTADO"), "total"), credito: suma(ok.filter((v) => v.forma_pago === "CREDITO"), "total"),
     ventas_efectivo: r2(ok.reduce((a, v) => a + n(v.total) - n(v.monto_qr), 0)), ventas_qr: suma(ok, "monto_qr"),
   };
+  // una caja cerrada muestra la foto del arqueo; a la abierta se le suman las devoluciones de ahora
+  const devuelto = s.estado === "ABIERTA" ? (await devueltoEn(id)).total : 0;
+  const egresos = s.estado === "ABIERTA" ? r2(n(s.totalEgresos) + devuelto).toFixed(2) : s.totalEgresos;
   // alias snake_case: la UI de Caja y Arqueo lee fecha_apertura, monto_apertura, etc.
-  const alias = { id_usuario: s.idUsuario, fecha_apertura: s.fechaApertura, fecha_cierre: s.fechaCierre, created_at: s.createdAt, monto_apertura: s.montoApertura, monto_cierre: s.montoCierre, efectivo_apertura: s.efectivoApertura, banco_qr_apertura: s.bancoQrApertura, efectivo_cierre: s.efectivoCierre, banco_qr_cierre: s.bancoQrCierre, total_ingresos: s.totalIngresos, total_egresos: s.totalEgresos, total_descuentos: s.totalDescuentos, observacion_cierre: s.observacionCierre,
+  const alias = { id_usuario: s.idUsuario, fecha_apertura: s.fechaApertura, fecha_cierre: s.fechaCierre, created_at: s.createdAt, monto_apertura: s.montoApertura, monto_cierre: s.montoCierre, efectivo_apertura: s.efectivoApertura, banco_qr_apertura: s.bancoQrApertura, efectivo_cierre: s.efectivoCierre, banco_qr_cierre: s.bancoQrCierre, total_ingresos: s.totalIngresos, total_egresos: egresos, total_devoluciones: devuelto, total_descuentos: s.totalDescuentos, observacion_cierre: s.observacionCierre,
     total_ventas: s.estado === "ABIERTA" ? suma(ok, "total") : s.totalVentas, cantidad_ventas: s.estado === "ABIERTA" ? ok.length : s.cantidadVentas };
   return { sesion: { ...s, ...alias, usuario: u ?? null }, ventas, resumen };
 }
@@ -137,10 +148,11 @@ export async function ventasSesionActual(idUsuario: number) {
   const ventas = await ventasDe(s.id);
   const validas = ventas.filter((v) => v.estado !== "ANULADA"), anuladas = ventas.filter((v) => v.estado === "ANULADA");
   const totalV = r2(validas.reduce((a, v) => a + n(v.total), 0)), qr = r2(validas.reduce((a, v) => a + n(v.monto_qr), 0)), ef = r2(totalV - qr);
+  const devuelto = await devueltoEn(s.id);
   return { ventas, resumen: {
     total_emitidas: totalV, cant_emitidas: validas.length, total_error: 0, cant_error: 0,
     total_anuladas: r2(anuladas.reduce((a, v) => a + n(v.total), 0)), cant_anuladas: anuladas.length,
     monto_apertura: s.montoApertura, efectivo_apertura: s.efectivoApertura, banco_qr_apertura: s.bancoQrApertura, ventas_efectivo: ef, ventas_qr: qr,
-    total_esperado: r2(n(s.montoApertura) + totalV + n(s.totalIngresos) - n(s.totalEgresos)),
-    efectivo_esperado: r2(n(s.efectivoApertura) + ef), banco_qr_esperado: r2(n(s.bancoQrApertura) + qr) } };
+    total_devoluciones: devuelto.total, total_esperado: r2(n(s.montoApertura) + totalV + n(s.totalIngresos) - n(s.totalEgresos) - devuelto.total),
+    efectivo_esperado: r2(n(s.efectivoApertura) + ef - devuelto.efectivo), banco_qr_esperado: r2(n(s.bancoQrApertura) + qr - devuelto.qr) } };
 }

@@ -4,6 +4,8 @@ import { dbTx, type Tx } from "@/db/tx";
 import { devolucionesVentas, facturas, detalleFactura, productos, usuarios, clientes, notasCreditoDebito, detalleNotasCreditoDebito } from "@/db/schema";
 import { devolucionTx } from "@/lib/inventario/stock";
 import { lotesParaDevolver } from "./lotes-devolucion";
+import { sincronizarAsientoNota } from "./efectos-factura";
+import { metodoDevolucion } from "./reglas-anulacion";
 import { VentaError, n, r2, siguienteContador, configValor } from "./comun";
 
 type Rows<T> = { rows: T[] };
@@ -86,9 +88,9 @@ export async function registrarSimple(d: { id_factura: number; id_detalle: numbe
  * Autorizar: reclamo atómico de estado, nota de crédito local, ingreso de stock al lote original y cierre,
  * todo en una transacción (si algo falla, vuelve a PENDIENTE_AUTORIZACION).
  */
-export async function autorizar(id: number, d: { cantidad_aprobada: number; observacion?: string }, u: { id: number; esAdmin: boolean }) {
+export async function autorizar(id: number, d: { cantidad_aprobada: number; observacion?: string; metodo_devolucion?: string }, u: { id: number; esAdmin: boolean }) {
   if (!(Number.isInteger(d.cantidad_aprobada) && d.cantidad_aprobada >= 1)) throw new VentaError("cantidad_aprobada debe ser un entero ≥ 1.");
-  return dbTx().transaction(async (tx) => {
+  const r = await dbTx().transaction(async (tx) => {
     const [dev] = await tx.select().from(devolucionesVentas).where(eq(devolucionesVentas.id, id)).for("update");
     if (!dev) throw new VentaError("Devolución no encontrada", 404);
     if ((await configValor(tx, "devoluciones_separar_autorizacion", "0")) === "1" && dev.idUsuarioRegistra === u.id && !u.esAdmin)
@@ -116,7 +118,7 @@ export async function autorizar(id: number, d: { cantidad_aprobada: number; obse
         tipo: "CREDITO", nroNota: nro, nitCiCex: cli?.nitCi ?? null, nombreRazonSocial: cli?.nombre ?? null,
         fechaFactura: f?.fechaEmision ? f.fechaEmision.toISOString().slice(0, 10) : null, facturaNo: String(dev.idFactura),
         fechaNota: new Date(Date.now() - 4 * 3600_000).toISOString().slice(0, 10), glosaObservacion: "Devolución: " + dev.motivo, idFactura: dev.idFactura,
-        importeDevolucion: String(monto), totalDevolucion: String(monto), cantidadDevolucion: String(d.cantidad_aprobada), estado: "GENERADA", idUsuario: u.id,
+        importeDevolucion: String(monto), totalDevolucion: String(monto), cantidadDevolucion: String(d.cantidad_aprobada), estado: "GENERADA", idUsuario: u.id, metodoDevolucion: metodoDevolucion(d.metodo_devolucion),
       }).returning({ id: notasCreditoDebito.id });
       await tx.insert(detalleNotasCreditoDebito).values({
         idNota: nota.id, seccion: "DEVOLUCION", idProducto: dev.idProducto, nombreComercial: prod?.nombreComercial ?? "",
@@ -138,6 +140,8 @@ export async function autorizar(id: number, d: { cantidad_aprobada: number; obse
     }).where(eq(devolucionesVentas.id, id));
     return { ...dev, estado: "FINALIZADA", cantidad_aprobada: d.cantidad_aprobada, id_nota_credito: idNota };
   });
+  if (r.id_nota_credito) await sincronizarAsientoNota(r.id_nota_credito, u.id);
+  return r;
 }
 
 export async function rechazar(id: number, motivo: string, idUsuario: number) {

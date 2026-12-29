@@ -65,13 +65,13 @@ export async function contabilizarVenta(p: { facturaId: number; total: number; c
 }
 
 /** DB Dev. ventas + DB Débito fiscal | CR Caja (contabilizarNotaCredito). */
-export async function contabilizarNotaCredito(p: { notaId: number; nroNota: number; total: number; cliente?: string | null } & Opts) {
+export async function contabilizarNotaCredito(p: { notaId: number; nroNota: number; total: number; cliente?: string | null; metodo?: string } & Opts) {
   if (!(p.total > 0)) return null;
   const v = calcularIVA(p.total);
   return crearAsiento(`Nota Crédito #${p.nroNota} - ${p.cliente ?? "Cliente"}`, `NC-${p.notaId}`, [
     { codigo: CUENTA.DEV_VENTAS, debe: v.base, haber: 0, glosa: `Devolución de venta NC #${p.nroNota}` },
     { codigo: CUENTA.DEBITO_FISCAL, debe: v.iva, haber: 0, glosa: "IVA nota crédito" },
-    { codigo: CUENTA.CAJA, debe: 0, haber: v.total, glosa: `Devolución en efectivo NC #${p.nroNota}` },
+    { codigo: CUENTA.CAJA, debe: 0, haber: v.total, glosa: `Devolución ${p.metodo === "QR" ? "por QR/Banco" : "en efectivo"} NC #${p.nroNota}` },
   ], p);
 }
 

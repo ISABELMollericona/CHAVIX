@@ -5,14 +5,16 @@ import { facturas, siatAnulaciones, siatFacturas } from "@/db/schema";
 import { registrarAuditoria } from "@/lib/audit";
 import { anular } from "@/lib/siat/anulacion";
 import { con } from "@/lib/ventas/api";
+import { efectosDeAnulacion } from "@/lib/ventas/efectos-factura";
+import { revertirVenta } from "@/lib/finanzas/contabilidad-automatica";
 
 export const maxDuration = 90;
 
 const fallo = (message: string, status: number, extra: object = {}) => Response.json({ success: false, message, ...extra }, { status });
 
 /**
- * FacturasController::reintentarAnulacionSiat: la factura ya está ANULADA en el sistema (el stock ya se devolvió) y solo
- * falta que el SIN la confirme.
+ * FacturasController::reintentarAnulacionSiat: la factura ya está ANULADA en el sistema y solo falta que el SIN la confirme.
+ * Al confirmarse se completa el stock y la contabilidad si faltaban (repetirlo no duplica).
  */
 export const POST = con<{ id: string }>("ventas_facturacion|impuestos", "editar", async (a, req, p) => {
   const id = Number(p.id);
@@ -38,6 +40,8 @@ export const POST = con<{ id: string }>("ventas_facturacion|impuestos", "editar"
     const confirmar = async (estadoSiat: "ANULADA" | "ANULADA_LOCALMENTE") => {
       await db.update(facturas).set({ estado: "ANULADA", estadoSiat, updatedAt: new Date() }).where(eq(facturas.id, id));
       await db.update(siatFacturas).set({ estadoSiat, updatedAt: new Date() }).where(eq(siatFacturas.idFactura, id));
+      await revertirVenta(id);
+      await efectosDeAnulacion(id, a.usuario.id);
       await registrarAuditoria({ idUsuario: a.usuario.id, modulo: "siat", tabla: "facturas", registroId: id, accion: "REINTENTO_ANULACION", despues: { estadoSiat, codigos }, req });
     };
     // 936 = el SIN ya la tiene anulada: el intento anterior sí llegó a procesarse.

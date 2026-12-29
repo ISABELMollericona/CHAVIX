@@ -11,8 +11,9 @@ import { resolverEstado } from "./estado-recepcion";
 import { textoMensajes, mensajesSiat } from "./soap";
 import { registrarAuditoria } from "@/lib/audit";
 import { contabilizarVenta, revertirVenta } from "@/lib/finanzas/contabilidad-automatica";
+import { efectosDeAnulacion, sincronizarAsientoNota } from "@/lib/ventas/efectos-factura";
 
-export type ResultadoAnulacion = { success: boolean; error?: string; cuf?: string; codigoRecepcion?: string | null; bloqueo_definitivo?: boolean; codigos?: number[] };
+export type ResultadoAnulacion = { success: boolean; error?: string; cuf?: string; codigoRecepcion?: string | null; bloqueo_definitivo?: boolean; codigos?: number[]; aviso?: string | null };
 
 function confirmada(d: any): boolean {
   if (d?.transaccion !== true) return false;
@@ -76,13 +77,18 @@ export async function anular(cufIn: string, o: { motivo?: number; sector?: numbe
   await db.update(siatAnulaciones).set({ estado: ok ? "ACEPTADA" : "RECHAZADA", codigoRecepcion: data?.codigoRecepcion ?? null, respuestaSiat: j(data), mensajeError: ok ? null : textoMensajes(data),
     fechaEnvio: new Date(), fechaRespuesta: new Date(), intentos: 1, updatedAt: new Date() }).where(eq(siatAnulaciones.id, reg.id));
   if (!ok) return { success: false, error: textoMensajes(data) || "El SIN no confirmó la anulación", codigos: mensajesSiat(data).map((m) => Number(m.codigo)).filter(Boolean) };
+  let aviso: string | null = null;
   if (factura) {
     await db.update(facturas).set({ estado: "ANULADA", estadoSiat: "ANULADA", motivoAnulacion: o.descripcion ?? factura.motivoAnulacion, fechaAnulacion: new Date(), idUsuarioAnulacion: o.idUsuario ?? null, updatedAt: new Date() }).where(eq(facturas.id, factura.id));
     await db.update(siatFacturas).set({ estadoSiat: "ANULADA", updatedAt: new Date() }).where(eq(siatFacturas.idFactura, factura.id));
     await revertirVenta(factura.id);
-  } else await db.update(notasCreditoDebito).set({ estadoSiat: "ANULADA", updatedAt: new Date() }).where(eq(notasCreditoDebito.id, nota!.id));
+    aviso = await efectosDeAnulacion(factura.id, o.idUsuario);
+  } else {
+    await db.update(notasCreditoDebito).set({ estadoSiat: "ANULADA", updatedAt: new Date() }).where(eq(notasCreditoDebito.id, nota!.id));
+    await sincronizarAsientoNota(nota!.id, o.idUsuario);
+  }
   await registrarAuditoria({ idUsuario: o.idUsuario, modulo: "siat", tabla: factura ? "facturas" : "notas_credito_debito", registroId: (factura ?? nota)!.id, accion: "ANULACION_SIAT", despues: { cuf, motivo, codigoRecepcion: data?.codigoRecepcion }, req: o.req });
-  return { success: true, cuf, codigoRecepcion: data?.codigoRecepcion ?? null };
+  return { success: true, cuf, codigoRecepcion: data?.codigoRecepcion ?? null, aviso };
 }
 
 export async function revertir(cufIn: string, o: { motivo?: number; sector?: number; tipo?: number; pv?: number | null; codigoEmision?: number | null; idUsuario?: number | null; req?: Request } = {}): Promise<ResultadoAnulacion> {
@@ -110,12 +116,17 @@ export async function revertir(cufIn: string, o: { motivo?: number; sector?: num
   await db.update(siatReversiones).set({ estadoReverso: ok ? "aceptada" : "rechazada", codigoRecepcion: data?.codigoRecepcion ?? null, respuestaSiat: j(data),
     mensajeError: ok ? null : textoMensajes(data), fechaEnvio: new Date(), fechaRespuesta: new Date(), intentos: 1, updatedAt: new Date() }).where(eq(siatReversiones.id, reg.id));
   if (!ok) return { success: false, error: textoMensajes(data) || "El SIN no confirmó la reversión" };
+  let aviso: string | null = null;
   if (factura) {
     await db.update(facturas).set({ estado: "VALIDA", estadoSiat: "REVERTIDA", updatedAt: new Date() }).where(eq(facturas.id, factura.id));
     await db.update(siatFacturas).set({ estadoSiat: "REVERTIDA", updatedAt: new Date() }).where(eq(siatFacturas.idFactura, factura.id));
     await contabilizarVenta({ facturaId: factura.id, total: Number(factura.total), idUsuario: o.idUsuario, sucursalId: factura.sucursalId });
-  } else await db.update(notasCreditoDebito).set({ estadoSiat: "REVERTIDA", updatedAt: new Date() }).where(eq(notasCreditoDebito.id, nota!.id));
+    aviso = await efectosDeAnulacion(factura.id, o.idUsuario);
+  } else {
+    await db.update(notasCreditoDebito).set({ estadoSiat: "REVERTIDA", updatedAt: new Date() }).where(eq(notasCreditoDebito.id, nota!.id));
+    await sincronizarAsientoNota(nota!.id, o.idUsuario);
+  }
   await registrarAuditoria({ idUsuario: o.idUsuario, modulo: "siat", tabla: factura ? "facturas" : "notas_credito_debito", registroId: (factura ?? nota)!.id, accion: "REVERSION_SIAT", despues: { cuf }, req: o.req });
   void resolverEstado;
-  return { success: true, cuf, codigoRecepcion: data?.codigoRecepcion ?? null };
+  return { success: true, cuf, codigoRecepcion: data?.codigoRecepcion ?? null, aviso };
 }

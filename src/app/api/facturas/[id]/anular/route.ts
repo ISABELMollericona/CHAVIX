@@ -19,7 +19,7 @@ export const POST = con<{ id: string }>("ventas_facturacion|impuestos", "editar"
   }
   const r = await anular(f.cuf, { motivo: Number(b.codigo_motivo ?? 1), descripcion: b.motivo, idUsuario: a.usuario.id, req });
   if (r.success) await enviarCorreoDocumento(Number(p.id), "anulacion", { idUsuario: a.usuario.id, req });
-  if (r.success) return Response.json({ ...r, code: "CANCELLED_OK", message: "Factura anulada en el SIN. Stock repuesto." });
+  if (r.success) return Response.json({ ...r, code: "CANCELLED_OK", message: "Factura anulada en el SIN. " + (r.aviso ?? "Stock repuesto.") });
   // [924] = el SIN no tiene el documento: ocurre con facturas que el SIN rechazó al emitir (nunca quedaron registradas allá)
   const err = String(r.error ?? "");
   const noExiste = /\[?924\]?/.test(err) || /NO EXISTE EN LA BASE DE DATOS DEL SIN/i.test(err);

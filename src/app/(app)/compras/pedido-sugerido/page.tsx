@@ -17,7 +17,8 @@ const CSS = `
 .ps-dato{background:#fff;border:1px solid #d7e1e3;border-left:5px solid var(--primary,#1a7f8e);border-radius:12px;padding:10px 14px}
 .ps-dato span{display:block;font-size:.8rem;color:#5b6b7a}.ps-dato b{font-size:1.35rem;color:#1a2836}
 .ps-dato.rojo{border-left-color:#c62828}.ps-dato.rojo b{color:#c62828}
-.ps-prov{background:#fff;border:1px solid #c9d8da;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(26,40,54,.06)}
+.ps-lista{display:flex;flex-direction:column;gap:14px;min-width:0}
+.ps-prov{flex:none;background:#fff;border:1px solid #c9d8da;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(26,40,54,.06)}
 .ps-cab{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;padding:11px 14px;background:var(--primary,#1a7f8e);color:#fff}
 .ps-cab b{font-size:1.05rem}
 .ps-tabla{max-height:55vh;overflow:auto}
@@ -110,6 +111,7 @@ export default function Page() {
           cabeceras: ["Proveedor", "Producto", "Stock", "Vendido 30 días", "Alcanza para", "Pedir", "Costo"],
           filas: grupos.flatMap((g: any) => g.articulos.filter((a: any) => !texto || String(g.proveedor).toLowerCase().includes(texto) || String(a.nombre).toLowerCase().includes(texto)).map((a: any) => [g.proveedor, a.nombre, a.stock, a.vendido, a.dias_restantes === null ? "Sin ventas" : `${a.dias_restantes} días`, a.cantidad, (a.cantidad * a.precioUnit).toFixed(2)])) })} />}
         {d && !grupos.length && <p>No hay nada que pedir para esos días.</p>}
+        <div className="ps-lista" data-ajustar>
         {grupos.map((g: any, gi: number) => {
           const delProveedor = String(g.proveedor).toLowerCase().includes(texto);
           const filas = g.articulos.map((a: any, i: number) => ({ a, i })).filter(({ a }: any) => !texto || delProveedor || String(a.nombre).toLowerCase().includes(texto));
@@ -149,6 +151,7 @@ export default function Page() {
             </section>
           );
         })}
+        </div>
       </div>
     </Pagina>
   );

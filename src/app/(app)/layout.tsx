@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
 import Script from "next/script";
 import ShellScripts from "@/components/legacy/ShellScripts";
+import { AjustarAlto } from "@/components/AjustarAlto";
 import { FilaActiva } from "@/components/FilaActiva";
 import { ListaConBuscador } from "@/components/ListaConBuscador";
 import AlertaCufd from "@/components/comunes/AlertaCufd";
@@ -81,6 +82,7 @@ async function Shell({ children }: { children: ReactNode }) {
             <ShellScripts />
             <Presencia />
             <FilaActiva />
+            <AjustarAlto />
             <ListaConBuscador />
             {children}
           </div>
